@@ -1,29 +1,47 @@
-# dark-chess-app Development Guidelines
+# TriCrown (三人成棋) Development Guidelines
 
-Auto-generated from all feature plans. Last updated: 2026-01-21
+Auto-generated from all feature plans, then completed by hand. Last updated: 2026-12-27
 
 ## Active Technologies
 
-- TypeScript 5.x (strict mode enabled) + React Native, Expo SDK (Managed Workflow), Zustand (state management), Jest (testing) (001-banqi-game-rules)
+- TypeScript 5.3 (strict mode), React Native 0.74, Expo SDK 51 (Managed Workflow), Zustand 4
+- AsyncStorage for settings, saved games and past games
+- react-native-tcp-socket and expo-network for rooms on the same Wi-Fi (Android only)
+- react-native-web for the website; Jest and React Native Testing Library for tests
 
 ## Project Structure
 
 ```text
-src/
-tests/
+src/core/        dark chess: rules, engine, computer (no React)
+src/games/       the five games that plug in, one folder each; the contract is types.ts
+src/net/         rooms on one Wi-Fi
+src/store/       Zustand stores
+src/screens/, src/components/, src/ui/, src/web/
+tests/unit/, tests/games/, tests/integration/, tests/lan/, tests/native/
 ```
 
 ## Commands
 
-npm test; npm run lint
+npm test; npm run test:coverage; npm run lint; npx tsc --noEmit; npm run build:web
+
+After a change to src/net, src/store or src/core also: npx jest tests/lan
 
 ## Code Style
 
-TypeScript 5.x (strict mode enabled): Follow standard conventions
+TypeScript strict mode, ESLint and Prettier. Comments and commit messages in English, everything
+players read in Traditional Chinese.
 
 ## Recent Changes
 
-- 001-banqi-game-rules: Added TypeScript 5.x (strict mode enabled) + React Native, Expo SDK (Managed Workflow), Zustand (state management), Jest (testing)
+- 1.6.0: army chess for two, help for every game, steadier rooms
+- 1.5.0: watch computers play each other
+- 002-three-kingdoms-dark-chess: several modes in one engine (first published in 1.1.0)
 
 <!-- MANUAL ADDITIONS START -->
+- Principles: .specify/memory/constitution.md. Rules of every game: docs/RULES.md. Plans:
+  specs/ROADMAP.md.
+- Rules live in src/core and in each game's engine.ts, never in components.
+- A push that changes version.json or android-build/request.md on the work branch builds an APK. One
+  that changes android-build/release.json there publishes it, and every push to main updates the
+  website. Publishing needs the owner's yes each time. See android-build/README.md.
 <!-- MANUAL ADDITIONS END -->

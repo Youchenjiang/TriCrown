@@ -152,8 +152,8 @@ export const engine: GameEngine<ReversiState, ReversiAction> = {
     const leaders = counts.flatMap((count, player) => (count === most ? [player] : []));
     const score = [...counts].sort((a, b) => b - a).join('：');
     return leaders.length === 1
-      ? { winner: leaders[0], reason: `最多子，${score}` }
-      : { winner: null, reason: `一樣多，${score}` };
+      ? { winner: leaders[0], reason: `棋子最多，${score}` }
+      : { winner: null, reason: `沒有人領先，${score}` };
   },
 
   isOut: () => false,

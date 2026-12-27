@@ -5,9 +5,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
 import type { AnyGame } from '../games';
+import { SmallAgainButton } from '../components/AgainButton';
 import { GameRulesDialog } from '../components/GameRulesDialog';
 import { IconButton } from '../components/IconButton';
-import { KnockedOutDialog } from '../components/KnockedOutDialog';
+import { OutBanner } from '../components/OutBanner';
 import { PassPhone } from '../components/PassPhone';
 import { PlayDetail, cardsOf } from '../components/PlayDetail';
 import { PlayReplay } from '../components/PlayReplay';
@@ -19,7 +20,7 @@ import { Toast } from '../components/Toast';
 import { RoundBanner } from '../components/RoundBanner';
 import { useRoom } from '../components/useRoom';
 import { useStartScore } from '../components/useStartScore';
-import { useWatch } from '../components/useWatch';
+import { useOutNews, useWatch } from '../components/useWatch';
 import { currentPlay, useBoardGames } from '../store/boardGames';
 import { Pace, useGameStore } from '../store/gameStore';
 import {
@@ -33,7 +34,7 @@ import {
   tableOf,
 } from '../store/play';
 import { ownScore, useScores } from '../store/scoreStore';
-import { playsHere } from '../store/seats';
+import { isWatched as isWatchedBy, playsHere } from '../store/seats';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
 import { factionName, getPlayerNames } from '../ui/labels';
 import { endingOf } from '../ui/endings';
@@ -113,28 +114,26 @@ function useShowing(game: AnyGame, { seats, steps }: Play, speed: number): boole
 const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome }) => {
   const { id: gameId, engine } = game;
   const [notice, setNotice] = useState<string | null>(null);
-  const watch = useWatch({
-    gameId: play.id,
-    seats: play.seats,
-    isEnded: engine.result(play.state) !== null,
-    onName: setNotice,
-  });
-  const { isWatched, isPaused, speed } = watch;
-  const isShowing = useShowing(game, play, speed);
+  const { suggestion, act, rematch, playComputerTurn, undo, suggest, apart } = useBoardGames();
+  const { sounds, vibrates, pace, playbackSpeed, introducedModeIds, markIntroduced } =
+    useGameStore();
+  const isApart = apart?.play.id === play.id;
+  const isWatched = isWatchedBy(play.seats);
   const lastStep = play.steps[play.steps.length - 1];
+  // The action that knocks the last person out is still seen at the usual speed
+  const wasOut = !isApart && !!lastStep && areAllOut(game, { ...play, state: lastStep.before });
+  const speed = isWatched || wasOut ? playbackSpeed : 1;
+  const isShowing = useShowing(game, play, speed);
   // Everything around the board waits until the board has shown what happened
   const shown = isShowing
     ? { ...play, state: lastStep.before, steps: play.steps.slice(0, -1) }
     : play;
   const { seats, state, steps } = shown;
-  const { suggestion, act, rematch, playComputerTurn, undo, suggest, apart } = useBoardGames();
-  const { sounds, vibrates, pace, introducedModeIds, markIntroduced } = useGameStore();
   const { area, isMeasured, onLayout } = useBoardArea();
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
   const [boardHint, setBoardHint] = useState<string | null>(null);
-  const [watchesOn, setWatchesOn] = useState(false);
   const [showResult, setShowResult] = useState(false);
   /** Over when this table opened, so its end is no news */
   const [wasOver] = useState(() => engine.result(play.state) !== null);
@@ -149,7 +148,6 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const computer = findComputerToAct(game, shown);
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
-  const isApart = apart?.play.id === play.id;
   const tallies = useScores(({ own, room: shared }) =>
     isApart ? shared : ownScore(own, tableOf(play))
   );
@@ -169,8 +167,17 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const isOut = isApart
     ? people.every(player => engine.isOut(state, player))
     : areAllOut(game, shown);
-  /** Knocked out, and not yet asked whether to watch the rest */
-  const isAskingToWatch = isOut && !isApart && !isEnded && !watchesOn;
+  /** Only the computers are left, and they play it to its end */
+  const isLeftToComputers = isOut && !isApart;
+  const isLookingOn = isWatched || isLeftToComputers;
+  const outNews = useOutNews(play.id, isLeftToComputers);
+  const isOutNews = outNews.isNews && !isEnded;
+  const { isPaused, buttons: watchButtons } = useWatch({
+    gameId: play.id,
+    isLookingOn,
+    isEnded,
+    onName: setNotice,
+  });
   const isIntroUp = steps.length === 0 && !introducedModeIds.includes(gameId);
 
   // With hidden things, only one of the people who share the phone looks at it at a time
@@ -189,26 +196,24 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
 
   const viewer = isPassed ? holder : (person ?? people[0] ?? null);
 
-  // Give each computer move time to be seen; hurry once nobody is waiting to play
+  // Give each computer move time to be seen
   useEffect(() => {
-    if (!isComputerTurn || isShowing || isAskingToWatch) return;
+    if (!isComputerTurn || isShowing || isOutNews) return;
     if (isIntroUp || isCovered || isHeldUp || isPaused) return;
     const part = goesOn ? SAME_PLAYER_PART : 1;
-    const pause = isOut && !isApart ? 300 : COMPUTER_PAUSE_MS[pace] * part;
-    const timer = setTimeout(() => playComputerTurn(gameId), pause / speed);
+    const pause = (COMPUTER_PAUSE_MS[pace] * part) / speed;
+    const timer = setTimeout(() => playComputerTurn(gameId), pause);
     return () => clearTimeout(timer);
   }, [
     state,
     isComputerTurn,
     isShowing,
-    isAskingToWatch,
+    isOutNews,
     isIntroUp,
     isCovered,
     isHeldUp,
     isPaused,
     speed,
-    isApart,
-    isOut,
     goesOn,
     pace,
     playComputerTurn,
@@ -284,7 +289,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const canUndo = !isApart && !isShowing && findUndoStep(game, play) >= 0;
   const hasPlayed = steps.some(({ player }) => people.includes(player));
 
-  const recent = findRecent(game, shown);
+  const recent = findRecent(game, shown, isLookingOn);
   const describe = (step: (typeof steps)[number]) =>
     game.describeAction(step.before, step.player, step.action).text;
   const others = recent
@@ -298,11 +303,11 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     ? '結束'
     : heldUp
       ? heldUp
-      : isOut
+      : isOut && isApart
         ? outTitle
         : isShowing
           ? ''
-          : isWatched
+          : isLookingOn
             ? others || '電腦在想…'
             : !canAct
               ? // Boards also say what just changed, such as a side that was skipped
@@ -327,17 +332,18 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     <View style={gameStyles.screen}>
       <View style={gameStyles.header}>
         <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
-        {!isApart && (
+        {isLeftToComputers && !isEnded && <SmallAgainButton onPress={again} />}
+        {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
             label={isEnded ? '再玩' : '重來'}
-            onPress={isEnded || isOut || steps.length === 0 ? again : () => setAskRestart(true)}
+            onPress={isEnded || steps.length === 0 ? again : () => setAskRestart(true)}
             onName={setNotice}
           />
         )}
         <View style={gameStyles.spacer} />
-        {watch.buttons}
-        {!isApart && !isWatched && (
+        {watchButtons}
+        {!isApart && !isLookingOn && (
           <>
             <IconButton
               icon="undo"
@@ -345,7 +351,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
               disabled={!canUndo}
               onPress={() => undo(gameId)}
               onDisabledPress={
-                !canUndo && !isShowing && !isEnded && !isOut && hasPlayed
+                !canUndo && !isShowing && !isEnded && hasPlayed
                   ? () => setNotice('結果出來了，不能悔棋')
                   : undefined
               }
@@ -384,7 +390,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             }))}
           />
           <StatusLine
-            lead={hasRoomForTurn ? `輪到${turn}` : undefined}
+            lead={
+              isLeftToComputers && !isEnded ? outTitle : hasRoomForTurn ? `輪到${turn}` : undefined
+            }
             text={hint}
             spoken={spoken}
           />
@@ -412,15 +420,14 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
       {startTallies && !isIntroUp && !isCovered && (
         <RoundBanner names={names} seats={seats} tallies={startTallies} onDone={onTold} />
       )}
-      {notice && !isAskingToWatch && !isEnded && (
-        <Toast message={notice} onDismiss={dismissNotice} />
-      )}
-      {isAskingToWatch && (
-        <KnockedOutDialog
+      {notice && !isOutNews && !isEnded && <Toast message={notice} onDismiss={dismissNotice} />}
+      {isOutNews && (
+        <OutBanner
           title={outTitle}
-          onRematch={again}
-          onWatch={() => setWatchesOn(true)}
-          onHome={onHome}
+          onDone={() => {
+            setNotice(null); // Said already
+            outNews.onTold();
+          }}
         />
       )}
       {isIntroUp && (

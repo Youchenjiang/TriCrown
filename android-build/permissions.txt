@@ -1,0 +1,7 @@
+android.permission.ACCESS_NETWORK_STATE
+android.permission.ACCESS_WIFI_STATE
+android.permission.CHANGE_NETWORK_STATE
+android.permission.INTERNET
+android.permission.MODIFY_AUDIO_SETTINGS
+android.permission.VIBRATE
+com.youchenjiang.tricrown.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

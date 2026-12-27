@@ -300,7 +300,7 @@ describe('falling', () => {
       { out: [false, false, true] }
     );
     const mated = engine.apply(duel, 0, MATE);
-    expect(engine.result(mated)).toEqual({ winner: 0, reason: '將死' });
+    expect(engine.result(mated)).toEqual({ winner: 0, reason: '將死對手' });
     expect(engine.playersToAct(mated)).toEqual([]);
     expect(engine.legalActions(mated, 0)).toEqual([]);
 
@@ -355,7 +355,7 @@ describe('endless games', () => {
     const once = play(quietState(), round);
     expect(once.result).toBeNull();
     const twice = play(once, round);
-    expect(twice.result).toEqual({ winner: null, reason: '同樣的局面第三次' });
+    expect(twice.result).toEqual({ winner: null, reason: '同樣的局面出現三次' });
   });
 
   it('should not let checks go on for ever', () => {

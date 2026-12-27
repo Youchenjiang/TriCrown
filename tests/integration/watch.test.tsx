@@ -144,7 +144,8 @@ describe('Watching', () => {
     pressIcon('速度 2 倍');
     expect(goOn(6000)).toBeGreaterThan(usual * 2);
     expect(screen.queryByText(/你/)).toBeNull();
-    expect(screen.queryByText('看完這局')).toBeNull();
+    expect(screen.queryByTestId('out-banner')).toBeNull();
+    expect(screen.queryByText('再來一局')).toBeNull();
   });
 
   it.each(BOARD_GAMES.map(({ id, name }) => [name, id]))(

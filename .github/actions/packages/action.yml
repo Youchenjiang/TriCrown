@@ -1,0 +1,41 @@
+# Node and the packages in package-lock.json, taken from the last run as long as they are the same
+name: Packages
+
+outputs:
+  key:
+    description: Changes when a package or a patch to one does, but not with the version of the app
+    value: ${{ steps.key.outputs.key }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '20'
+
+    - id: key
+      shell: bash
+      run: |
+        sum=$({
+          node --version
+          jq 'del(.version, .packages[""].version)' package-lock.json
+          cat scripts/patch-tcp-socket.js
+        } | sha256sum | cut -c1-16)
+        echo "key=$sum" >> "$GITHUB_OUTPUT"
+
+    - id: kept
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: packages-${{ runner.os }}-${{ steps.key.outputs.key }}
+
+    - if: steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+
+    # Right after installing, before anything is built in there
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules
+        key: packages-${{ runner.os }}-${{ steps.key.outputs.key }}

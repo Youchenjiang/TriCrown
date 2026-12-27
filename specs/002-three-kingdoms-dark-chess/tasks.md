@@ -2,7 +2,7 @@
 
 **Feature**: `002-three-kingdoms-dark-chess`  
 **Branch**: `002-three-kingdoms-dark-chess`  
-**Status**: Phase 5 - Critical Corrections & Refinement  
+**Status**: Implemented, first published in 1.1.0 (2026-12-26). Kept as a record.  
 **Generated**: 2026-01-22
 
 ---
@@ -23,7 +23,8 @@ This task list focuses on **Phase 5: Three Kingdoms Correction & Refinement**, i
 > Ticks added after January were checked by automated tests. The tests live in
 > `tests/integration/App.test.tsx`, `tests/unit/store/` and `tests/unit/core/`, and the rules
 > guide in `src/components/RulesDialog.tsx`, not in every file named below.
-> T018 and T043 stay open: nothing has run on a real device yet.
+> T018 and T043 stay open: the app has been played on an Android phone since 1.1.0, but not on the
+> list of devices named there.
 
 ## Task Summary
 

@@ -3,6 +3,9 @@
 # Starts only when one of the files under "paths" changes: a new version, or a request to try
 # the present state, which gets the commit in its name. Stops at once unless
 # the owner of the repository has accepted the Android SDK terms. See android-build/README.md.
+#
+# All tests run at the same time as the build. Only when both went well does the file get the name
+# under which android-release.yml looks for it, so nothing that failed a test can be published.
 name: Android APK
 
 on:
@@ -23,11 +26,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       EXPO_NO_TELEMETRY: '1'
+      # What ccache keeps goes by the contents of the compiler and the sources, not by their dates
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    outputs:
+      name: ${{ steps.name.outputs.name }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,30 +53,47 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
+      - uses: ./.github/actions/packages
+        id: packages
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install the packages in package-lock.json
-        run: npm ci
+      # What earlier builds made of the packages. The app itself is always built anew, and Gradle and
+      # ccache take a kept part only when everything it was made from is the same.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.ccache
+          key: android-${{ steps.packages.outputs.key }}-${{ hashFiles('.github/workflows/android-apk.yml') }}
+          restore-keys: |
+            android-${{ steps.packages.outputs.key }}-
+            android-
+
+      - name: Install ccache
+        run: command -v ccache || sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
 
       - name: Create the Android project from app.json
         run: npx expo prebuild --platform android --no-install
 
       - name: Build the APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon
+        run: |
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon \
+            --parallel --build-cache '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
+          ccache --show-stats
 
       - name: Name the file after the version
+        id: name
         run: |
           version=$(jq -er .version version.json)
           if git diff --quiet HEAD^ HEAD -- version.json; then version="$version-${GITHUB_SHA::7}"; fi
-          mv android/app/build/outputs/apk/release/app-release.apk "tricrown-$version.apk"
+          mv android/app/build/outputs/apk/release/app-release.apk "unchecked-$version.apk"
+          echo "name=$version" >> "$GITHUB_OUTPUT"
 
       # Android only installs a file over an earlier one when both are signed with the same key.
       # The expected key is the test key that comes with the Expo template.
@@ -71,7 +101,7 @@ jobs:
         run: |
           expected=fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
           tools=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9].* | tail -n 1)
-          apk=$(ls tricrown-*.apk)
+          apk=$(ls unchecked-*.apk)
           cert=$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
           "$tools/aapt2" dump badging "$apk" > badging.txt
           echo "::notice title=APK::$(grep -E '^(package|uses-permission|native-code)' badging.txt | tr '\n' ' ')"
@@ -85,6 +115,37 @@ jobs:
             echo '::error::Signed with another key, so this file would not install over the earlier ones.'
             exit 1
           fi
+
+      # Packages can bring their own. Blocked ones are listed in app.json.
+      - name: Check that the app asks for nothing new
+        run: |
+          sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" badging.txt | sort -u > asked.txt
+          new=$(grep -vxFf android-build/permissions.txt asked.txt || true)
+          if [ ! -s asked.txt ] || [ -n "$new" ]; then
+            echo "::error::Not in android-build/permissions.txt:" $new
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: unchecked-*.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
+  ready:
+    name: Every test passed
+    needs: [tests, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NAME: ${{ needs.build.outputs.name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unchecked-${{ needs.build.outputs.name }}.apk
+
+      - run: mv "unchecked-$NAME.apk" "tricrown-$NAME.apk" && sha256sum "tricrown-$NAME.apk"
 
       - uses: actions/upload-artifact@v7
         with:

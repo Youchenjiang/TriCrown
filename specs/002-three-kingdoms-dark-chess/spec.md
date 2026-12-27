@@ -2,11 +2,25 @@
 
 **Feature Branch**: `002-three-kingdoms-dark-chess`  
 **Created**: 2026-01-22  
-**Status**: Draft  
+**Status**: Implemented, first published in 1.1.0 (2026-12-26). Kept as a record. Reviewed against 1.6.0 on 2026-12-27.  
+**Current rules**: [docs/RULES.md](../../docs/RULES.md)  
 **Priority**: P0 (Market Differentiator)  
 **Dependencies**: 001-banqi-game-rules (Architecture refactoring required)
 
 ---
+
+## Changed since this was written
+
+- **Mode selector (US1, FR-002, FR-035, FR-052)**: there is no list of modes. Dark chess has one page
+  with seats around a table: three players play Three Kingdoms, an empty seat makes it Classic.
+- **Draw counter (FR-014, FR-015)**: flips made while players are still picking sides do not count.
+  Moves made in that time do. Assumption 7 no longer holds: a saved game keeps its count.
+- **Classic (Key Entities)**: `ClassicRules` has a counter too. After 60 actions without a capture a
+  classic game is a draw, whoever captured more.
+- **Knocked out for having no move (FR-034)**: the pieces stay on the board and can be captured.
+- **Out of scope then, in the app now**: computer opponents, animations, sounds, and play between
+  phones on one Wi-Fi. With two computers there is a switch that has them go for the person first.
+- **Still not there**: alliances between people, and the "recover army" rule.
 
 ## Overview
 
@@ -573,6 +587,6 @@ Classic (8x4 cells):          Three Kingdoms (5×9 intersections, Portrait):
 
 ---
 
-**Status**: Ready for technical planning  
-**Last Updated**: 2026-01-22  
+**Status**: Implemented, see the top of this file  
+**Last Updated**: 2026-12-27  
 **Approved By**: Strategic Pivot (ROADMAP.md) + Critical User Decisions

@@ -2,10 +2,19 @@
 
 **Feature Branch**: `001-banqi-game-rules`  
 **Created**: 2026-01-21  
-**Status**: Draft  
+**Status**: Implemented (January 2026), kept as a record. Reviewed against 1.6.0 on 2026-12-27.  
+**Current rules**: [docs/RULES.md](../../docs/RULES.md)  
 **Input**: User description: "Define the complete ruleset for Classic Dark Chess (Banqi): pieces, setup, turn
 actions (flip/move/capture), critical capture logic (rank hierarchy, King vs Pawn, Cannon jump capture), and
 winning conditions (capture all pieces or stalemate)."
+
+## Changed since this was written
+
+- A classic game also ends in a draw after 60 actions in a row without a capture (1.1.0). The flip
+  that picks the sides does not count. FR-012 lists only the other two endings.
+- The board stands upright: 8 rows by 4 columns.
+- Computer opponents, undo, saved and past games, and play between phones on one Wi-Fi were out of
+  scope here and are in the app now. Timers, ranking, chat and online matchmaking are not.
 
 ## User Scenarios & Testing *(mandatory)*
 

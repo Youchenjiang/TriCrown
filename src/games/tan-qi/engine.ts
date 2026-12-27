@@ -155,13 +155,13 @@ function result(state: State): GameResult | null {
   const counts = Array.from({ length: playerCountOf(state) }, (_, p) => countPieces(state, p));
   const left = counts.flatMap((count, player) => (count > 0 ? [player] : []));
   if (left.length === 0) return { winner: null, reason: '最後一起掉下去' };
-  if (left.length === 1) return { winner: left[0], reason: '只剩這一方在場上' };
+  if (left.length === 1) return { winner: left[0], reason: '別人的棋子都掉下去了' };
   if (state.round <= LAST_ROUND) return null;
   const most = Math.max(...counts);
   const leaders = left.filter(player => counts[player] === most);
   return leaders.length === 1
-    ? { winner: leaders[0], reason: '時間到，剩最多棋子' }
-    : { winner: null, reason: '時間到，剩一樣多' };
+    ? { winner: leaders[0], reason: `${LAST_ROUND} 輪下完，剩最多棋子的贏` }
+    : { winner: null, reason: `${LAST_ROUND} 輪下完，沒有人領先` };
 }
 
 export const engine: GameEngine<State, Action> = {

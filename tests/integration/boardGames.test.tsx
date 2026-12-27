@@ -336,7 +336,7 @@ describe('A game with secrets', () => {
     expect((secrets().state as State).turn).toBe(1);
   });
 
-  it('should ask whoever is out whether to watch, then show everything at the end', async () => {
+  it('should go on by itself when the person is out, then show everything at the end', async () => {
     await openTable('猜數', ['normal', 'normal']);
     press('開始');
     does({ hide: 1 });
@@ -344,13 +344,26 @@ describe('A game with secrets', () => {
     wait(800);
     does({ pass: true });
     act(() => useBoardGames.getState().act('secrets', 1, { guess: 1, at: 0 }));
-    wait(5000);
     const { length } = secrets().steps;
-    expect(screen.getAllByText('你出局了').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('turn-text').props.children).toBe('你出局了');
+    expect(screen.queryByTestId('out-banner')).toBeNull(); // The action is seen first
+    wait(1000);
+    expect(screen.getByTestId('out-banner')).toBeTruthy();
+    wait(1600);
+    expect(secrets().steps).toHaveLength(length); // The computers wait until that was read
+    wait(200);
+    expect(screen.queryByTestId('out-banner')).toBeNull();
+    expect(screen.queryByLabelText('悔棋')).toBeNull();
+    expect(screen.queryByLabelText('提示')).toBeNull();
+    wait(650);
+    expect(secrets().steps).toHaveLength(length);
+    wait(100);
+    expect(secrets().steps).toHaveLength(length + 1); // As slowly as before
+    pressIcon('暫停');
     wait(5000);
-    expect(secrets().steps).toHaveLength(length); // The computers wait for the answer
-    press('看完這局');
-    for (let i = 0; i < 12; i++) wait(400);
+    expect(secrets().steps).toHaveLength(length + 1);
+    pressIcon('播放');
+    for (let i = 0; i < 7; i++) wait(750);
     waitForResult();
     expect(screen.getByText('和棋')).toBeTruthy();
     expect(screen.getByText('沒人猜中')).toBeTruthy();
@@ -499,7 +512,9 @@ describe('With other phones', () => {
     expect(screen.getByText('對手在想…')).toBeTruthy();
     follow({ ...next, numbers: [-1, 2, -1], out: [false, true, false] }, false);
     expect(screen.getByText('你出局了')).toBeTruthy();
-    expect(screen.queryByText('看完這局')).toBeNull();
+    wait(1000);
+    expect(screen.queryByTestId('out-banner')).toBeNull();
+    expect(screen.queryByText('再來一局')).toBeNull();
   });
 
   it('should let the host decide what happens when somebody leaves', async () => {

@@ -25,7 +25,11 @@ export interface Move {
 
 export type Position = Pick<State, 'playerCount' | 'size' | 'pieces'>;
 
-const END_REASONS = { home: '全部到家', counted: '步數到了，比誰走得遠' };
+const END_REASONS = {
+  home: '全部到家',
+  counted: '步數用完，走得最遠的贏',
+  level: '步數用完，沒有人領先',
+};
 
 /** The board of a position. The only one there was at first is the standard one. */
 export const starOf = ({ size = 'standard' }: Pick<State, 'size'>): Star => getStar(size);
@@ -139,7 +143,8 @@ function result(state: State): GameResult | null {
   const home = playersOf(state).find(player => isHome(state, player));
   if (home !== undefined) return { winner: home, reason: END_REASONS.home };
   if (state.movesLeft > 0) return null;
-  return { winner: findFurthest(state), reason: END_REASONS.counted };
+  const winner = findFurthest(state);
+  return { winner, reason: winner === null ? END_REASONS.level : END_REASONS.counted };
 }
 
 /** The next player who can move; nobody being able to counts as running out of moves */

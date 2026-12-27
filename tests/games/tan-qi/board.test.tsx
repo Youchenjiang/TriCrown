@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/tan-qi';
 import { Action, State } from '../../../src/games/tan-qi/engine';
@@ -103,9 +103,87 @@ describe('Choosing the pieces', () => {
     pressKind(1);
     expect(onHint).toHaveBeenLastCalledWith('騎最多帶 2 顆');
     pressKind(0); // What it is already
-    pressKind(4);
-    expect(onHint).toHaveBeenLastCalledWith('先點沙場上的棋子');
     expect(broughtNow()).toEqual({ ...OFFERED, 3: 1 });
+  });
+
+  const isChosen = (kind: number) =>
+    screen.getByTestId(`kind-${kind}`).props.accessibilityState.selected;
+
+  it('should also swap when the kind is tapped first, then the piece', () => {
+    pressKind(1);
+    expect(onHint).toHaveBeenLastCalledWith('點要換成騎的棋子');
+    expect(isChosen(1)).toBe(true);
+    tap(6); // Nobody stands there
+    expect(isChosen(1)).toBe(true);
+    tap(3); // 卒
+    expect(isChosen(1)).toBe(false);
+    pressKind(1);
+    expect(onHint).toHaveBeenLastCalledWith('騎最多帶 2 顆');
+    expect(isChosen(1)).toBe(false);
+    tap(9); // Only chooses the piece, as nothing waits for it
+    expect(onHint).toHaveBeenLastCalledWith('將：撞出別人，再彈一次');
+    expect(broughtNow()).toEqual({ ...OFFERED, 3: 1 });
+  });
+
+  it('should let one think better of a kind, by tapping it again or moving a piece', () => {
+    pressKind(4);
+    pressKind(4);
+    expect(onHint).toHaveBeenLastCalledWith('點棋子，換兵種或換位置');
+    pressKind(4);
+    tap(3); // One of that kind already: chosen, not replaced
+    expect(onHint).toHaveBeenLastCalledWith('卒：個子小，不容易被撞到');
+    tap(3);
+    pressKind(4);
+    carry(9, 0);
+    expect(isChosen(4)).toBe(false);
+    const { 9: general, ...others } = OFFERED;
+    expect(broughtNow()).toEqual({ ...others, 0: general });
+  });
+
+  describe('from the tray', () => {
+    const [left, top] = [10, 100];
+    /** Somewhere on the board, as the page counts */
+    const onPage = ([x, y]: Spot): Spot => [x + left, y + top];
+    const event = ([x, y]: Spot) => ({ nativeEvent: { pageX: x, pageY: y } });
+    const asks = (name: string, at: Spot): boolean =>
+      screen.getByTestId('tray').props[name](event(at));
+    const kindAt = (kind: number): Spot => onPage([(SIZE.width * (kind + 0.5)) / 5, 450]);
+    /** The figure rather than its base */
+    const figureAt = (circle: number): Spot => {
+      const [x, y] = circleAt(circle);
+      return onPage([x, y - 20]);
+    };
+    function bringKind(kind: number, to: Spot) {
+      expect(asks('onStartShouldSetResponderCapture', kindAt(kind))).toBe(false);
+      expect(asks('onMoveShouldSetResponderCapture', kindAt(kind))).toBe(false); // Still a tap
+      expect(asks('onMoveShouldSetResponderCapture', to)).toBe(true);
+      finger('responderGrant', 'tray', to);
+      finger('responderMove', 'tray', to);
+    }
+    const { measure } = (View as unknown as { prototype: { measure: jest.Mock } }).prototype;
+    beforeEach(() => measure.mockImplementation(tell => tell(0, 0, 340, 560, left, top)));
+    afterEach(() => measure.mockReset());
+
+    it('should replace the piece a kind is carried to', () => {
+      bringKind(1, figureAt(3));
+      expect(screen.getByTestId('carried')).toBeTruthy();
+      finger('responderRelease', 'tray', figureAt(3));
+      expect(screen.queryByTestId('carried')).toBeNull();
+      bringKind(1, figureAt(9)); // A third one
+      expect(screen.queryByTestId('carried')).toBeNull();
+      expect(onHint).toHaveBeenLastCalledWith('騎最多帶 2 顆');
+      finger('responderRelease', 'tray', figureAt(9));
+      expect(broughtNow()).toEqual({ ...OFFERED, 3: 1 });
+    });
+
+    it('should change nothing when it is let go anywhere else', () => {
+      bringKind(1, onPage([5, 5]));
+      finger('responderRelease', 'tray', onPage([5, 5]));
+      bringKind(1, figureAt(3));
+      finger('responderTerminate', 'tray', figureAt(3));
+      expect(screen.queryByTestId('carried')).toBeNull();
+      expect(broughtNow()).toEqual(OFFERED);
+    });
   });
 
   it('should carry a piece to another circle, or change places with who stands there', () => {
