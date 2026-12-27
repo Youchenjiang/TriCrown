@@ -3,8 +3,8 @@
 </h1>
 
 <p align="center">
-  <a href="https://youchenjiang.github.io/app-dark-chess/"><b>打開就能玩</b></a>
-  ｜ <a href="https://github.com/Youchenjiang/app-dark-chess/releases">下載 Android 版</a>
+  <a href="https://youchenjiang.github.io/TriCrown/"><b>打開就能玩</b></a>
+  ｜ <a href="https://github.com/Youchenjiang/TriCrown/releases">下載 Android 版</a>
   ｜ <a href="docs/RULES.md">完整規則</a>
 </p>
 
@@ -71,9 +71,9 @@
 
 ## 裝到 Android 手機
 
-到 [Releases](https://github.com/Youchenjiang/app-dark-chess/releases) 下載最新的 `tricrown-(版本).apk`，打開後照手機的指示允許安裝。之後更新也一樣，直接裝上去，戰績和對局都會留著。
+到 [Releases](https://github.com/Youchenjiang/TriCrown/releases) 下載最新的 `tricrown-(版本).apk`，打開後照手機的指示允許安裝。之後更新也一樣，直接裝上去，戰績和對局都會留著。
 
-目前還是測試版，用公開的測試金鑰簽署，沒有上架，所以請只從這裡下載。還沒有 iPhone 的安裝檔，可以先用[網頁版](https://youchenjiang.github.io/app-dark-chess/)。
+目前還是測試版，用公開的測試金鑰簽署，沒有上架，所以請只從這裡下載。還沒有 iPhone 的安裝檔，可以先用[網頁版](https://youchenjiang.github.io/TriCrown/)。
 
 ## 開發
 
