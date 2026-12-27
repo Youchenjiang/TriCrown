@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import type { GameRules } from '../games/types';
 import { useCalmScreen } from '../ui/useCalmScreen';
-import { COLORS, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
+import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { ICON_BUTTON_SIZE, Icon } from './IconButton';
@@ -34,9 +34,19 @@ const TEXT_HEIGHT = 110;
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 236;
 
+/** One of several ways to play a game */
+export interface RuleSet {
+  /** Two characters */
+  name: string;
+  rules: GameRules;
+}
+
 interface RuleCardsProps {
   title: string;
-  rules: GameRules;
+  /** Several to switch between, the first one shown at first */
+  rules: GameRules | RuleSet[];
+  /** One step back, for whoever came from a list */
+  onBack?: () => void;
   /** What is different in this game, shown above the cards */
   note?: string;
   /** Words on the button that closes it */
@@ -46,11 +56,15 @@ interface RuleCardsProps {
 
 export const RuleCards: React.FC<RuleCardsProps> = ({
   title,
-  rules: { cards, details },
+  rules,
+  onBack,
   note,
   closeLabel = '知道了',
   onClose,
 }) => {
+  const sets = Array.isArray(rules) ? rules : [{ name: title, rules }];
+  const [chosen, setChosen] = useState(0);
+  const { cards, details } = sets[chosen].rules;
   const [page, setPage] = useState(0);
   const [showsDetails, setShowsDetails] = useState(false);
   const pages = useRef<ScrollView>(null);
@@ -73,6 +87,35 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   return (
     <Dialog
       title={title}
+      onBack={onBack}
+      aside={
+        sets.length > 1 && (
+          <View accessibilityRole="radiogroup" style={styles.sets}>
+            {sets.map(({ name }, i) => (
+              <Pressable
+                key={name}
+                accessibilityRole="radio"
+                accessibilityLabel={name}
+                accessibilityState={{ checked: i === chosen }}
+                hitSlop={{ top: 6, bottom: 6 }}
+                onPress={() => {
+                  setChosen(i);
+                  setPage(0);
+                }}
+                style={[styles.set, i === chosen && styles.chosen]}
+              >
+                <Text
+                  {...ONE_LINE}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[styles.setName, i === chosen && styles.chosenName]}
+                >
+                  {name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )
+      }
       onClose={onClose}
       footer={
         <>
@@ -129,6 +172,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
             </Text>
           )}
           <ScrollView
+            key={chosen} // Begins at the first card again
             ref={pages}
             testID="rule-cards"
             horizontal
@@ -182,6 +226,18 @@ const Arrow: React.FC<{ icon: 'previous' | 'next'; onPress?: () => void }> = ({
 );
 
 const styles = StyleSheet.create({
+  sets: { flexDirection: 'row', borderRadius: 10, backgroundColor: COLORS.background },
+  set: {
+    minWidth: 48,
+    minHeight: 34,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+  },
+  chosen: { backgroundColor: COLORS.accent },
+  setName: { fontSize: 15, color: COLORS.text },
+  chosenName: { fontWeight: 'bold', color: COLORS.accentText },
   note: { fontSize: 15, textAlign: 'center', color: COLORS.warning },
   pages: { alignSelf: 'center' },
   picture: { alignItems: 'center', justifyContent: 'center' },

@@ -4,16 +4,13 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { findGame } from '../games';
 import { isPlayUnfinished, useBoardGames } from '../store/boardGames';
-import { isUnfinished, modeFor, useGameStore } from '../store/gameStore';
+import { isUnfinished, useGameStore } from '../store/gameStore';
 import { canPlayOnline } from '../store/onlineStore';
-import { seatsAtTable } from '../store/play';
 import { AppTitle } from '../components/AppTitle';
 import { Button } from '../components/Button';
 import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
-import { GameRulesDialog } from '../components/GameRulesDialog';
-import { RulesDialog } from '../components/RulesDialog';
+import { HelpDialog } from '../components/HelpDialog';
 import { DARK_CHESS, GAMES, HomeGame } from '../ui/games';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 
@@ -35,18 +32,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onPastGames,
   onSettings,
 }) => {
-  const { others, match } = useGameStore();
+  const { match } = useGameStore();
   const { width, height } = useWindowDimensions();
   const isShort = height < SHORT_SCREEN;
   const isWide = width >= WIDE_SCREEN && !isShort;
-  const [showRules, setShowRules] = useState(false);
-  const { plays, lastGameId, others: othersByGame } = useBoardGames();
+  const [showHelp, setShowHelp] = useState(false);
+  const { plays, lastGameId } = useBoardGames();
   // The one on the screen last comes first; what is left of the others is at their own tables
   const unfinished = [...games]
     .sort((a, b) => Number(b.id === lastGameId) - Number(a.id === lastGameId))
     .find(({ id }) => (id === DARK_CHESS ? isUnfinished({ match }) : isPlayUnfinished(plays[id])));
-  /** Whose rules the question mark shows; none is dark chess */
-  const lastGame = lastGameId === null ? undefined : findGame(lastGameId);
   const isOnly = games.length === 1;
   const emblemSize = isOnly || isWide ? 156 : isShort ? 66 : 104;
 
@@ -66,7 +61,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         )}
         <View style={styles.spacer} />
         <IconButton icon="history" label="歷史對局" onPress={onPastGames} />
-        <IconButton icon="help" label="玩法" onPress={() => setShowRules(true)} />
+        <IconButton icon="help" label="玩法" onPress={() => setShowHelp(true)} />
         <IconButton icon="gear" label="設定" onPress={onSettings} />
       </View>
       <ScrollView
@@ -115,16 +110,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         )}
       </ScrollView>
 
-      {showRules && !lastGame && (
-        <RulesDialog mode={modeFor(others)} onClose={() => setShowRules(false)} />
-      )}
-      {showRules && lastGame && (
-        <GameRulesDialog
-          game={lastGame}
-          playerCount={seatsAtTable(lastGame, othersByGame[lastGame.id]).includes('empty') ? 2 : 3}
-          onClose={() => setShowRules(false)}
-        />
-      )}
+      {showHelp && <HelpDialog games={games} onClose={() => setShowHelp(false)} />}
     </View>
   );
 };

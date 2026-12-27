@@ -137,8 +137,10 @@ describe('跳棋', () => {
     expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
     press('知道了');
     pressIcon('選單');
+    act(() => useBoardGames.getState().setVariant('three-checkers', 'large'));
     pressIcon('玩法');
-    expect(screen.getByText('走到旁邊的空洞')).toBeTruthy();
+    pressIcon('跳棋玩法');
+    expect(screen.getByText('十顆先全到對面就贏')).toBeTruthy(); // On the chosen board
   });
 });
 
