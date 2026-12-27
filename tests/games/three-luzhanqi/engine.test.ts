@@ -7,7 +7,13 @@ import {
   kindOf,
 } from '../../../src/games/three-luzhanqi/engine';
 import { mirror, swap } from '../../../src/games/three-luzhanqi/layouts';
-import { ARMY_SIZE, CENTRE, nodeAt } from '../../../src/games/three-luzhanqi/map';
+import {
+  ARMY_SIZE,
+  CENTRE,
+  SLOT_SPOTS,
+  mapFor,
+  nodeAt,
+} from '../../../src/games/three-luzhanqi/map';
 import { clash, isLayoutLegal } from '../../../src/games/three-luzhanqi/pieces';
 import { createRandom } from '../checkGame';
 import { placed, startedGame } from './helpers';
@@ -341,5 +347,87 @@ describe('What each side sees', () => {
     const next = engine.apply(bombed, 0, move(nodeAt(0, 0, 4), nodeAt(1, 0, 0)));
     const seen = engine.viewFor(next, 2).armies[1];
     expect(seen).toBe(`1${'?'.repeat(23)}F`);
+  });
+});
+
+describe('Two armies', () => {
+  const TWO = { '0:5,1': 'F', '0:3,2': '8', '1:5,1': 'F', '1:3,2': '8' };
+  const two = (pieces: Record<string, string>, turn = 0) => placed(pieces, turn, 2);
+
+  it('should set up at the same time and take turns', () => {
+    let state = engine.start(2, createRandom(3));
+    expect(engine.playersToAct(state)).toEqual([0, 1]);
+    expect(state.board.filter(piece => piece !== NOBODY)).toHaveLength(50);
+    state = startedGame(3, 2);
+    expect(engine.playersToAct(state)).toEqual([0]);
+    state = engine.apply(state, 0, engine.legalActions(state, 0)[0]);
+    expect(engine.playersToAct(state)).toEqual([1]);
+    state = engine.apply(state, 1, engine.legalActions(state, 1)[0]);
+    expect(engine.playersToAct(state)).toEqual([0]);
+  });
+
+  it('should offer setups of its own without a way open to the flag', () => {
+    const { roadSteps, railSteps } = mapFor(2);
+    for (let seed = 1; seed <= 200; seed++) {
+      for (const layout of engine.start(2, createRandom(seed)).offers.flat()) {
+        expect(isLayoutLegal(layout)).toBe(true);
+        const at = (node: number) => SLOT_SPOTS.indexOf(node);
+        const flag = SLOT_SPOTS[layout.indexOf('F')];
+        // From the front, past everything but mines and the headquarters, which let nobody go on
+        const seen = [0];
+        for (const node of seen) {
+          for (const next of [...roadSteps[node], ...railSteps[node]]) {
+            if (next >= 30 || seen.includes(next) || layout[at(next)] === 'M') continue;
+            if (next === flag || ![26, 28].includes(next)) seen.push(next);
+          }
+        }
+        expect(seen).not.toContain(flag);
+      }
+    }
+  });
+
+  it('should go straight across on the railways, and only there', () => {
+    const across = (col: number, kind = '5') =>
+      reach(two({ ...TWO, [`0:0,${col}`]: kind }), nodeAt(0, 0, col)).filter(node => node >= 30);
+    // Down the edge as far as it is clear
+    expect(across(0)).toEqual([0, 1, 2, 3, 4].map(row => nodeAt(1, row, 4)));
+    expect(across(4)).toEqual([0, 1, 2, 3, 4].map(row => nodeAt(1, row, 0)));
+    expect(across(2)).toEqual([nodeAt(1, 0, 2)]);
+    expect(across(1)).toEqual([]);
+    expect(across(3)).toEqual([]);
+    expect(across(1, '9')).toContain(nodeAt(1, 4, 3)); // A sapper goes round
+  });
+
+  it('should end with the flag, keeping what stands in a headquarters where it is till then', () => {
+    const [before, base] = [nodeAt(1, 4, 1), nodeAt(1, 5, 1)];
+    const state = two({ ...TWO, [`0@${before}`]: '8', [`0@${nodeAt(1, 5, 3)}`]: '7' });
+    expect(reach(state, nodeAt(1, 5, 3))).toEqual([]);
+    const next = engine.apply(state, 0, move(before, base));
+    expect(engine.result(next)).toEqual({ winner: 0, reason: '奪下對手的軍旗' });
+    expect(next.out).toEqual([false, true]);
+    expect(engine.playersToAct(next)).toEqual([]);
+    expect([0, 1].flatMap(side => engine.legalActions(next, side))).toEqual([]);
+  });
+
+  it('should end when the other one has nothing left to move', () => {
+    const state = two({ '0:5,1': 'F', '0:0,4': '3', '1:5,1': 'F', '1:0,0': '4' });
+    const next = engine.apply(state, 0, move(nodeAt(0, 0, 4), nodeAt(1, 0, 0)));
+    expect(engine.result(next)).toEqual({ winner: 0, reason: '對手沒有棋能走' });
+  });
+
+  it('should count what was taken after a long time without a clash', () => {
+    const quiet = (taken: number[]) => {
+      const state = { ...two(TWO), quiet: QUIET_LIMIT - 1, taken };
+      return engine.result(engine.apply(state, 0, move(nodeAt(0, 3, 2), nodeAt(0, 4, 2))));
+    };
+    expect(quiet([3, 5])).toMatchObject({ winner: 1 });
+    expect(quiet([4, 4])).toMatchObject({ winner: null });
+  });
+
+  it('should hide the other army', () => {
+    const state = startedGame(4, 2);
+    expect(engine.viewFor(state, 1).armies).toEqual(['?'.repeat(25), state.armies[1]]);
+    const turned = { ...state, armies: [mirror(state.armies[0]), state.armies[1]] };
+    expect(engine.viewFor(turned, 1)).toEqual(engine.viewFor(state, 1));
   });
 });

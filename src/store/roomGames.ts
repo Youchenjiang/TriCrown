@@ -29,8 +29,10 @@ export interface News {
 
 export interface RoomGame {
   id: string;
-  /** Positions of another version cannot be read, or other rules hold there */
-  version: number;
+  /** What phones have to agree on at a table for so many players: positions and rules */
+  versionFor: (playerCount: number) => number;
+  /** Whether this phone can join a table with that version */
+  knows: (version: unknown) => boolean;
 
   // Where the game is run
   /** Player 0 always begins, so for somebody else to begin the players are numbered anew */
@@ -65,7 +67,8 @@ const modeForPlayers = ({ length }: Player[]) =>
 
 const darkChess: RoomGame = {
   id: DARK_CHESS,
-  version: 1,
+  versionFor: () => 1,
+  knows: version => version === 1,
 
   startsWithFirst: false,
   start: (players, firstPlayer) =>
@@ -116,9 +119,16 @@ const darkChess: RoomGame = {
   leave: () => useGameStore.getState().endApart(),
 };
 
+/** The version that phones have to share to play a game with so many players */
+export const rulesVersionOf = ({ rulesVersion, version }: AnyGame, playerCount: number): number =>
+  typeof rulesVersion === 'object'
+    ? rulesVersion[playerCount === 2 ? 2 : 3]
+    : (rulesVersion ?? version);
+
 const plugIn = (game: AnyGame): RoomGame => ({
   id: game.id,
-  version: game.rulesVersion ?? game.version,
+  versionFor: playerCount => rulesVersionOf(game, playerCount),
+  knows: version => game.playerCounts.some(count => rulesVersionOf(game, count) === version),
 
   startsWithFirst: true,
   start: players => useBoardGames.getState().startApart(game.id, players),

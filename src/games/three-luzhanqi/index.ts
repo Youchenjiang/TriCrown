@@ -1,5 +1,5 @@
 /**
- * 軍棋 for three: hidden armies, railways between all three sides, the last flag standing wins
+ * 軍棋 for two or three: hidden armies, railways between all sides, the last flag standing wins
  */
 
 import { GameDefinition } from '../types';
@@ -14,10 +14,10 @@ import { describeAction, describePlayer } from './notes';
 const armyChess: GameDefinition<ArmyState, ArmyAction> = {
   id: 'three-luzhanqi',
   name: '軍棋',
-  playerCounts: [3],
+  playerCounts: [3, 2],
   version: 1,
-  // 2: headquarters of a side that is out let pieces go again
-  rulesVersion: 2,
+  // 2: headquarters of a side that is out let pieces go again; 3: the board for two is new
+  rulesVersion: { 3: 2, 2: 3 },
   hasSecrets: true,
   engine,
   chooseAction,

@@ -20,9 +20,9 @@ import {
   kindOf,
   sideOf,
 } from './engine';
-import { Spot, layOut } from './geometry';
+import { Spot, layOut, widthFor } from './geometry';
 import { swap } from './layouts';
-import { ARMY_SIZE, CENTRE, GROUND, NODES, SIDES, SLOT_SPOTS, isBase, isCamp } from './map';
+import { ARMY_SIZE, CENTRE, GROUND, SLOT_SPOTS, isBase, isCamp } from './map';
 import { FLAG, KIND_NAMES, MINE, UNKNOWN, canMove, canStartAt } from './pieces';
 import { describeRival } from './notes';
 
@@ -43,21 +43,23 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   viewer: ownSide,
   recent,
   suggestion,
-  width,
+  width: widest,
   height,
   onAction,
   onHint,
 }) => {
   const viewer = player ?? ownSide ?? 0;
+  const sides = state.out.length;
+  const width = widthFor(sides, widest, height);
   const innerWidth = Math.floor(width) - FRAME * 2;
   const innerHeight = Math.floor(height) - FRAME * 2;
   const geometry = useMemo(
-    () => layOut(innerWidth, innerHeight, viewer),
-    [innerWidth, innerHeight, viewer]
+    () => layOut(sides, innerWidth, innerHeight, viewer),
+    [sides, innerWidth, innerHeight, viewer]
   );
   const { spots, pieceWidth, pieceHeight } = geometry;
   /** Those of sides that are out, as text so that the ground is drawn again only when one falls */
-  const openBases = state.out.flatMap((isOut, side) => (isOut ? [side] : [])).join();
+  const openBases = state.out.flatMap((isOut, side) => (isOut && sides > 2 ? [side] : [])).join();
 
   const [selected, setSelected] = useState<number | null>(null);
   const [offer, setOffer] = useState(0);
@@ -137,7 +139,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   };
 
   // The buttons of the setup lie in the middle, between the front rows
-  const [farFront, ownFront] = [spots[((viewer + 1) % SIDES) * GROUND], spots[viewer * GROUND]];
+  const [farFront, ownFront] = [spots[((viewer + 1) % sides) * GROUND], spots[viewer * GROUND]];
   const setupTop =
     (farFront.y + farFront.height / 2 + ownFront.y - ownFront.height / 2 - SETUP_HEIGHT) / 2;
 
@@ -159,7 +161,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
         <Image source={WOOD} fadeDuration={0} resizeMode="cover" style={styles.woodPicture} />
       </View>
       <View style={{ width: innerWidth, height: innerHeight }}>
-        <Ground geometry={geometry} openBases={openBases} />
+        <Ground sides={sides} geometry={geometry} openBases={openBases} />
 
         {recent.map(
           ({ player: actor, action }) =>
@@ -205,7 +207,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
         )}
         <Fallen state={state} spots={spots} width={pieceWidth} height={pieceHeight} />
 
-        {Array.from({ length: NODES }, (_, node) => {
+        {board.map((_, node) => {
           const spot = spots[node];
           const isTarget = targets.includes(node);
           const isTaken = isTarget && board[node] !== NOBODY;

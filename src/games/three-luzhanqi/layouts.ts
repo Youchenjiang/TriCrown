@@ -6,6 +6,8 @@
 import { ARMY_SIZE, SLOT_SPOTS, COLS } from './map';
 import { FLAG, MINE, canStartAt } from './pieces';
 
+const read = (rows: string) => rows.replace(/[ .]/g, '');
+
 /** Each written as its owner sees it, front row on top; dots are camps */
 const PATTERNS = [
   // Even: strong pieces on both edges
@@ -18,7 +20,21 @@ const PATTERNS = [
   '57486 4.7.3 69.28 5.9.8 1M3B7 MFMB9',
   // Empty city: the flag looks open, the mines stand on the other side
   '46835 3.7.2 81.96 5.9.B 4B78M 9F7MM',
-].map(rows => rows.replace(/[ .]/g, ''));
+].map(read);
+
+/**
+ * Against a single rival everything comes at one flag, so here no way to it is open. Each wins
+ * about as often as the others between equal computers.
+ */
+const FACING_PATTERNS = [
+  ...PATTERNS.slice(0, 2),
+  // Middle: strength around the camps
+  read('86457 1.3.8 52.B4 6.B.9 839M9 77MFM'),
+  // Guard: the commander behind the camps
+  read('57486 4.7.3 69.28 5.9.1 8M3B7 MFMB9'),
+  // Wall: a row of mines, and nothing beside the flag
+  read('46835 1.7.2 84.96 5.9.8 MMMB9 7F3B7'),
+];
 
 /** The slot on the other side of the middle column */
 const MIRROR = SLOT_SPOTS.map(spot => {
@@ -55,8 +71,9 @@ function vary(pattern: string, random: () => number): string {
 }
 
 /** One of each pattern, in random order */
-export function layoutOffers(random: () => number): string[] {
-  const offers = PATTERNS.map(pattern => vary(pattern, random));
+export function layoutOffers(random: () => number, sides: number): string[] {
+  const patterns = sides === 2 ? FACING_PATTERNS : PATTERNS;
+  const offers = patterns.map(pattern => vary(pattern, random));
   for (let i = offers.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [offers[i], offers[j]] = [offers[j], offers[i]];

@@ -4,7 +4,7 @@
  */
 
 import { ArmyState, homeOf, isPreparing, sideOf, slotOf } from './engine';
-import { ARMY_SIZE, NODES, SIDES } from './map';
+import { ARMY_SIZE } from './map';
 import { FLAG, KINDS, KIND_COUNTS, Outcome, UNKNOWN, canMove, canStartAt, clash } from './pieces';
 
 const KIND_TOTAL = KINDS.length;
@@ -68,13 +68,14 @@ function spread(options: number[]): number[][] {
  * clashes went
  */
 export function readChances(view: ArmyState, remembers = true): Chances {
-  const options = Array.from({ length: SIDES * ARMY_SIZE }, (_, piece) => {
+  const sides = view.armies.length;
+  const options = Array.from({ length: sides * ARMY_SIZE }, (_, piece) => {
     const kind = isPreparing(view) ? UNKNOWN : view.armies[sideOf(piece)][slotOf(piece)];
     return kind === UNKNOWN ? START_BITS[slotOf(piece)] : 1 << KINDS.indexOf(kind);
   });
 
-  const isOnBoard = Array.from({ length: SIDES * ARMY_SIZE }, () => false);
-  for (let node = 0; node < NODES; node++) {
+  const isOnBoard = Array.from({ length: sides * ARMY_SIZE }, () => false);
+  for (let node = 0; node < view.board.length; node++) {
     const piece = view.board[node];
     if (piece < 0) continue;
     isOnBoard[piece] = true;
@@ -106,7 +107,7 @@ export function readChances(view: ArmyState, remembers = true): Chances {
     else if (bits === 0) options[piece] = START_BITS[slotOf(piece)];
   });
 
-  return Array.from({ length: SIDES }, (_, side) =>
+  return Array.from({ length: sides }, (_, side) =>
     spread(options.slice(side * ARMY_SIZE, (side + 1) * ARMY_SIZE))
   ).flat();
 }
@@ -115,7 +116,7 @@ const SAMPLE_TRIES = 6;
 
 /** Armies that could be the real ones, drawn by those chances */
 export function sampleArmies(chances: Chances, random: () => number): string[] {
-  return Array.from({ length: SIDES }, (_, side) => {
+  return Array.from({ length: chances.length / ARMY_SIZE }, (_, side) => {
     const rows = chances.slice(side * ARMY_SIZE, (side + 1) * ARMY_SIZE);
     // The pieces with the fewest options first, so that they are not left without any
     const order = rows

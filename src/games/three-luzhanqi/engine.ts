@@ -1,22 +1,10 @@
 /**
- * Army chess for three: the rules, as plain functions
+ * Army chess for two or three: the rules, as plain functions
  */
 
 import { GameEngine, GameResult } from '../types';
 import { layoutOffers } from './layouts';
-import {
-  ARMY_SIZE,
-  GROUND,
-  NODES,
-  RAIL_RUNS,
-  RAIL_STEPS,
-  ROAD_STEPS,
-  SIDES,
-  SLOT_SPOTS,
-  isBase,
-  isCamp,
-  placeOf,
-} from './map';
+import { ARMY_SIZE, GROUND, SLOT_SPOTS, isBase, isCamp, mapFor, placeOf } from './map';
 import { COMMANDER, FLAG, Outcome, SAPPER, UNKNOWN, canMove, clash, isLayoutLegal } from './pieces';
 
 /** So many actions in a row without a clash, and the pieces taken are counted */
@@ -27,7 +15,8 @@ export const NOBODY = -1;
 /**
  * A piece is known by the place it was set up in: side * 25 + slot. Anybody who watched the game
  * knows that much of every piece, so these numbers give nothing away. What it is stands apart, in
- * `armies`, where a viewer finds only question marks.
+ * `armies`, where a viewer finds only question marks. How many play is the length of every list
+ * with one entry per side.
  */
 export interface ArmyState {
   /** Setups to choose from, per side; emptied once chosen */
@@ -85,7 +74,8 @@ type Position = Pick<ArmyState, 'board' | 'out'>;
 /** Every point a piece on `from` can go to, if it is of a kind that moves */
 export function reachFrom(position: Position, from: number, isSapper: boolean): number[] {
   if (isHeld(position, from)) return [];
-  const { board } = position;
+  const { board, out } = position;
+  const { roadSteps, railSteps, railRuns } = mapFor(out.length);
   const side = sideOf(board[from]);
   const reached: number[] = [];
   const add = (to: number) => {
@@ -94,12 +84,12 @@ export function reachFrom(position: Position, from: number, isSapper: boolean): 
   const canStop = (to: number) =>
     board[to] === NOBODY || (sideOf(board[to]) !== side && !isCamp(to));
 
-  for (const to of ROAD_STEPS[from]) if (canStop(to)) add(to);
+  for (const to of roadSteps[from]) if (canStop(to)) add(to);
 
   if (isSapper) {
     const seen = [from];
     for (let i = 0; i < seen.length; i++) {
-      for (const to of RAIL_STEPS[seen[i]]) {
+      for (const to of railSteps[seen[i]]) {
         if (seen.includes(to) || reached.includes(to) || !canStop(to)) continue;
         add(to);
         if (board[to] === NOBODY) seen.push(to);
@@ -108,7 +98,7 @@ export function reachFrom(position: Position, from: number, isSapper: boolean): 
     return reached;
   }
 
-  for (const run of RAIL_RUNS[from]) {
+  for (const run of railRuns[from]) {
     for (const to of run) {
       if (canStop(to)) add(to);
       if (board[to] !== NOBODY) break;
@@ -143,8 +133,10 @@ function fall(state: ArmyState, side: number): void {
 /** Give the turn to the next side that can move; whoever cannot is out */
 function passTurn(state: ArmyState): void {
   let side = state.turn;
+  const sides = state.out.length;
+  const isFlagTaken = state.last!.fell.length > 0;
   while (countIn(state) > 1) {
-    side = (side + 1) % SIDES;
+    side = (side + 1) % sides;
     if (state.out[side]) continue;
     if (movesOf(state, side).length > 0) {
       state.turn = side;
@@ -152,7 +144,8 @@ function passTurn(state: ArmyState): void {
     }
     fall(state, side);
   }
-  state.end = { winner: state.out.indexOf(false), reason: '其他軍隊都倒了' };
+  const reason = sides > 2 ? '其他軍隊都倒了' : isFlagTaken ? '奪下對手的軍旗' : '對手沒有棋能走';
+  state.end = { winner: state.out.indexOf(false), reason };
 }
 
 /** Too long without a clash: whoever took most wins */
@@ -226,19 +219,19 @@ function isFlagShown(state: ArmyState, side: number): boolean {
 }
 
 export const engine: GameEngine<ArmyState, ArmyAction> = {
-  start: (_playerCount, random) => ({
-    offers: Array.from({ length: SIDES }, () => layoutOffers(random)),
-    armies: Array.from({ length: SIDES }, () => ''),
-    board: Array.from({ length: SIDES * ARMY_SIZE }, (_, piece) => piece).reduce(
+  start: (sides, random) => ({
+    offers: Array.from({ length: sides }, () => layoutOffers(random, sides)),
+    armies: Array.from({ length: sides }, () => ''),
+    board: Array.from({ length: sides * ARMY_SIZE }, (_, piece) => piece).reduce(
       (board, piece) => {
         board[homeOf(piece)] = piece;
         return board;
       },
-      Array.from({ length: NODES }, () => NOBODY)
+      Array.from({ length: mapFor(sides).nodes }, () => NOBODY)
     ),
     turn: 0,
-    out: Array.from({ length: SIDES }, () => false),
-    taken: Array.from({ length: SIDES }, () => 0),
+    out: Array.from({ length: sides }, () => false),
+    taken: Array.from({ length: sides }, () => 0),
     quiet: 0,
     clashes: [],
     last: null,

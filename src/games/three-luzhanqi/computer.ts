@@ -17,7 +17,7 @@ import {
   movesOf,
   sideOf,
 } from './engine';
-import { ARMY_SIZE, NODES, RAIL_RUNS, RAIL_STEPS, ROAD_STEPS, SIDES, basesOf, isCamp } from './map';
+import { ARMY_SIZE, basesOf, isCamp, mapFor } from './map';
 import { BOMB, FLAG, KINDS, MINE, SAPPER, clash } from './pieces';
 
 /** Worth of each kind, in the order of KINDS */
@@ -86,8 +86,9 @@ const EAGERNESS = [0.5, 0.9, 1, 1, 0.9, 0.8, 0.8, 0.7, 0.4, 0.5, 0, 0];
 type Move = Extract<ArmyAction, { type: 'move' }>;
 
 /** Marks which points a search has seen: seenAt[node] === round means it has */
-const seenAt = new Int32Array(NODES);
-const queue = new Int32Array(NODES);
+const MOST_NODES = mapFor(3).nodes;
+const seenAt = new Int32Array(MOST_NODES);
+const queue = new Int32Array(MOST_NODES);
 let round = 0;
 
 /**
@@ -101,6 +102,7 @@ function eachVisitor(
   sappers: boolean,
   visit: (piece: number) => void
 ): void {
+  const { roadSteps, railSteps, railRuns } = mapFor(out.length);
   round++;
   seenAt[node] = round;
   const meet = (at: number) => {
@@ -108,19 +110,19 @@ function eachVisitor(
     seenAt[at] = round;
     if (sideOf(board[at]) !== me && !isHeld({ out }, at)) visit(board[at]);
   };
-  for (const at of ROAD_STEPS[node]) if (board[at] !== NOBODY) meet(at);
-  for (const run of RAIL_RUNS[node]) {
+  for (const at of roadSteps[node]) if (board[at] !== NOBODY) meet(at);
+  for (const run of railRuns[node]) {
     for (const at of run) {
       if (board[at] === NOBODY) continue;
       meet(at);
       break;
     }
   }
-  if (!sappers || RAIL_RUNS[node].length === 0) return;
+  if (!sappers || railRuns[node].length === 0) return;
   let end = 0;
   queue[end++] = node;
   for (let i = 0; i < end; i++) {
-    for (const at of RAIL_STEPS[queue[i]]) {
+    for (const at of railSteps[queue[i]]) {
       if (seenAt[at] === round) continue;
       if (board[at] !== NOBODY) {
         meet(at);
@@ -139,7 +141,8 @@ function distancesTo(
   side: number,
   chances: Chances
 ): number[] {
-  const distance = Array.from({ length: NODES }, () => Infinity);
+  const { nodes, roadSteps, railSteps } = mapFor(out.length);
+  const distance = Array.from({ length: nodes }, () => Infinity);
   const toDo: number[] = [];
   for (const { node, extra } of goals) {
     distance[node] = extra;
@@ -159,8 +162,8 @@ function distancesTo(
         toDo.push(from);
       }
     };
-    for (const from of ROAD_STEPS[node]) if (!isHeld({ out }, from)) relax(from, 1);
-    for (const from of RAIL_STEPS[node]) relax(from, 0.4);
+    for (const from of roadSteps[node]) if (!isHeld({ out }, from)) relax(from, 1);
+    for (const from of railSteps[node]) relax(from, 0.4);
   }
   return distance;
 }
@@ -293,8 +296,8 @@ function flagRisk(
 
 /** Where `side` wants to go: every place a rival flag may stand, the likelier the better */
 function wayToRivals(view: ArmyState, side: number, chances: Chances): number[] {
-  const goals = Array.from({ length: SIDES }, (_, rival) => rival)
-    .filter(rival => rival !== side && !view.out[rival])
+  const goals = view.out
+    .flatMap((isOut, rival) => (isOut || rival === side ? [] : [rival]))
     .flatMap(rival =>
       basesOf(rival).flatMap(node => {
         const piece = view.board[node];
@@ -305,8 +308,8 @@ function wayToRivals(view: ArmyState, side: number, chances: Chances): number[] 
   return distancesTo(goals, view, side, chances);
 }
 
-function countWins({ clashes }: ArmyState): number[] {
-  const wins = Array.from({ length: SIDES * ARMY_SIZE }, () => 0);
+function countWins({ clashes, armies }: ArmyState): number[] {
+  const wins = Array.from({ length: armies.length * ARMY_SIZE }, () => 0);
   for (const [attacker, defender, outcome] of clashes) {
     if (outcome === 'attacker') wins[attacker]++;
     if (outcome === 'defender') wins[defender]++;
@@ -358,14 +361,14 @@ export function chooseWith(
 
 /** Who is ahead once everything is known: the own army against the average rival */
 function valueOf(state: ArmyState, me: number): number {
-  const worth = [0, 0, 0];
+  const worth = state.out.map(() => 0);
   for (const piece of state.board) {
     if (piece !== NOBODY) {
       worth[sideOf(piece)] += WORTH[KINDS.indexOf(state.armies[sideOf(piece)][piece % ARMY_SIZE])];
     }
   }
   const rivals = worth.reduce((sum, value, side) => (side === me ? sum : sum + value), 0);
-  return worth[me] - rivals / 2;
+  return worth[me] - rivals / (worth.length - 1);
 }
 
 /** Judge the best moves again, by the answers to them in a few worlds that could be the real one */

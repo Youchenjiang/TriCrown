@@ -189,7 +189,7 @@ const Flag: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
   );
 };
 
-export const rules = (): GameRules => ({
+export const rules = (playerCount: number): GameRules => ({
   cards: [
     {
       line: '大吃小，一樣大都消失',
@@ -202,20 +202,23 @@ export const rules = (): GameRules => ({
       Picture: Special,
     },
     { line: '三種特別的地方', Picture: Places },
-    { line: '奪走軍旗，那一方就出局', spoken: '走到對手的軍旗上，就奪走它', Picture: Flag },
+    {
+      line: playerCount === 2 ? '奪走軍旗就贏了' : '奪走軍旗，那一方就出局',
+      spoken: '走到對手的軍旗上，就奪走它',
+      Picture: Flag,
+    },
   ],
   details: [
-    '最後留下的一方贏',
-    '沒有棋能走，也出局',
+    ...(playerCount === 2 ? ['沒有棋能走，就輸了'] : ['最後留下的一方贏', '沒有棋能走，也出局']),
     `${QUIET_LIMIT} 步沒人交戰，吃最多的贏`,
     '吃得一樣多就和棋',
     '交戰後只看得到誰留下',
     '點對手的棋，看你知道多少',
     '司令陣亡，軍旗會亮出來',
-    '出局那方的大本營可以進出',
+    ...(playerCount === 2 ? [] : ['出局那方的大本營可以進出']),
     '細線一次走一步',
     '鐵路上不能越過棋子',
-    '左右兩條鐵路直通隔壁',
+    ...(playerCount === 2 ? ['左中右三條鐵路通到對面', '山界過不去'] : ['左右兩條鐵路直通隔壁']),
     '工兵在鐵路上可以轉彎',
   ],
 });

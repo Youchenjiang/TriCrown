@@ -3,10 +3,10 @@
  */
 
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
 import { Geometry } from './geometry';
-import { NODES, RAILWAYS, ROADS, isBase, isCamp, placeOf } from './map';
+import { isBase, isCamp, mapFor, nodeAt, placeOf } from './map';
 
 interface Point {
   x: number;
@@ -61,15 +61,46 @@ function trace(line: number[], spots: Geometry['spots']): Point[] {
   return points;
 }
 
+/** Between two armies that face each other nobody gets past these */
+const Mountains: React.FC<{ spots: Geometry['spots'] }> = ({ spots }) => (
+  <>
+    {[1, 3].map(col => {
+      const [own, far] = [spots[nodeAt(0, 0, col)], spots[nodeAt(1, 0, 4 - col)]];
+      const size = Math.min(Math.abs(own.y - far.y) - own.height - 6, own.width - 6);
+      return (
+        <View
+          key={col}
+          style={[
+            styles.mountain,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              left: own.x - size / 2,
+              top: (own.y + far.y - size) / 2,
+            },
+          ]}
+        >
+          <Text allowFontScaling={false} style={[styles.name, { fontSize: size * 0.3 }]}>
+            山界
+          </Text>
+        </View>
+      );
+    })}
+  </>
+);
+
 interface GroundProps {
+  sides: number;
   geometry: Geometry;
   /** Sides whose headquarters hold nobody any more, such as '0,2' */
   openBases: string;
 }
 
-export const Ground: React.FC<GroundProps> = React.memo(({ geometry, openBases }) => {
+export const Ground: React.FC<GroundProps> = React.memo(({ sides, geometry, openBases }) => {
   const { spots, pieceWidth, pieceHeight } = geometry;
-  const rails = RAILWAYS.map(line => trace(line, spots));
+  const { nodes, railways, roads } = mapFor(sides);
+  const rails = railways.map(line => trace(line, spots));
   const strokes = (thick: number, color: string) =>
     rails.flatMap((points, line) =>
       points
@@ -81,12 +112,13 @@ export const Ground: React.FC<GroundProps> = React.memo(({ geometry, openBases }
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      {ROADS.map(([a, b]) => (
+      {roads.map(([a, b]) => (
         <Stroke key={`${a}-${b}`} a={spots[a]} b={spots[b]} thick={1.5} color={COLORS.boardLine} />
       ))}
       {strokes(5, RAIL)}
       {strokes(1.5, RAIL_LIGHT)}
-      {Array.from({ length: NODES }, (_, node) => {
+      {sides === 2 && <Mountains spots={spots} />}
+      {Array.from({ length: nodes }, (_, node) => {
         const { x, y, scale } = spots[node];
         const width = pieceWidth * scale;
         const height = pieceHeight * scale;
@@ -120,5 +152,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0D3A1',
   },
   camp: { borderWidth: 2.5, borderColor: COLORS.boardLine, backgroundColor: '#F8E9CB' },
+  mountain: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.boardLine,
+    backgroundColor: 'rgba(140, 90, 43, 0.22)',
+  },
+  name: { fontWeight: 'bold', color: '#5B3516', includeFontPadding: false },
   base: { borderColor: '#5B3516', backgroundColor: '#8C5A2B' },
 });

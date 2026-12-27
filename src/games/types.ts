@@ -168,9 +168,10 @@ export interface GameDefinition<S = unknown, A = unknown> {
   version: number;
   /**
    * Raise when the rules change but saved states can still be read, starting above `version`: only
-   * phones that agree on it play together. Without it, that is `version`.
+   * phones that agree on it play together. Without it, that is `version`. One for each number of
+   * players where only some of the tables changed, so that the others stay open to older phones.
    */
-  rulesVersion?: number;
+  rulesVersion?: number | Record<2 | 3, number>;
   /** People passing one phone must not see each other's side: the app covers it between turns */
   hasSecrets: boolean;
 

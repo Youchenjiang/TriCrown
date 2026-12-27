@@ -258,7 +258,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         room = await hostRoom({
           network: phoneNetwork,
           seatCount: guestCount + 1,
-          about: { gameId, gameVersion: roomGame.version } satisfies About,
+          about: { gameId, gameVersion: roomGame.versionFor(count) } satisfies About,
           onSeats: seats => {
             if (now !== visit) return;
             present = seats;
@@ -374,7 +374,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         onWelcome: ({ seat, ticket, about }) => {
           const { gameId, gameVersion } = (about ?? {}) as Partial<About>;
           roomGame = findRoomGame(gameId);
-          if (!roomGame || roomGame.version !== gameVersion) {
+          if (!roomGame || !roomGame.knows(gameVersion)) {
             outdated();
             return;
           }
