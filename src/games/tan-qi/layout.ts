@@ -78,11 +78,31 @@ export function layoutFor(
   );
 }
 
+/** Below the sand while the pieces are chosen: a row with the kinds, and one with buttons */
+export const BUTTONS = 50;
+export const GAP = 8;
+const MOST_TRAY = 104;
+export function splitForChoosing(height: number): { tray: number; sandHeight: number } {
+  const tray = Math.min(MOST_TRAY, height * 0.24);
+  return { tray, sandHeight: height - tray - BUTTONS - GAP * 2 };
+}
+
 /** Closer to the own part of it, for putting pieces in place */
 export function layoutOfOwnPart(width: number, height: number): Layout {
   // From the heads of the front row down to the bank, and as wide as the back row with some sand
   const unit = Math.min(width / 1090, height / (TALLEST + (ARENA + BANK - 330) * TILT), 0.46);
   return layoutOf(unit, [width / 2, height - (ARENA + BANK) * TILT * unit], 0, 0);
+}
+
+/** What to do with the whole arena, around the middle of the board, to see only the own part */
+export function zoomToOwnPart(width: number, height: number, { unit, middle }: Layout) {
+  const own = layoutOfOwnPart(width, splitForChoosing(height).sandHeight);
+  const scale = own.unit / unit;
+  return {
+    scale,
+    translateX: own.middle[0] - width / 2 - scale * (middle[0] - width / 2),
+    translateY: own.middle[1] - height / 2 - scale * (middle[1] - height / 2),
+  };
 }
 
 /** Everybody looks to the middle: whoever is on the right looks the other way */

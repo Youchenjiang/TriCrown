@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../App';
 import { findGame } from '../../src/games';
@@ -157,6 +158,31 @@ describe('彈棋', () => {
   const shoot = () =>
     act(() => useBoardGames.getState().act('tan-qi', 0, { piece: 1, dx: 200, dy: 0 }));
   afterEach(() => jest.restoreAllMocks());
+
+  it('should change the picture only once between choosing and shooting', async () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    useGameStore.setState({ introducedModeIds: ['tan-qi'] });
+    await openTable('彈棋', ['normal', 'normal']);
+    press('開始');
+    const area = () => screen.getByTestId('board-area');
+    const isSeen = () => StyleSheet.flatten(area().props.style).opacity !== 0;
+    expect(isSeen()).toBe(false); // Not before its size is known
+    const layout = { width: 600, height: 610 }; // A tablet held sideways
+    fireEvent(area(), 'layout', { nativeEvent: { layout } });
+    expect(isSeen()).toBe(true);
+
+    const seen = [screen.getByTestId('arena').props.style];
+    press('開戰');
+    for (let ms = 0; ms < 2000 && play().steps.length < 3; ms += 4) {
+      const now = screen.getByTestId('arena').props.style;
+      if (JSON.stringify(now) !== JSON.stringify(seen[seen.length - 1])) seen.push(now);
+      expect(screen.getByText('等別人排好')).toBeTruthy(); // And no word blinks
+      wait(4);
+    }
+    expect(play().steps).toHaveLength(3);
+    expect(seen).toHaveLength(1);
+    expect(screen.getByTestId('fence')).toBeTruthy();
+  });
 
   it('should keep the news to itself until the board has shown the shot', async () => {
     await openAt({ 1: [0, 0], 5: [700, 0], 6: [0, -500], 10: [0, 500] });

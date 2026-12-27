@@ -11,7 +11,7 @@ import type { BoardProps } from '../types';
 import { Arena } from './Arena';
 import { ARENA, Action, State, isLiningUp, playerCountOf } from './engine';
 import { Ground, circle } from './Ground';
-import { NO_SCROLLING, TALLEST, layoutOfOwnPart } from './layout';
+import { BUTTONS, GAP, NO_SCROLLING, TALLEST, layoutOfOwnPart, splitForChoosing } from './layout';
 import { Below, Piece, boxOf, placeOf } from './Piece';
 import type { Spot } from './physics';
 import { CIRCLES, TEAMS, Team, countKind, turnToSeat } from './places';
@@ -22,9 +22,6 @@ import { MOST_OF_A_KIND, SIZE, UNITS } from './units';
 const NEAR = 40;
 /** Moved less than this, it was a tap */
 const TAP = 8;
-const BUTTONS = 50;
-const GAP = 8;
-const MOST_TRAY = 104;
 
 /** What this person last brought, until the app is closed */
 let chosen: Team = TEAMS[0];
@@ -50,8 +47,9 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   const playerCount = playerCountOf(state);
   const shownPlayer = player ?? viewer ?? 0;
   const color = sidesOf(playerCount)[shownPlayer];
-  const tray = Math.min(MOST_TRAY, height * 0.24);
-  const sandHeight = player === null ? height : height - tray - BUTTONS - GAP * 2;
+  // The same while one waits for the others, so that nothing moves
+  const { tray, sandHeight } = splitForChoosing(height);
+  const isWaiting = player === null;
   const layout = useMemo(() => layoutOfOwnPart(width, sandHeight), [width, sandHeight]);
   const { unit, middle, toScreen } = layout;
 
@@ -67,13 +65,12 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   };
 
   const kindNow = picked === null ? null : team[picked][1];
-  const hint =
-    player === null
-      ? '等別人排好'
-      : (note ??
-        (kindNow === null
-          ? '點棋子，換兵種或換位置'
-          : `${UNITS[kindNow].word}：${UNITS[kindNow].skill}`));
+  const hint = isWaiting
+    ? '等別人排好'
+    : (note ??
+      (kindNow === null
+        ? '點棋子，換兵種或換位置'
+        : `${UNITS[kindNow].word}：${UNITS[kindNow].skill}`));
   useEffect(() => onHint(hint), [hint, onHint]);
 
   const bring = (next: Team) => {
@@ -149,6 +146,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   };
   const goOn = () => {
     chosen = team;
+    setPicked(null);
     onAction({ team });
   };
   const offerNext = () => {
@@ -159,14 +157,13 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
 
   // Once ready, they stand where the game has them
   const from = shownPlayer * SIZE;
-  const shown: { spot: Spot; kind: number }[] =
-    player === null
-      ? turnToSeat(
-          state.spots.slice(from, from + SIZE) as Spot[],
-          (playerCount - shownPlayer) % playerCount,
-          playerCount
-        ).map((spot, i) => ({ spot, kind: state.kinds[from + i] }))
-      : team.map(([at, kind]) => ({ spot: CIRCLES[at], kind }));
+  const shown: { spot: Spot; kind: number }[] = isWaiting
+    ? turnToSeat(
+        state.spots.slice(from, from + SIZE) as Spot[],
+        (playerCount - shownPlayer) % playerCount,
+        playerCount
+      ).map((spot, i) => ({ spot, kind: state.kinds[from + i] }))
+    : team.map(([at, kind]) => ({ spot: CIRCLES[at], kind }));
   const order = shown
     .map((one, member) => ({ ...one, member }))
     .sort((a, b) => a.spot[1] - b.spot[1])
@@ -223,54 +220,57 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           })}
         </View>
       </View>
-      {player !== null && (
-        <>
-          <View style={[styles.tray, { width: trayWidth, height: tray }]}>
-            {UNITS.map(({ word, skill }, kind) => {
-              const count = countKind(team, kind);
-              const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
-              return (
-                <Pressable
-                  key={kind}
-                  testID={`kind-${kind}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
-                  onPress={() => swapFor(kind)}
-                  style={({ pressed }) => [
-                    styles.kind,
-                    kindNow === kind && styles.kindNow,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      left: '50%',
-                      top: tray - 32 - 50 * trayUnit - boxHeight / 2,
-                      marginLeft: -boxWidth / 2,
-                    }}
-                  >
-                    <Piece kind={kind} color={color} unit={trayUnit} />
-                  </View>
-                  <View style={styles.label}>
-                    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.word}>
-                      {word}
-                    </Text>
-                    {Array.from({ length: MOST_OF_A_KIND }, (_, i) => (
-                      <View key={i} style={[styles.dot, i < count && styles.used]} />
-                    ))}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View style={styles.buttons}>
-            <Button label="換一組" onPress={offerNext} style={styles.button} />
-            <Button label="開戰" kind="primary" onPress={goOn} style={styles.button} />
-          </View>
-        </>
-      )}
+      <View style={[styles.tray, { width: trayWidth, height: tray }, isWaiting && styles.waiting]}>
+        {UNITS.map(({ word, skill }, kind) => {
+          const count = shown.filter(one => one.kind === kind).length;
+          const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
+          return (
+            <Pressable
+              key={kind}
+              testID={`kind-${kind}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
+              disabled={isWaiting || undefined}
+              onPress={() => swapFor(kind)}
+              style={({ pressed }) => [
+                styles.kind,
+                kindNow === kind && styles.kindNow,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: '50%',
+                  top: tray - 32 - 50 * trayUnit - boxHeight / 2,
+                  marginLeft: -boxWidth / 2,
+                }}
+              >
+                <Piece kind={kind} color={color} unit={trayUnit} />
+              </View>
+              <View style={styles.label}>
+                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.word}>
+                  {word}
+                </Text>
+                {Array.from({ length: MOST_OF_A_KIND }, (_, i) => (
+                  <View key={i} style={[styles.dot, i < count && styles.used]} />
+                ))}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.buttons}>
+        <Button label="換一組" onPress={offerNext} disabled={isWaiting} style={styles.button} />
+        <Button
+          label="開戰"
+          kind="primary"
+          onPress={goOn}
+          disabled={isWaiting}
+          style={styles.button}
+        />
+      </View>
     </View>
   );
 };
@@ -285,6 +285,7 @@ const styles = StyleSheet.create({
   },
   free: { borderColor: '#FFC21F' },
   tray: { flexDirection: 'row', gap: 5, marginTop: GAP, alignSelf: 'center' },
+  waiting: { opacity: 0.4 },
   kind: {
     flex: 1,
     justifyContent: 'flex-end',

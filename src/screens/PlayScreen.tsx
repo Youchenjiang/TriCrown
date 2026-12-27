@@ -2,7 +2,7 @@
  * PlayScreen - The board of any game that plugs in, with its players, turns and buttons
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
 import type { AnyGame } from '../games';
 import { GameRulesDialog } from '../components/GameRulesDialog';
@@ -65,16 +65,20 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
   const { sounds, vibrates } = useGameStore();
   const [shownSteps, setShownSteps] = useState(steps.length);
   const seenSteps = useRef(steps.length);
+  const showing = useMemo(() => {
+    const step = steps[steps.length - 1];
+    if (!game.showingOf || !step || step.action === null) return null;
+    return game.showingOf(step.before, step.player, step.action, playsHere(seats[step.player]));
+    // Only a new step is news
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [steps]);
   useEffect(() => {
     const isNew = steps.length === seenSteps.current + 1;
     seenSteps.current = steps.length;
-    const step = steps[steps.length - 1];
-    if (!game.showingOf || !isNew || step.action === null) {
+    if (!showing || !isNew) {
       setShownSteps(steps.length);
       return;
     }
-    const isByHand = playsHere(seats[step.player]);
-    const showing = game.showingOf(step.before, step.player, step.action, isByHand);
     const timers = showing.sounds.map(({ at, sound }) =>
       setTimeout(() => {
         if (sounds) playSound(sound);
@@ -86,7 +90,8 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
     // Only a new step is news
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps]);
-  return !!game.showingOf && steps.length > shownSteps;
+  // What takes no time must not blink: the words around the board would be gone for a moment
+  return showing !== null && showing.ms > 0 && steps.length > shownSteps;
 }
 
 /** One game from its start to its end; a new game gets a new table */
@@ -101,7 +106,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const { seats, state, steps } = shown;
   const { suggestion, act, rematch, playComputerTurn, undo, suggest, apart } = useBoardGames();
   const { sounds, vibrates, pace, introducedModeIds, markIntroduced } = useGameStore();
-  const { area, onLayout } = useBoardArea();
+  const { area, isMeasured, onLayout } = useBoardArea();
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
@@ -351,7 +356,11 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             text={hint}
             spoken={spoken}
           />
-          <View testID="board-area" style={gameStyles.boardArea} onLayout={onLayout}>
+          <View
+            testID="board-area"
+            style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
+            onLayout={onLayout}
+          >
             <game.Board
               {...area}
               state={isShowing ? engine.viewFor(play.state, viewer) : view}
