@@ -20,7 +20,12 @@
         "monochromeImage": "./assets/monochrome-icon.png",
         "backgroundColor": "#8A4B1F"
       },
-      "permissions": ["VIBRATE"]
+      "permissions": ["VIBRATE"],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "icon": "./assets/icon.png",
     "plugins": [

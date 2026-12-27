@@ -56,6 +56,10 @@ npx jest --findRelatedTests (改過的檔案)
 - `version`：例如 `1.1.0`
 - `runId`：哪一次編譯
 
+## 權限
+
+App 可以要求的權限列在 `permissions.txt`，一行一個。編好的檔案多要了別的，編譯就會失敗。套件自己帶進來、遊戲用不到的，寫進 `app.json` 的 `blockedPermissions` 拿掉。
+
 ## 注意
 
 - 安裝檔放在 GitHub 的 Actions 頁面，保留 30 天。專案是公開的，登入 GitHub 的人都能下載。
