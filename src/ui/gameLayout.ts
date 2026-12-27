@@ -3,7 +3,7 @@
  */
 
 import { useState } from 'react';
-import { LayoutChangeEvent, StyleSheet, useWindowDimensions } from 'react-native';
+import { LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { MAX_CONTENT_WIDTH } from './theme';
 
 const SIDE_PADDING = 10;
@@ -21,6 +21,8 @@ export function useBoardArea() {
       width: Math.min(window.width, MAX_CONTENT_WIDTH) - SIDE_PADDING * 2,
       height: window.height - ESTIMATED_CHROME,
     },
+    /** A board drawn before that would jump; browsers measure before they draw */
+    isMeasured: measured !== null || Platform.OS === 'web',
     onLayout: ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
       setMeasured({ width: layout.width, height: layout.height }),
   };
@@ -39,5 +41,6 @@ export const gameStyles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', minHeight: HEADER_HEIGHT },
   spacer: { flex: 1 },
+  unseen: { opacity: 0 },
   boardArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

@@ -8,12 +8,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
+import { useCalmScreen } from '../../ui/useCalmScreen';
 import type { BoardProps } from '../types';
 import { Aim } from './Aim';
 import { Arena, Fence } from './Arena';
 import { LEAST_PULL, State, isFenced, playerCountOf, radiusIn } from './engine';
 import { WIND_UP_MS, filmOf, leadOf } from './film';
-import { NO_SCROLLING, TALLEST, TILT, isFacingLeft, layoutFor } from './layout';
+import { NO_SCROLLING, TALLEST, TILT, isFacingLeft, layoutFor, zoomToOwnPart } from './layout';
 import { Clouds, Moving, Rings, Showing } from './Moving';
 import { FULL_PULL, Shot, Spot } from './physics';
 import { Below, Piece, placeOf } from './Piece';
@@ -22,6 +23,8 @@ import { UNITS, ownerOf } from './units';
 
 /** A finger this near to a figure means that piece, in dp */
 const NEAR = 34;
+/** From the own part, where the pieces were chosen, back to the whole arena */
+const OPENING_MS = 450;
 
 interface Pull {
   piece: number;
@@ -31,7 +34,12 @@ interface Pull {
   way: Spot;
 }
 
-export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
+interface ShootingBoardProps extends BoardProps<State, Shot> {
+  /** Whether it comes right after choosing the pieces */
+  opens?: boolean;
+}
+
+export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   state,
   player,
   viewer,
@@ -40,6 +48,7 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
   height,
   onAction,
   onHint,
+  opens = false,
 }) => {
   const { spots, kinds, count, last, round, radius } = state;
   const playerCount = playerCountOf(state);
@@ -50,6 +59,34 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
   );
   const { unit, middle, fullPull, toScreen, turn, turnBack } = layout;
   const sides = sidesOf(playerCount);
+
+  // Nobody loses sight of their pieces: they stay where they were while the rest comes into view
+  const isCalm = useCalmScreen();
+  const opening = useRef(new Animated.Value(opens ? 0 : 1)).current;
+  const [isOpen, setIsOpen] = useState(!opens);
+  useEffect(() => {
+    if (isOpen) return;
+    const animation = Animated.timing(opening, {
+      toValue: 1,
+      duration: isCalm ? 0 : OPENING_MS,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setIsOpen(true);
+    });
+    return () => animation.stop();
+  }, [isOpen, isCalm, opening]);
+  const zoom = useMemo(() => {
+    const { scale, translateX, translateY } = zoomToOwnPart(width, height, layout);
+    const from = (outputRange: [number, number]) =>
+      opening.interpolate({ inputRange: [0, 1], outputRange });
+    return [
+      { translateX: from([translateX, 0]) },
+      { translateY: from([translateY, 0]) },
+      { scale: from([scale, 1]) },
+    ];
+  }, [opening, width, height, layout]);
 
   // Only what was just played is shown, not what an undo or a review brings back
   const seenCount = useRef(count);
@@ -90,7 +127,7 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
     held.current = next;
     setPull(next);
   };
-  const canPull = player !== null && isOver;
+  const canPull = player !== null && isOver && isOpen;
   useEffect(() => {
     if (!canPull) hold(null);
   }, [canPull, count]);
@@ -216,50 +253,52 @@ export const ShootingBoard: React.FC<BoardProps<State, Shot>> = ({
       onResponderTerminate={() => hold(null)}
     >
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.whole]}>
-        <Arena
-          {...{ width, height, middle, unit }}
-          radius={sand.radius}
-          nextRadius={nextRadius < sand.radius ? nextRadius : null}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: zoom }]}>
+          <Arena
+            {...{ width, height, middle, unit }}
+            radius={sand.radius}
+            nextRadius={nextRadius < sand.radius ? nextRadius : null}
+          />
+          {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear={false} />}
+
+          {aim('ring')}
+          {film && <Clouds showing={film} unit={unit} toScreen={toScreen} />}
+          {order.map(({ piece }) => {
+            const look = { kind: kinds[piece], color: sides[ownerOf(piece)], unit };
+            const isLeft = isFacingLeft(piece, seat, playerCount);
+            if (film) {
+              return (
+                <Moving
+                  key={piece}
+                  {...look}
+                  showing={film}
+                  piece={piece}
+                  isFacingLeft={isLeft}
+                  toScreen={toScreen}
+                />
+              );
+            }
+            const isOwn = canPull && ownerOf(piece) === player;
+            return (
+              <View
+                key={piece}
+                testID={`piece-${piece}`}
+                accessibilityLabel={UNITS[kinds[piece]].word}
+                style={[styles.piece, placeOf(toScreen(shown[piece]!), unit)]}
+              >
+                <Below {...look} ring={isOwn ? 'own' : piece === lastPiece ? 'last' : null} />
+                <Piece {...look} isFacingLeft={isLeft} />
+              </View>
+            );
+          })}
+          {/* Above the figures, which would hide an arrow that points away from us */}
+          {aim('arrow')}
+          {film && <Rings showing={film} unit={unit} toScreen={toScreen} />}
+          {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear />}
+        </Animated.View>
         <Text allowFontScaling={false} style={styles.round}>
           {`第 ${round} 輪`}
         </Text>
-        {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear={false} />}
-
-        {aim('ring')}
-        {film && <Clouds showing={film} unit={unit} toScreen={toScreen} />}
-        {order.map(({ piece }) => {
-          const look = { kind: kinds[piece], color: sides[ownerOf(piece)], unit };
-          const isLeft = isFacingLeft(piece, seat, playerCount);
-          if (film) {
-            return (
-              <Moving
-                key={piece}
-                {...look}
-                showing={film}
-                piece={piece}
-                isFacingLeft={isLeft}
-                toScreen={toScreen}
-              />
-            );
-          }
-          const isOwn = canPull && ownerOf(piece) === player;
-          return (
-            <View
-              key={piece}
-              testID={`piece-${piece}`}
-              accessibilityLabel={UNITS[kinds[piece]].word}
-              style={[styles.piece, placeOf(toScreen(shown[piece]!), unit)]}
-            >
-              <Below {...look} ring={isOwn ? 'own' : piece === lastPiece ? 'last' : null} />
-              <Piece {...look} isFacingLeft={isLeft} />
-            </View>
-          );
-        })}
-        {/* Above the figures, which would hide an arrow that points away from us */}
-        {aim('arrow')}
-        {film && <Rings showing={film} unit={unit} toScreen={toScreen} />}
-        {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear />}
       </View>
     </View>
   );
