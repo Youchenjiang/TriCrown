@@ -2,6 +2,7 @@
  * Two phones play over real connections: whole games, lost connections, leaving, other versions
  */
 
+import net from 'net';
 import type { Action, Match } from '../../src/core/types';
 import {
   Phone,
@@ -163,6 +164,24 @@ describe('Two phones', () => {
       await until(() => host.last!.online.metOtherVersion);
       expect(host.last!.online.stage).toBe('waiting');
     }
+  });
+
+  it('should find each other when another app has the usual port', async () => {
+    const other = net.createServer(socket => socket.destroy());
+    await new Promise<void>(resolve => other.listen(0, '0.0.0.0', resolve));
+    const { port } = other.address() as net.AddressInfo;
+    const ports = {
+      LISTEN_PORT: `${port}`,
+      CONNECT_PORT: `${port}`,
+      SPARE_PORT: `${await freePort()}`,
+    };
+    const host = new Phone(ports);
+    await host.tell({ do: 'open', gameId: 'dark-chess', table: ['you', 'guest'] });
+    await until(() => host.last?.online.stage === 'waiting');
+    const guest = new Phone(ports);
+    await guest.tell({ do: 'join', typed: '1' });
+    await until(() => host.isPlaying && guest.isPlaying);
+    other.close();
   });
 
   it('should say so when there is no such room', async () => {

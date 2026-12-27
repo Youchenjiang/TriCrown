@@ -16,15 +16,33 @@ export interface SocketLibrary {
 }
 
 export interface Network {
-  /** Rejects when the port cannot be used */
-  listen(port: number, onSocket: (socket: RawSocket) => void): Promise<{ close: () => void }>;
-  /** Rejects when nobody answers */
+  /**
+   * Rejects when the port cannot be used. `onLost` is told when it can no longer be, later on.
+   */
+  listen(
+    port: number,
+    onSocket: (socket: RawSocket) => void,
+    onLost?: () => void
+  ): Promise<{ close: () => void }>;
+  /** Rejects when nobody answers, with `Refused` when that phone is there without a room */
   connect(host: string, port: number): Promise<RawSocket>;
   /** This phone's address on the Wi-Fi, or null when it has none */
   ownAddress(): Promise<string | null>;
 }
 
 const CONNECT_MS = 3000;
+
+/** The phone is there, but nothing listens on that port */
+export class Refused extends Error {}
+
+/** What the system says is wrong, as short as it can be told: EADDRINUSE, for example */
+export function toErrorCode(error: unknown): string {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  if (typeof code === 'string') return code;
+  // The package for the phone gives plain text: "bind failed: EADDRINUSE (Address already in use)"
+  const text = String(message ?? error ?? '');
+  return text.match(/\bE[A-Z]{3,}\b/)?.[0] ?? text.slice(0, 60);
+}
 
 export function createNetwork(
   library: SocketLibrary,
@@ -41,31 +59,50 @@ export function createNetwork(
           resolve(socket);
         }
       );
-      const fail = () => {
+      const fail = (error?: unknown) => {
         clearTimeout(timer);
         socket.destroy();
-        reject(new Error('Nobody answers'));
+        const isRefused = /ECONNREFUSED|refused/i.test(toErrorCode(error));
+        reject(isRefused ? new Refused() : new Error('Nobody answers'));
       };
       const timer = setTimeout(fail, CONNECT_MS);
       socket.on('error', fail);
       socket.on('close', fail);
     });
 
+  /** The attempt that got an answer last, which is the one to begin with */
+  let best = 0;
+
   return {
     ownAddress,
-    listen: (port, onSocket) =>
+    listen: (port, onSocket, onLost = () => {}) =>
       new Promise((resolve, reject) => {
         const server = library.createServer(onSocket);
-        server.on('error', reject);
-        server.listen({ port, host: '0.0.0.0' }, () => resolve({ close: () => server.close() }));
+        let isOpen = false;
+        const close = () => {
+          if (isOpen) server.close();
+          isOpen = false;
+        };
+        server.on('error', error => {
+          if (!isOpen) return reject(error);
+          close();
+          return onLost();
+        });
+        server.listen({ port, host: '0.0.0.0' }, () => {
+          isOpen = true;
+          resolve({ close });
+        });
       }),
     connect: async (host, port) => {
       let failure: unknown;
-      for (const extra of attempts) {
+      for (const index of [best, ...attempts.keys()].filter((i, at) => at === 0 || i !== best)) {
         try {
-          return await connectOnce(host, port, extra);
+          const socket = await connectOnce(host, port, attempts[index]);
+          best = index;
+          return socket;
         } catch (error) {
-          failure = error;
+          if (!(failure instanceof Refused)) failure = error;
+          if (error instanceof Refused) best = index;
         }
       }
       throw failure;

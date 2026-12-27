@@ -8,6 +8,7 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { toErrorCode } from '../net/network';
 import { phoneNetwork } from '../net/phoneNetwork';
 import { HostedRoom, JoinedRoom, RoomEnd, SeatState, hostRoom, joinRoom } from '../net/room';
 import { toAddress } from '../net/roomNumber';
@@ -62,6 +63,8 @@ interface OnlineState {
   /** Where others find the room this phone opened */
   address: string | null;
   problem: Problem | null;
+  /** What the system said about it, for whoever has to find out why */
+  problemCode: string | null;
   /**
    * Who is there, by player. Computers and people on the host's phone always are. Before the first
    * game it lists the phones instead, starting with the one that opened the room.
@@ -99,6 +102,7 @@ const LOBBY: Situation = {
   gameId: null,
   address: null,
   problem: null,
+  problemCode: null,
   seats: [],
   phone: 0,
   metOtherVersion: false,
@@ -295,9 +299,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
             if (now === visit && game === 0 && stayed < SETTLE_MS) set({ metOtherVersion: true });
           },
         });
-      } catch {
+      } catch (error) {
         stopWatching();
-        if (now === visit) goTo({ problem: 'no-port' });
+        if (now === visit) goTo({ problem: 'no-port', problemCode: toErrorCode(error) });
         return;
       }
       const opened = room;

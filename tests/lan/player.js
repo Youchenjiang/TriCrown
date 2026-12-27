@@ -2,8 +2,9 @@
  * One phone without its screen: the real stores and the real connections, in a process of its own.
  * Takes a line of JSON for each thing to do and answers with one whenever something changed.
  *
- * LISTEN_PORT and CONNECT_PORT let two of them run on one computer; EDIT changes the source of a
- * file, to act as another version of the app. SEED makes every run play the same games.
+ * LISTEN_PORT and CONNECT_PORT let two of them run on one computer, SPARE_PORT stands for the ports
+ * tried after the usual one; EDIT changes the source of a file, to act as another version of the
+ * app. SEED makes every run play the same games.
  */
 
 const fs = require('fs');
@@ -11,7 +12,7 @@ const net = require('net');
 const path = require('path');
 const ts = require('typescript');
 
-const { LISTEN_PORT, CONNECT_PORT, EDIT, SEED, STORAGE = '{}' } = process.env;
+const { LISTEN_PORT, CONNECT_PORT, SPARE_PORT = '1', EDIT, SEED, STORAGE = '{}' } = process.env;
 const [editFile, from, to] = EDIT ? JSON.parse(EDIT) : [];
 
 if (SEED) {
@@ -47,6 +48,8 @@ require.extensions['.png'] = require.extensions['.jpg'] = () => {};
 
 const tell = message => process.stdout.write(`${JSON.stringify(message)}\n`);
 
+/** The real ports are for one phone, and here there are many: every other one is `SPARE_PORT` */
+const isUsual = port => port === 28617;
 const storage = new Map(Object.entries(JSON.parse(STORAGE)));
 const stubs = {
   '@react-native-async-storage/async-storage': {
@@ -62,11 +65,14 @@ const stubs = {
     createServer: listener => {
       const server = net.createServer(listener);
       const listen = server.listen.bind(server);
-      server.listen = (options, done) => listen({ ...options, port: Number(LISTEN_PORT) }, done);
+      server.listen = ({ port, ...options }, done) =>
+        listen({ ...options, port: Number(isUsual(port) ? LISTEN_PORT : SPARE_PORT) }, done);
       return server;
     },
-    createConnection: ({ host }, listener) =>
-      net.createConnection({ host, port: Number(CONNECT_PORT) }, listener),
+    createConnection: ({ host, port }, listener) => {
+      const target = Number(isUsual(port) ? CONNECT_PORT : SPARE_PORT);
+      return net.createConnection({ host, port: target }, listener);
+    },
   },
 };
 /** Boards come along with the games, but nobody looks at them here */

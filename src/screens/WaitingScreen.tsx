@@ -19,7 +19,7 @@ interface WaitingScreenProps {
 }
 
 export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry }) => {
-  const { address, problem, metOtherVersion } = useOnlineStore();
+  const { address, problem, problemCode, metOtherVersion } = useOnlineStore();
   return (
     <View style={styles.screen}>
       <KeepAwake />
@@ -48,6 +48,11 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
             style={styles.problem}
           >
             {ONLINE_PROBLEMS[problem]}
+          </Text>
+        )}
+        {problemCode && (
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
+            {problemCode}
           </Text>
         )}
         {problem && <Button kind="primary" label="再試一次" onPress={onRetry} />}

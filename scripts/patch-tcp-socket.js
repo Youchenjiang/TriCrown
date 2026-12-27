@@ -6,19 +6,25 @@
  * ordinary for a game on Wi-Fi, so such calls are ignored here instead. Sockets are also let go
  * once they are closed, or each one would keep its threads until the app ends.
  *
+ * It also stops the package from spoiling later rooms:
+ * - Asked to connect over the Wi-Fi, it tied the whole app to the Wi-Fi of that moment. Once that
+ *   had gone away, even if only to come back, Android refused the app every new socket until it
+ *   was started again. Tying the one socket, which it does as well, is enough.
+ * - When JavaScript started anew, open servers stayed behind and kept their port.
+ *
  * The package is pinned to one version. This stops the install if its code is not as expected.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const FILE = path.join(
+const FOLDER = path.join(
   __dirname,
-  '../node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket/TcpSocketModule.java'
+  '../node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket'
 );
-const MARK = '// Patched by scripts/patch-tcp-socket.js';
+const MARK = '// Patched by scripts/patch-tcp-socket.js, second version';
 
-const CHANGES = [
+const MODULE_CHANGES = [
   [
     `        TcpSocketClient socketClient = getTcpClient(cId);
         byte[] data`,
@@ -85,15 +91,83 @@ const CHANGES = [
 
     private TcpSocketClient getTcpClient(final int id) {`,
   ],
+  [
+    `    private void requestNetwork(`,
+    `    @Override
+    public void invalidate() {
+        for (TcpSocket socket : socketMap.values()) {
+            if (socket instanceof TcpSocketServer) ((TcpSocketServer) socket).close();
+            else ((TcpSocketClient) socket).destroy();
+        }
+        socketMap.clear();
+        super.invalidate();
+    }
+
+    private void requestNetwork(`,
+  ],
+  [
+    `        awaitingNetwork.await();`,
+    `        awaitingNetwork.await();
+        exec.shutdownNow();`,
+  ],
 ];
 
-let code = fs.readFileSync(FILE, 'utf8');
-if (!code.includes(MARK)) {
-  for (const [before, after] of CHANGES) {
+/** Each of these ties the whole app to one network */
+const TIE = /^ *cm\.bindProcessToNetwork\(\w+\);\n/gm;
+const TIES = 7;
+
+const SERVER_CHANGES = [
+  [
+    `            serverSocket = new ServerSocket(port, 50, localInetAddress);`,
+    `            // Before it takes the port, or connections of the last room may still hold that
+            serverSocket = new ServerSocket();
+            try {
+                serverSocket.setReuseAddress(true);
+                serverSocket.bind(new InetSocketAddress(localInetAddress, port), 50);
+            } catch (IOException e) {
+                serverSocket.close();
+                listenExecutor.shutdown();
+                throw e;
+            }`,
+  ],
+  [
+    `import java.net.InetAddress;`,
+    `import java.net.InetAddress;\nimport java.net.InetSocketAddress;`,
+  ],
+  [
+    `                mReceiverListener.onClose(getId(), null);`,
+    `                listenExecutor.shutdown();
+                mReceiverListener.onClose(getId(), null);`,
+  ],
+];
+
+function change(code, changes) {
+  for (const [before, after] of changes) {
     if (code.split(before).length !== 2) {
       throw new Error(`react-native-tcp-socket has changed, cannot patch:\n${before}`);
     }
     code = code.replace(before, () => after);
   }
-  fs.writeFileSync(FILE, code);
+  return code;
 }
+
+/** Patch the Java code in a folder, unless that was done before */
+function patch(folder) {
+  const moduleFile = path.join(folder, 'TcpSocketModule.java');
+  const serverFile = path.join(folder, 'TcpSocketServer.java');
+  let code = fs.readFileSync(moduleFile, 'utf8');
+  if (code.includes(MARK)) return;
+  if (code.includes('// Patched by')) {
+    throw new Error('Patched by an older version: delete node_modules/react-native-tcp-socket');
+  }
+  if ((code.match(TIE) ?? []).length !== TIES) {
+    throw new Error('react-native-tcp-socket has changed the way it ties the app to a network');
+  }
+  code = change(code.replace(TIE, ''), MODULE_CHANGES);
+  const serverCode = change(fs.readFileSync(serverFile, 'utf8'), SERVER_CHANGES);
+  fs.writeFileSync(serverFile, serverCode);
+  fs.writeFileSync(moduleFile, code);
+}
+
+module.exports = { patch };
+if (require.main === module) patch(FOLDER);

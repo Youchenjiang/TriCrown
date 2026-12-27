@@ -36,6 +36,16 @@ type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'r
 /** Where the way back leads, unless it is home */
 const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: 'table' };
 
+/**
+ * Android may take the screen away and draw it anew while the app goes on. A room that is still
+ * open then stays in sight, instead of being kept where nobody knows of it.
+ */
+function findFirstScreen(): Screen {
+  const { stage, isHost } = useOnlineStore.getState();
+  if (stage !== 'waiting' && stage !== 'opening' && stage !== 'joining') return 'home';
+  return isHost ? 'waiting' : 'join';
+}
+
 export default function App() {
   const restore = useGameStore(state => state.restore);
   const marksSides = useGameStore(state => state.marksSides);
@@ -43,9 +53,9 @@ export default function App() {
   const restoreGames = useBoardGames(state => state.restore);
   const restoreScore = useScores(state => state.restore);
   const setLastGame = useBoardGames(state => state.setLastGame);
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>(findFirstScreen);
   /** Game on the table or the board */
-  const [gameId, setGameId] = useState(DARK_CHESS);
+  const [gameId, setGameId] = useState(() => useOnlineStore.getState().gameId ?? DARK_CHESS);
   /** Undefined for dark chess, which has screens of its own */
   const game = findGame(gameId);
   /** Past game being played back */

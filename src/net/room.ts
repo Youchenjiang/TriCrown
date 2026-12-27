@@ -4,10 +4,21 @@
  * players.
  */
 
-import type { Network } from './network';
-import { Message, Peer, TIMING, Timing } from './peer';
+import { Network, Refused } from './network';
+import { Message, Peer, RawSocket, TIMING, Timing } from './peer';
 
-export const ROOM_PORT = 28617;
+/**
+ * Where rooms are found. The first one is the usual one, and all that 1.5 and earlier know. The
+ * others are for a phone on which something else holds it.
+ */
+export const ROOM_PORTS = [28617, 28627, 28637, 28647];
+/** The last room may only just be closing */
+const PORT_TRIES = 3;
+const PORT_WAIT_MS = 300;
+/** Between attempts to go on listening where the system stopped it */
+const REOPEN_MS = 1000;
+
+const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** Raise it whenever phones with different versions could not play together */
 // 2: classic games can end in a draw. 3: every game, for two or three phones
@@ -40,7 +51,7 @@ interface HostOptions {
   onLeave: (seat: number) => void;
   /** Somebody could not come in, because their app is older or newer */
   onOtherVersion?: () => void;
-  port?: number;
+  ports?: number[];
   timing?: Timing;
 }
 
@@ -62,7 +73,7 @@ export async function hostRoom({
   onMessage,
   onLeave,
   onOtherVersion = () => {},
-  port = ROOM_PORT,
+  ports = ROOM_PORTS,
   timing = TIMING,
 }: HostOptions): Promise<HostedRoom> {
   const guests: (Seat | null)[] = Array.from({ length: seatCount - 1 }, () => null);
@@ -122,7 +133,7 @@ export async function hostRoom({
     return welcome(peer, free, known >= 0 ? guests[known]!.ticket : newTicket());
   };
 
-  const server = await network.listen(port, socket => {
+  const greet = (socket: RawSocket) => {
     if (!isOpen || strangers.size >= MAX_STRANGERS) {
       socket.on('error', () => {});
       socket.destroy();
@@ -139,7 +150,38 @@ export async function hostRoom({
       clearTimeout(timer);
       receive(peer, message);
     };
-  });
+  };
+
+  let server: { close: () => void } | null = null;
+  const listenOn = async (port: number) => {
+    server = await network.listen(port, greet, () => reopen(port));
+  };
+  /** The guests come back to the port they know, so it has to be the same one */
+  const reopen = async (port: number) => {
+    while (isOpen) {
+      await pause(REOPEN_MS);
+      if (!isOpen) return;
+      try {
+        await listenOn(port);
+        if (!isOpen) server?.close(); // Closed while it was on its way
+        return;
+      } catch {
+        // Not yet
+      }
+    }
+  };
+  let failure: unknown;
+  const attempts = [...Array(PORT_TRIES - 1).fill(ports[0]), ...ports];
+  for (const [i, port] of attempts.entries()) {
+    if (i > 0 && i < PORT_TRIES) await pause(PORT_WAIT_MS);
+    try {
+      await listenOn(port);
+      break;
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (!server) throw failure;
   onSeats(states());
 
   return {
@@ -149,7 +191,7 @@ export async function hostRoom({
       isOpen = false;
       guests.forEach(guest => guest?.peer?.close({ t: 'closed' }));
       strangers.forEach(peer => peer.close());
-      server.close();
+      server?.close();
     },
   };
 }
@@ -180,7 +222,7 @@ interface GuestOptions {
   /** The connection was lost; it is being looked for again until `leave` */
   onLost: () => void;
   onEnd: (reason: RoomEnd) => void;
-  port?: number;
+  ports?: number[];
   timing?: Timing;
 }
 
@@ -195,12 +237,13 @@ export function joinRoom({
   onMessage,
   onLost,
   onEnd,
-  port = ROOM_PORT,
+  ports = ROOM_PORTS,
   timing = TIMING,
 }: GuestOptions): JoinedRoom {
   let peer: Peer | null = null;
   let isIn = true;
-  let hasBeenIn = false;
+  /** The port the room was found at. It never moves to another one. */
+  let roomPort: number | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
   const end = (reason: RoomEnd) => {
@@ -210,58 +253,80 @@ export function joinRoom({
     peer?.close();
     onEnd(reason);
   };
-  const missed = () => {
-    if (!isIn) return;
-    if (!hasBeenIn) end('not-found');
-    else retry = setTimeout(knock, timing.retryMs);
+
+  /** Look for the room, and again from time to time once it was found */
+  const look = async () => {
+    let turnedAway: RoomEnd | null = null;
+    for (const port of roomPort === null ? ports : [roomPort]) {
+      const answer = await knock(port);
+      if (!isIn || answer === 'welcome') return;
+      if (answer === 'no-phone') break;
+      if (answer !== 'no-room') turnedAway ??= answer;
+    }
+    if (turnedAway) end(turnedAway);
+    else if (roomPort === null) end('not-found');
+    else retry = setTimeout(look, timing.retryMs);
   };
 
-  const knock = async () => {
+  /** What becomes of one attempt. Something else than a room may be there, and never answer. */
+  const knock = async (port: number): Promise<RoomEnd | 'welcome' | 'no-room' | 'no-phone'> => {
     let socket;
     try {
       socket = await network.connect(address, port);
-    } catch {
-      return missed();
+    } catch (error) {
+      return error instanceof Refused ? 'no-room' : 'no-phone';
     }
     const current = new Peer(socket, timing);
-    if (!isIn) return current.close();
+    if (!isIn) {
+      current.close();
+      return 'no-room';
+    }
     peer = current;
-    let isWelcome = false;
-    const timer = setTimeout(() => current.close(), timing.helloMs);
+    return new Promise(resolve => {
+      let isWelcome = false;
+      const timer = setTimeout(() => current.close(), timing.helloMs);
+      const turnAway = (reason: RoomEnd) => {
+        resolve(reason);
+        if (isWelcome) end(reason);
+        else current.close();
+      };
 
-    current.onClose = () => {
-      clearTimeout(timer);
-      if (peer === current) peer = null;
-      if (isIn && isWelcome) onLost();
-      missed();
-    };
-    current.onMessage = message => {
-      if (message.t === 'refused') {
-        const isOutdated = message.reason === 'version';
-        // Turned away on the way back: the seat is gone
-        return end(isOutdated ? 'version' : hasBeenIn ? 'closed' : 'full');
-      }
-      if (message.t === 'closed') return end('closed');
-      if (message.t === 'welcome') {
-        if (typeof message.ticket !== 'string' || typeof message.seat !== 'number') return;
+      current.onClose = () => {
         clearTimeout(timer);
-        isWelcome = true;
-        hasBeenIn = true;
-        ticket = message.ticket;
-        onWelcome({ seat: message.seat, ticket, about: message.about });
-      }
-      if (!isWelcome) return;
-      if (message.t === 'data') onMessage(message.data);
-      const { seats } = message;
-      if (message.t === 'seats' && Array.isArray(seats)) {
-        onSeats(seats.filter(seat => SEAT_STATES.includes(seat)));
-      }
-    };
-    current.trust();
-    current.send({ t: 'hello', app: APP, version: ROOM_VERSION, ticket });
-    return undefined;
+        if (peer === current) peer = null;
+        resolve('no-room');
+        if (!isIn || !isWelcome) return;
+        onLost();
+        retry = setTimeout(look, timing.retryMs);
+      };
+      current.onMessage = message => {
+        if (message.t === 'refused') {
+          const isOutdated = message.reason === 'version';
+          // Turned away on the way back: the seat is gone
+          return turnAway(isOutdated ? 'version' : roomPort !== null ? 'closed' : 'full');
+        }
+        if (message.t === 'closed') return turnAway('closed');
+        if (message.t === 'welcome') {
+          if (typeof message.ticket !== 'string' || typeof message.seat !== 'number') return;
+          clearTimeout(timer);
+          isWelcome = true;
+          roomPort = port;
+          ticket = message.ticket;
+          resolve('welcome');
+          onWelcome({ seat: message.seat, ticket, about: message.about });
+        }
+        if (!isWelcome) return;
+        if (message.t === 'data') onMessage(message.data);
+        const { seats } = message;
+        if (message.t === 'seats' && Array.isArray(seats)) {
+          onSeats(seats.filter(seat => SEAT_STATES.includes(seat)));
+        }
+      };
+      current.trust();
+      current.send({ t: 'hello', app: APP, version: ROOM_VERSION, ticket });
+    });
   };
-  knock();
+  look();
 
   return {
     send: data => peer?.send({ t: 'data', data }),

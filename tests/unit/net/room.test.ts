@@ -3,21 +3,37 @@
  */
 
 import net from 'net';
-import { createNetwork } from '../../../src/net/network';
+import { Network, createNetwork, toErrorCode } from '../../../src/net/network';
 import { HostedRoom, JoinedRoom, SeatState, hostRoom, joinRoom } from '../../../src/net/room';
 import { toAddress, toRoomNumber } from '../../../src/net/roomNumber';
 
 const network = createNetwork(net as never, async () => '127.0.0.1');
-const PORT = 28700;
+const PORTS = [28700, 28701];
 const open: (() => void)[] = [];
 afterEach(() => open.splice(0).forEach(close => close()));
 
-async function until(isTrue: () => unknown) {
-  const end = Date.now() + 4000;
+async function until(isTrue: () => unknown, ms = 4000) {
+  const end = Date.now() + ms;
   while (!isTrue()) {
     if (Date.now() > end) throw new Error(`Waited in vain: ${isTrue}`);
     await new Promise(resolve => setTimeout(resolve, 5));
   }
+}
+
+/** Something else that has a port. It lets everybody in and never says a word, unless told to. */
+async function occupy(port: number, onSocket: (socket: net.Socket) => void = () => {}) {
+  const sockets: net.Socket[] = [];
+  const server = net.createServer(socket => {
+    sockets.push(socket.on('error', () => {}));
+    onSocket(socket);
+  });
+  await new Promise<void>(resolve => server.listen(port, '0.0.0.0', resolve));
+  const close = () => {
+    sockets.forEach(socket => socket.destroy());
+    server.close();
+  };
+  open.push(close);
+  return close;
 }
 
 async function openRoom(seatCount: number) {
@@ -25,7 +41,7 @@ async function openRoom(seatCount: number) {
   const heard: [number, unknown][] = [];
   const room: HostedRoom = await hostRoom({
     network,
-    port: PORT,
+    ports: PORTS,
     seatCount,
     about: { game: 'anything', seatCount },
     onSeats: seats => (log.seats = seats),
@@ -42,7 +58,7 @@ async function comeIn() {
   const heard: unknown[] = [];
   const room: JoinedRoom = joinRoom({
     network,
-    port: PORT,
+    ports: PORTS,
     address: '127.0.0.1',
     onWelcome: ({ seat, about }) => Object.assign(log, { seat, about }),
     onSeats: seats => (log.seats = seats),
@@ -51,7 +67,8 @@ async function comeIn() {
     onEnd: reason => (log.end = reason),
   });
   open.push(room.leave);
-  await until(() => log.seat > 0 || log.end);
+  // Long enough to give up on something that never says a word
+  await until(() => log.seat > 0 || log.end, 7000);
   return { room, log, heard };
 }
 
@@ -90,9 +107,79 @@ describe('A room for three', () => {
     expect([second.log.end, third.log.end]).toEqual(['closed', 'closed']);
   });
 
-  it('should not open twice on one phone', async () => {
-    await openRoom(2);
-    await expect(openRoom(2)).rejects.toThrow();
+  it('should open at the next port when another app has the usual one, and be found there', async () => {
+    await occupy(PORTS[0]);
+    const host = await openRoom(3);
+    const [first, second] = [await comeIn(), await comeIn()];
+    expect([first.log.seat, second.log.seat]).toEqual([1, 2]);
+    host.room.send(1, 'hello');
+    await until(() => first.heard.length > 0);
+    expect((await comeIn()).log.end).toBe('full');
+  }, 30000);
+
+  it('should wait for the last room to be gone rather than move', async () => {
+    const vacate = await occupy(PORTS[0]);
+    setTimeout(vacate, 400);
+    const host = await openRoom(2);
+    expect(host.room).toBeTruthy();
+    const socket = net.createConnection({ host: '127.0.0.1', port: PORTS[0] });
+    await new Promise<void>((resolve, reject) => {
+      socket.on('connect', resolve);
+      socket.on('error', reject);
+    });
+    socket.destroy();
+  });
+
+  it('should say why it cannot be opened when every port is taken', async () => {
+    await Promise.all(PORTS.map(port => occupy(port)));
+    const error = await openRoom(2).catch(reason => reason);
+    expect(toErrorCode(error)).toBe('EADDRINUSE');
+  });
+
+  it('should not be found where there is none', async () => {
+    expect((await comeIn()).log.end).toBe('not-found');
+  });
+
+  it('should go on at the same port when the system stops it from listening', async () => {
+    let lose = () => {};
+    const ports: number[] = [];
+    const shaky: Network = {
+      ...network,
+      listen: async (port, onSocket, onLost = () => {}) => {
+        ports.push(port);
+        const server = await network.listen(port, onSocket, onLost);
+        lose = () => {
+          server.close();
+          onLost();
+        };
+        return server;
+      },
+    };
+    const room = await hostRoom({
+      network: shaky,
+      ports: PORTS,
+      seatCount: 2,
+      about: {},
+      onSeats: () => {},
+      onArrive: () => {},
+      onMessage: () => {},
+      onLeave: () => {},
+    });
+    open.push(room.close);
+    lose();
+    await until(() => ports.length === 2);
+    expect(ports).toEqual([PORTS[0], PORTS[0]]);
+    expect((await comeIn()).log.seat).toBe(1);
+  });
+});
+
+describe('What the system says is wrong', () => {
+  it('should be told by its code, or else in short', () => {
+    expect(toErrorCode(Object.assign(new Error('x'), { code: 'EACCES' }))).toBe('EACCES');
+    expect(toErrorCode('bind failed: EADDRINUSE (Address already in use)')).toBe('EADDRINUSE');
+    expect(toErrorCode('Address already in use')).toBe('Address already in use');
+    expect(toErrorCode('a'.repeat(200))).toHaveLength(60);
+    expect(toErrorCode(undefined)).toBe('');
   });
 });
 

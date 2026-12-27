@@ -14,7 +14,7 @@ import { GAME_MODES } from '../../src/core/GameModes';
 import { toPublicPositions, withPlainIds } from '../../src/core/PublicView';
 import { Action, Match } from '../../src/core/types';
 import { createNetwork } from '../../src/net/network';
-import { HostedRoom, JoinedRoom, hostRoom, joinRoom } from '../../src/net/room';
+import { HostedRoom, JoinedRoom, ROOM_PORTS, hostRoom, joinRoom } from '../../src/net/room';
 import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
 import { useOnlineStore } from '../../src/store/onlineStore';
 import { gameToText } from '../../src/store/pastGames';
@@ -134,6 +134,31 @@ describe('Opening a room', () => {
     await see('先連上 Wi-Fi');
     fireEvent.press(screen.getByText('再試一次'));
     await see('還沒來');
+  });
+
+  it('should tell what the system said when it cannot be opened', async () => {
+    const others = ROOM_PORTS.map(port => net.createServer().listen(port, '0.0.0.0'));
+    await openRoom();
+    await see('開不了房，再試一次');
+    expect(screen.getByText('EADDRINUSE')).toBeTruthy();
+
+    await Promise.all(others.map(other => new Promise(resolve => other.close(resolve))));
+    fireEvent.press(screen.getByText('再試一次'));
+    await see('還沒來');
+    expect(screen.queryByText('EADDRINUSE')).toBeNull();
+  });
+
+  it('should still be in sight after Android drew the app anew', async () => {
+    await openRoom();
+    await see('還沒來');
+    shown!.unmount();
+    await openApp();
+    await see('還沒來');
+    fireEvent.press(screen.getByLabelText('取消'));
+    expect(useOnlineStore.getState().stage).toBe('lobby');
+    shown!.unmount();
+    await openApp();
+    expect(screen.queryByText('還沒來')).toBeNull();
   });
 
   it('should start by itself, take turns, and leave out what is not for two phones', async () => {
