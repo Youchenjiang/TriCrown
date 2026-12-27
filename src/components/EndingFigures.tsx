@@ -7,7 +7,7 @@ import React from 'react';
 import { Animated, Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import type { FactionColor } from '../core/types';
-import type { Ending, EndingSide } from '../ui/endings';
+import type { Ending, EndingKind, EndingSide } from '../ui/endings';
 import { COLORS } from '../ui/theme';
 
 /** The moment the winner lands, and the moment the crown does */
@@ -319,7 +319,7 @@ const Tower: React.FC<EndingFiguresProps> = ({ ending: { kind, sides }, time, si
   );
 };
 
-/** Side by side: the others bow to somebody who won on another phone */
+/** Side by side: the others bow to somebody who won on another phone, or in a watched game */
 const Podium: React.FC<EndingFiguresProps> = ({ ending: { sides }, time, size, width }) => {
   const winner = sides.find(side => side.isWinner)!;
   const others = sides.filter(side => !side.isWinner);
@@ -449,9 +449,12 @@ const Row: React.FC<EndingFiguresProps> = ({ ending: { sides }, time, size, widt
   );
 };
 
+/** Whether they stand beside each other: nobody at this phone won or lost against a computer */
+export const isOnPodium = (kind: EndingKind): boolean => kind === 'rival' || kind === 'watched';
+
 export const EndingFigures: React.FC<EndingFiguresProps> = props => {
   const { kind } = props.ending;
-  const Figures = kind === 'draw' ? Row : kind === 'rival' ? Podium : Tower;
+  const Figures = kind === 'draw' ? Row : isOnPodium(kind) ? Podium : Tower;
   return <Figures {...props} />;
 };
 

@@ -176,7 +176,7 @@ describe('The first game at a table', () => {
   const noBanner = () => expect(screen.queryByTestId('round-banner')).toBeNull();
   /** Until the result is up, look all the time whether something covers the board */
   function watchTheEnd() {
-    for (let i = 0; i < 60 && !screen.queryByText('再來一局'); i++) {
+    for (let i = 0; i < 120 && !screen.queryByText('再來一局'); i++) {
       noBanner();
       wait(100);
     }

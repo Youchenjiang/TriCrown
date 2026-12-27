@@ -8,7 +8,7 @@ import { countPiecesLeft } from '../core/PublicView';
 import type { Cheat } from '../store/gameStore';
 import type { Problem } from '../store/onlineStore';
 import type { PastGame } from '../store/pastGames';
-import { LEVELS, Player, computersIn, isComputer, ownPlayer } from '../store/seats';
+import { LEVELS, Player, computersIn, isComputer, isWatched, ownPlayer } from '../store/seats';
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
@@ -139,6 +139,7 @@ export function describeOutcome({ ownColor, outcome, winnerColor }: Outcome): st
 function describePlayers(seats: Player[]): string[] {
   const computers = computersIn(seats);
   return [
+    ...(isWatched(seats) ? ['觀戰'] : []),
     ...(seats.includes('guest') ? ['聯機'] : seats.includes('friend') ? ['朋友'] : []),
     ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
   ];

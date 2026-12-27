@@ -54,12 +54,16 @@ it.each<[string, number, Seat[], number]>([
   async (name, seed, others, taps) => {
     const random = createRandom(seed);
     jest.spyOn(Math, 'random').mockImplementation(random);
-    useGameStore.setState({ others, match: null, history: [], error: null });
+    useGameStore.setState({ own: 'you', others, match: null, history: [], error: null });
+    // Computers that play by themselves would wait for somebody to close the rules
+    const introducedModeIds = ['classic', 'three-kingdoms', ...BOARD_GAMES.map(({ id }) => id)];
+    useGameStore.setState({ introducedModeIds });
     render(<App />);
     await act(async () => {});
     act(() =>
       useBoardGames.setState({
         plays: {},
+        owns: {},
         others: Object.fromEntries(BOARD_GAMES.map(({ id }) => [id, others])),
       })
     );

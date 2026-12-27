@@ -4,7 +4,8 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { Seat } from '../store/seats';
+import { canPlayOnline } from '../store/onlineStore';
+import { LEVELS, OwnSeat, Seat } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 import { ICON_BUTTON_SIZE, IconButton } from './IconButton';
 import { SeatDialog } from './SeatDialog';
@@ -12,8 +13,19 @@ import { SEAT_WIDTH, SeatView } from './SeatView';
 
 const PLACES = ['左邊：', '右邊：'];
 
+/** A computer for whoever only wants to watch */
+const OWN_CHOICES: OwnSeat[] = ['you', ...LEVELS];
+const otherChoices = (canBeEmpty: boolean): Seat[] => [
+  ...LEVELS,
+  'friend',
+  ...(canPlayOnline ? (['guest'] as const) : []),
+  ...(canBeEmpty ? (['empty'] as const) : []),
+];
+
 interface SeatsLayoutProps {
   title: string;
+  own: OwnSeat;
+  onOwnChange: (own: OwnSeat) => void;
   /** The seats to the left and right of the person */
   others: Seat[];
   /** Whether two can play it */
@@ -28,6 +40,8 @@ interface SeatsLayoutProps {
 
 export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   title,
+  own,
+  onOwnChange,
   others,
   canBeEmpty,
   onChange,
@@ -39,7 +53,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   const isShort = height < SHORT_SCREEN;
   const isWide = width >= WIDE_SCREEN && !isShort;
   /** Seat being changed */
-  const [openSeat, setOpenSeat] = useState<number | null>(null);
+  const [openSeat, setOpenSeat] = useState<number | 'own' | null>(null);
 
   return (
     <View style={styles.screen}>
@@ -83,17 +97,28 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
               <SeatView seat={seat} place={PLACES[index]} onPress={() => setOpenSeat(index)} />
             </View>
           ))}
-          <View style={styles.near}>
-            <SeatView seat="you" />
+          <View testID="seat-own" style={styles.near}>
+            <SeatView seat={own} place="這邊：" onPress={() => setOpenSeat('own')} />
           </View>
         </View>
         <View style={styles.buttons}>{children}</View>
       </ScrollView>
 
-      {openSeat !== null && (
+      {openSeat === 'own' && (
+        <SeatDialog
+          seat={own}
+          choices={OWN_CHOICES}
+          onChoose={seat => {
+            onOwnChange(seat);
+            setOpenSeat(null);
+          }}
+          onClose={() => setOpenSeat(null)}
+        />
+      )}
+      {openSeat !== null && openSeat !== 'own' && (
         <SeatDialog
           seat={others[openSeat]}
-          canBeEmpty={canBeEmpty && others[1 - openSeat] !== 'empty'}
+          choices={otherChoices(canBeEmpty && others[1 - openSeat] !== 'empty')}
           onChoose={seat => {
             onChange(openSeat, seat);
             setOpenSeat(null);

@@ -36,6 +36,7 @@ const pasts = () => [...storage.keys()].filter(key => key.startsWith('@tricrown:
 
 const forget = () =>
   useBoardGames.setState({
+    owns: {},
     others: {},
     variants: {},
     records: {},
@@ -288,6 +289,32 @@ describe('Games with other phones', () => {
     store().playFor(1, { guess: 3, at: 2 }, 4);
     act(0, { guess: 2, at: 1 });
     expect(showPlayTo(game, apart().play, 1)).toBe(apart().play);
+  });
+});
+
+describe('Among computers', () => {
+  it('should play on by itself, off the record, and be the same after a relaunch', async () => {
+    store().setOther(ID, 1, 'friend');
+    store().setOwn(ID, 'easy');
+    expect(store().others[ID]).toEqual(['normal', 'normal']);
+    store().start(ID);
+    expect(play().seats).toEqual(['easy', 'normal', 'normal']);
+    for (let i = 0; i < 4; i++) store().playComputerTurn(ID);
+    expect(play().steps).toHaveLength(4);
+    expect(findRecent(findGame(ID)!, play())).toHaveLength(1); // Each one was seen
+    expect(findUndoStep(findGame(ID)!, play())).toBe(-1);
+    await flush();
+
+    forget();
+    await store().restore();
+    expect(store().owns[ID]).toBe('easy');
+    for (let i = 0; i < 200 && isPlayUnfinished(play()); i++) store().playComputerTurn(ID);
+    expect(store().records).toEqual({});
+    expect(store().pastPlays).toHaveLength(1);
+    expect(store().pastPlays[0].ownColor).toBeNull();
+
+    store().setOther(ID, 0, 'guest'); // Whoever opens a room plays in it
+    expect(store().owns[ID]).toBe('you');
   });
 });
 

@@ -19,6 +19,7 @@ beforeEach(() => {
   (AsyncStorage.setItem as jest.Mock).mockImplementation(async (k, v) => void storage.set(k, v));
   (AsyncStorage.removeItem as jest.Mock).mockImplementation(async k => void storage.delete(k));
   useGameStore.setState({
+    own: 'you',
     others: ['easy', 'easy'],
     match: null,
     history: [],
@@ -29,6 +30,7 @@ beforeEach(() => {
 /** What a fresh launch starts with */
 const relaunch = () =>
   useGameStore.setState({
+    own: 'you',
     others: ['normal', 'normal'],
     teamsUp: false,
     cheats: false,
@@ -59,6 +61,34 @@ it('should seat whoever was picked, and play the classic game with an empty seat
   store().newMatch();
   expect(store().seats).toEqual(['you', 'friend', 'hard']);
   expect(store().match?.mode.id).toBe('three-kingdoms');
+});
+
+it('should let computers play among themselves, and go on with it after a relaunch', async () => {
+  store().setOther(1, 'friend');
+  store().setOwn('hard');
+  expect(store().others).toEqual(['easy', 'normal']);
+  store().newMatch();
+  expect(store().seats).toEqual(['hard', 'easy', 'normal']);
+  store().playComputerTurn();
+  store().playComputerTurn();
+  expect(store().match?.turnCount).toBe(2);
+  expect(areAllOut(store())).toBe(false); // Nobody lost anything here
+  store().undo();
+  expect(store().match?.turnCount).toBe(2);
+  await flush();
+
+  relaunch();
+  await store().restore();
+  expect(store()).toMatchObject({ own: 'hard', others: ['easy', 'normal'] });
+  expect(store().seats).toEqual(['hard', 'easy', 'normal']);
+  store().playComputerTurn();
+  expect(store().match?.turnCount).toBe(3);
+
+  // Settings that do not go together
+  const settings = JSON.parse(storage.get('@dark-chess:settings')!);
+  storage.set('@dark-chess:settings', JSON.stringify({ ...settings, others: ['friend', 'easy'] }));
+  await store().restore();
+  expect(store()).toMatchObject({ own: 'you', others: ['friend', 'easy'] });
 });
 
 it('should let computers team up only against one person in Three Kingdoms', async () => {

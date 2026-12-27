@@ -30,7 +30,12 @@ import {
   computersIn,
   isComputer,
   isSolo,
+  isWatched,
+  OwnSeat,
+  othersBeside,
+  ownBeside,
   playersAt,
+  readOwn,
   readOthers,
 } from './seats';
 
@@ -94,13 +99,15 @@ export const isUnfinished = ({ match }: Pick<GameState, 'match'>): boolean =>
 type NextGame = Pick<GameState, 'seats' | 'matchTeamsUp' | 'matchCheat'>;
 
 /** What the choices from the menu come to */
-function nextGame(choices: Pick<GameState, 'others' | 'teamsUp' | 'cheats' | 'cheat'>) {
-  const { others, teamsUp, cheats, cheat } = choices;
+function nextGame(choices: Pick<GameState, 'own' | 'others' | 'teamsUp' | 'cheats' | 'cheat'>) {
+  const { own, others, teamsUp, cheats, cheat } = choices;
+  // Both are about somebody who plays against the computers
+  const isPlaying = own === 'you';
   const mode = modeFor(others);
   const game: NextGame = {
-    seats: playersAt(others),
-    matchTeamsUp: teamsUp && canTeamUp(others),
-    matchCheat: cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null,
+    seats: playersAt(others, own),
+    matchTeamsUp: isPlaying && teamsUp && canTeamUp(others),
+    matchCheat: isPlaying && cheats && others.some(isComputer) ? fitCheat(cheat, mode) : null,
   };
   return { mode, ...game };
 }
@@ -130,6 +137,10 @@ const THINKING_LIMIT_MS = 400;
 
 interface GameState {
   // Choices for the next game
+  /** The near seat: the person, or a computer while they only watch */
+  own: OwnSeat;
+  /** Computers and people who are not alone do not mix here: other seats may change with it */
+  setOwn: (own: OwnSeat) => void;
   /** The seats to the left and right of the person, who play second and third */
   others: Seat[];
   setOther: (index: number, seat: Seat) => void;
@@ -241,7 +252,7 @@ type UndoState = Pick<GameState, 'history' | 'match' | 'seats'>;
 
 /** Has everyone who faces the computers been knocked out? */
 export function areAllOut({ match, seats }: Pick<GameState, 'match' | 'seats'>): boolean {
-  if (!match || !seats.some(isComputer)) return false;
+  if (!match || !seats.some(isComputer) || isWatched(seats)) return false;
   return seats.every((seat, player) => {
     const factionId = match.playerFactionMap[player];
     return isComputer(seat) || (!!factionId && !match.activeFactions.includes(factionId));
@@ -285,11 +296,12 @@ function remember(key: string, value: string | null): void {
 
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
-    const { others, teamsUp, cheats, cheat } = get();
+    const { own, others, teamsUp, cheats, cheat } = get();
     const { sounds, vibrates, marksSides, pace, playbackSpeed, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
+        own,
         others,
         teamsUp,
         cheats,
@@ -449,6 +461,7 @@ export const useGameStore = create<GameState>((set, get) => {
     set({ seats: get().seats.map((old, i) => (i === player ? seat : old)) });
 
   return {
+    own: 'you',
     others: ['normal', 'normal'],
     teamsUp: false,
     cheats: false,
@@ -474,10 +487,14 @@ export const useGameStore = create<GameState>((set, get) => {
       return null;
     },
 
+    setOwn: own => {
+      set({ own, others: othersBeside(own, get().others) });
+      saveSettings();
+    },
     setOther: (index, seat) => {
       const others = get().others.map((other, i) => (i === index ? seat : other));
       if (others.every(other => other === 'empty')) return; // Nobody to play with
-      set({ others });
+      set({ own: ownBeside(get().own, seat), others });
       saveSettings();
     },
     setTeamsUp: teamsUp => {
@@ -528,8 +545,10 @@ export const useGameStore = create<GameState>((set, get) => {
         set({ pastGames: textToPastGames(pastGamesText) });
         if (settingsText) {
           const saved = JSON.parse(settingsText);
+          const others = readOthers(saved);
           set({
-            others: readOthers(saved),
+            own: readOwn(saved.own, others),
+            others,
             teamsUp: saved.teamsUp === true,
             cheats: saved.cheats === true,
             cheat: { ...NO_CHEAT, ...saved.cheat },

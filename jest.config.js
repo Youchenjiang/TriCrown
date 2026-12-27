@@ -24,4 +24,6 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'node',
+  // Whole games on the screen take a while when all tests run at once
+  testTimeout: 30000,
 };

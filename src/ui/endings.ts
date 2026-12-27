@@ -5,7 +5,7 @@
 
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import type { FactionColor } from '../core/types';
-import { Player, isComputer, playsHere } from '../store/seats';
+import { Player, isComputer, isWatched, playsHere } from '../store/seats';
 import { getPlayerNames } from './labels';
 
 export type EndingKind =
@@ -16,6 +16,8 @@ export type EndingKind =
   | 'computer'
   /** Somebody at another phone won */
   | 'rival'
+  /** Nobody here or anywhere played, so there is nothing to be sad about */
+  | 'watched'
   | 'draw';
 
 export interface EndingSide {
@@ -38,6 +40,7 @@ const COLORS: FactionColor[] = ['red', 'green', 'black'];
 
 function kindOf(seats: Player[], winner: number | null): EndingKind {
   if (winner === null) return 'draw';
+  if (isWatched(seats)) return 'watched';
   if (isComputer(seats[winner])) return 'computer';
   if (!playsHere(seats[winner])) return 'rival';
   return seats.filter(playsHere).length > 1 ? 'friend' : 'own';
