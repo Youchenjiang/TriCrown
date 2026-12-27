@@ -1,0 +1,101 @@
+# 開發說明
+
+三人成棋用 React Native 0.74、Expo 51 和 TypeScript（strict）寫成，狀態用 Zustand 管理，測試用 Jest。手機版和網頁版是同一份程式。
+
+- [開始](#開始)
+- [專案結構](#專案結構)
+- [規則和畫面分開](#規則和畫面分開)
+- [加一種新棋](#加一種新棋)
+- [測試](#測試)
+- [網頁版](#網頁版)
+- [版本和發布](#版本和發布)
+
+## 開始
+
+需要 Node.js 20 和 npm。Expo CLI 會跟著套件一起裝好。
+
+```bash
+npm install
+npm start          # 開發伺服器
+npm run web        # 瀏覽器
+npm run android    # Android
+npm run ios        # iOS，需要 macOS，沒有打包和試過
+```
+
+`npm install` 之後會自動執行 `scripts/patch-tcp-socket.js`，修補連線套件。連線用到原生套件，Expo Go 裡沒有，要試多支手機請用打包好的 APK。
+
+## 專案結構
+
+```
+src/
+├── core/          # 暗棋的規則和電腦對手（純 TypeScript，不依賴 React）
+├── games/         # 其他五種棋，一種一個資料夾
+│   ├── types.ts   # 每種棋要提供什麼：規則、電腦、棋盤、玩法圖卡
+│   ├── three-xiangqi/    # 象棋
+│   ├── three-luzhanqi/   # 軍棋
+│   ├── three-checkers/   # 跳棋
+│   ├── three-reversi/    # 黑白棋
+│   └── tan-qi/           # 彈棋
+├── net/           # 同一個 Wi-Fi 的房間和連線
+├── store/         # Zustand：對局、座位、連線、悔棋、存檔、戰績
+├── screens/       # 首頁、座位、對局、等人、加入、歷史對局、設定
+├── components/    # 共用的元件
+├── ui/            # 顏色、文字、音效、暗棋的玩法圖卡
+└── web/           # 只有網頁版用的鍵盤和上一頁
+
+tests/
+├── unit/          # 暗棋規則、狀態、連線房間、腳本
+├── games/         # 其他五種棋的規則、電腦和棋盤
+├── integration/   # 從畫面操作整個 App
+├── lan/           # 模擬兩三支手機連線下棋
+└── native/        # Android 連線套件的修補
+
+docs/              # 完整規則、開發說明、README 的圖片
+specs/             # 規劃和一月的功能規格
+android-build/     # 打包 APK 和發布的方法
+scripts/           # 升版本號、修補連線套件
+```
+
+## 規則和畫面分開
+
+`src/core/` 和 `src/games/*/engine.ts` 不依賴 React，也不碰畫面：給一個局面和一步棋，算出新的局面，舊的不會被改。畫面透過 `src/store/` 跟規則溝通，存檔、悔棋和連線也在那裡處理。
+
+多支手機一起玩時，手機直接互連，不經過伺服器。開房的手機保管整個局面，別人只收到自己看得到的部分，所以對局結束前，藏起來的棋子不會離開開房的手機。
+
+改規則時，程式、測試、App 裡的玩法圖卡和 [RULES.md](RULES.md) 要一起改。
+
+## 加一種新棋
+
+照 `src/games/types.ts` 做一個資料夾，再加進 `src/games/index.ts`。選單、座位、電腦停頓、悔棋、存檔、歷史對局和連線都由 App 處理。
+
+## 測試
+
+```bash
+npm test                                  # 全部
+npx jest --findRelatedTests (改過的檔案)    # 只跑有關的
+npx jest tests/lan                        # 改到 src/net、src/store 或 src/core 時再加這個
+npm run test:coverage                     # src/core 低於 100% 就算沒過
+npm run lint                              # 檢查寫法，npm run lint:fix 會自動修
+```
+
+## 網頁版
+
+```bash
+npm run build:web   # 產生 dist/
+```
+
+合併到 `main` 後，`.github/workflows/deploy-web.yml` 會同時跑測試和產生網頁，兩邊都過了才更新 GitHub Pages。自己複製一份專案時，要先在 Settings > Pages 把 Source 改成 GitHub Actions。
+
+- 只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`。
+- 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方。
+- 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框。
+
+## 版本和發布
+
+- App 的版本號在 `version.json`，用 `node scripts/raise-version.js` 升，更新內容寫在 [CHANGELOG.md](../CHANGELOG.md)。
+- 打包 APK、試編和放到 Releases 的方法在 [android-build/README.md](../android-build/README.md)。每次公開都要由專案的擁有者同意。
+- 接下來的規劃在 [specs/ROADMAP.md](../specs/ROADMAP.md)。
+
+## README 的圖片
+
+`docs/images/` 裡的六張畫面是 1.6.0 網頁版的實際截圖，都是 500 x 850。畫面改了以後，請用同樣的大小重拍。`title.png` 是首頁標題加上 App 的米色底，在 GitHub 的深色模式也看得清楚。

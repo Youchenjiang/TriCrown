@@ -1,212 +1,92 @@
-# 三人成棋（TriCrown）
+<h1 align="center">
+  <img src="docs/images/title.png" alt="三人成棋 TriCrown" width="480">
+</h1>
 
-給三個人玩的棋。目前有暗棋、象棋、軍棋、跳棋、黑白棋和彈棋，每種也都能兩個人玩。使用 React Native 與 Expo 開發。
+<p align="center">
+  <a href="https://youchenjiang.github.io/app-dark-chess/"><b>打開就能玩</b></a>
+  ｜ <a href="https://github.com/Youchenjiang/app-dark-chess/releases">下載 Android 版</a>
+  ｜ <a href="docs/RULES.md">完整規則</a>
+</p>
 
-**[打開就能玩](https://youchenjiang.github.io/app-dark-chess/)**，手機、平板和電腦都可以，不用安裝。
+棋盤通常只有兩邊，第三個人只能在旁邊看。這裡的六種棋都能三個人下，紅、綠、黑各坐一方，誰也不用等下一盤。
 
-## 功能特色
+三個人下起來很不一樣。你跟左邊打得兩敗俱傷，撿便宜的是右邊；等你快贏了，另外兩家多半會一起來對付你。
 
-- 🏰 **三國暗棋**：三方對戰、9x5 交叉點棋盤、棋子不分大小
-- 🎮 **經典暗棋**：兩方對戰、4x8 棋盤、大吃小
-- 🤖 跟電腦玩（簡單、普通、困難），或和朋友輪流用同一支手機
-- 🤝 三國模式可以開「電腦聯手」，兩個電腦會優先對付你（預設關閉）
-- 👀 選棋子時會標出能走和能吃的位置，點對手的棋子也能看
-- 📖 玩法用走法圖說明，輪到你時會寫出別人剛才做了什麼
-- 🕘 歷史對局留下最近 20 局，隨時可以點開回放
-- 💡 「提示」會建議下一步，下完可以一步步回顧，或從頭播放
-- 🎭 作弊模式可以選自己的陣營和第幾個走，也能讓自己或電腦偷看暗棋，不計戰績
-- 🔊 翻棋、走棋、吃子和贏棋有音效
-- 📳 吃子和結束時震動
-- ⚙️ 設定頁可以開關音效和震動，調整電腦走棋的速度
-- ↩️ 悔棋（翻開的棋子不能收回），關掉 App 後可以接著下
-- 🎨 木質紋理介面，所有文字使用繁體中文
-- 🧪 遊戲核心邏輯 100% 單元測試覆蓋率
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/dark-chess.jpg" alt="三國暗棋的棋盤，棋子放在交叉點上，有些還蓋著" width="250"></p>
+      <b>暗棋</b><br>
+      開局沒有人知道自己是哪一方，翻到才算。棋子不分大小，走得到就能吃，小卒也吃得掉車。
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/xiangqi.jpg" alt="三國象棋的棋盤，三個半盤在中間相接" width="250"></p>
+      <b>象棋</b><br>
+      三個半盤隔著河接在一起。將死一家，他剩下的棋全部歸你，下一家要面對的就是兩家的兵馬。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/army-chess.jpg" alt="三國軍棋的棋盤，自己的棋看得到字，另外兩家只看得到棋背" width="250"></p>
+      <b>軍棋</b><br>
+      別人的棋只看得到背面，撞上去才知道誰大。鐵路通往左右兩家，往一邊進攻，另一邊就空了。
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/checkers.jpg" alt="跳棋的棋盤，三種顏色的棋子在中間交錯" width="250"></p>
+      <b>跳棋</b><br>
+      三家的棋都要穿過中間。誰的棋都可以踩著跳，別人辛苦搭的橋，你也能用。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/reversi.jpg" alt="三色黑白棋的棋盤，黑、綠、紅三種棋子" width="250"></p>
+      <b>黑白棋</b><br>
+      多了第三種顏色。剛翻過來的一排，等輪回你的時候，可能已經換過兩次顏色。
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/tan-qi.jpg" alt="彈棋的圓形沙場，騎兵、大象和戰車站在上面" width="250"></p>
+      <b>彈棋</b><br>
+      挑五顆棋，往後拉再放開，把別人撞出沙場。拖得越久，沙場縮得越小，太用力自己也會掉下去。
+    </td>
+  </tr>
+</table>
 
-## 三國暗棋規則
+## 人不夠也能玩
 
-| 陣營 | 棋子 | 數量 |
-|------|------|------|
-| 綠方（將軍軍） | 帥、將、兵 x5、卒 x5 | 12 |
-| 紅方（紅方輔臣） | 仕、相、俥、傌、炮 各 2 | 10 |
-| 黑方（黑方輔臣） | 士、象、車、馬、包 各 2 | 10 |
+- **少一個人：** 空位可以坐電腦，有簡單、普通、困難三種。
+- **只有兩個人：** 六種棋都有兩人的玩法，暗棋、象棋和軍棋會換成一般的棋盤。
+- **只想看：** 三個位子都坐電腦，看它們自己下。
 
-- **決定陣營**：翻到哪一方就是哪一方；如果已經有人了，下一輪再翻。最後一位自動拿剩下的一方
-- **走法**：帥將、俥車、炮包直線不限步數（不能越過棋子）；傌馬走日字、相象斜走兩步，都不會被擋；仕士斜走一步；兵卒直走一步
-- **吃子**：不分大小；炮包要剛好隔一顆棋子
-- **出局**：棋子被吃光，或輪到時沒有棋可走
-- **勝負**：最後留下的一方獲勝；連續 60 步沒有人吃子就結算，還沒出局的人裡吃最多的贏，一樣多才和棋
+第一次玩會先看到會動的玩法圖卡。下到一半可以按「提示」，也可以悔棋，不過翻開的棋子不能再蓋回去。
 
-## 經典暗棋規則
+## 三支手機下同一盤
 
-### 基本設置
-- 4x8 棋盤 (32 格)
-- 16 顆紅方棋子 + 16 顆黑方棋子
-- 初始狀態所有棋子面朝下隨機排列
+不想傳來傳去共用一支手機，可以各用各的。兩支或三支 Android 手機連同一個 Wi-Fi：
 
-### 棋子種類與數量
-| 棋子 | 紅方 | 黑方 | 數量 | 等級 |
-|------|------|------|------|------|
-| 將/帥 | 帥 | 將 | 1 | 7 |
-| 士/仕 | 仕 | 士 | 2 | 6 |
-| 象/相 | 相 | 象 | 2 | 5 |
-| 車/俥 | 俥 | 車 | 2 | 4 |
-| 馬/傌 | 傌 | 馬 | 2 | 3 |
-| 包/炮 | 炮 | 包 | 2 | 2 |
-| 卒/兵 | 兵 | 卒 | 5 | 1 |
+1. 開房的人選一種棋，把座位改成「別支手機」，按「開始」，會看到房號。
+2. 其他人在首頁按「加入」，輸入房號。
+3. 人到齊就開始。
 
-### 遊戲流程
-1. **開局翻牌**:任一玩家點擊任意棋子翻開,該棋子顏色決定玩家陣營
-2. **輪流行動**:雙方輪流進行以下三種操作之一
-   - **翻牌 (Flip)**:翻開一顆面朝下的棋子
-   - **移動 (Move)**:將自己的棋子移動到相鄰空格 (上下左右)
-   - **吃子 (Capture)**:吃掉相鄰的敵方棋子
+有人斷線會等他回來，也可以讓電腦接手。開房的人離開，那一局就結束。網頁版不能開房或加入，不在同一個 Wi-Fi 也還不能一起玩。
 
-### 吃子規則 (關鍵!)
-1. **標準等級規則**:等級 >= 對方才能吃子 (例:車可吃馬、炮、兵)
-2. **將帥 vs 兵卒特殊規則**:
-   - 將/帥 **不能** 吃 卒/兵
-   - 卒/兵 **可以** 吃 將/帥
-3. **炮的跳吃規則**:
-   - 炮 **不能** 直接吃相鄰的棋子
-   - 炮 **只能** 隔著 **恰好一顆** 棋子跳吃 (不限顏色)
-   - 隔著 0 顆或 2+ 顆都不能吃
+## 裝到 Android 手機
 
-### 勝利條件
-- **吃光全部敵方棋子** (16 顆)
-- **對方無子可動** (僵局,Stalemate)
-- 連續 60 步沒有人吃子就和棋
+到 [Releases](https://github.com/Youchenjiang/app-dark-chess/releases) 下載最新的 `tricrown-(版本).apk`，打開後照手機的指示允許安裝。之後更新也一樣，直接裝上去，戰績和對局都會留著。
 
-## 技術架構
+目前還是測試版，用公開的測試金鑰簽署，沒有上架，所以請只從這裡下載。還沒有 iPhone 的安裝檔，可以先用[網頁版](https://youchenjiang.github.io/app-dark-chess/)。
 
-### 核心技術棧
-- **框架**: React Native (Expo Managed Workflow)
-- **語言**: TypeScript (strict mode)
-- **狀態管理**: Zustand
-- **測試**: Jest + React Native Testing Library
-- **Linting**: ESLint + Prettier
+## 開發
 
-### 專案結構
-```
-src/
-├── core/                    # 純 TypeScript 遊戲邏輯 (無 React 依賴)
-│   ├── types.ts             # 資料型別定義
-│   ├── GameModes.ts         # 模式與陣營
-│   ├── BoardGenerator.ts    # 初始化與洗牌
-│   ├── GameEngine.ts        # 執行動作、輪替、出局與勝負
-│   ├── ComputerPlayer.ts    # 電腦對手
-│   └── rules/               # 各模式的規則
-├── components/              # 棋盤、棋子、對話框等元件
-├── screens/                 # 主選單、對局設定、對局與設定畫面
-├── store/                   # Zustand 狀態、悔棋與存檔
-└── ui/                      # 顏色與文字
+用 React Native、Expo 和 TypeScript 寫成，手機版和網頁版是同一份程式。
 
-tests/
-├── unit/                    # 核心邏輯與狀態測試
-└── integration/             # 從畫面操作整個 App
-```
-
-## 開發指南
-
-### 環境需求
-- Node.js 16+
-- npm 或 yarn
-- Expo CLI
-
-### 安裝與執行
 ```bash
-# 安裝依賴
 npm install
-
-# 啟動開發伺服器
-npm start
-
-# 在模擬器或實機上執行
-npm run android  # Android
-npm run ios      # iOS (需 macOS)
-npm run web      # Web 瀏覽器
+npm run web
 ```
 
-### 測試
-```bash
-# 執行所有測試
-npm test
+- [開發說明](docs/DEVELOPMENT.md)：專案結構、測試、怎麼加一種新棋
+- [規劃](specs/ROADMAP.md)：做到哪裡、還沒做什麼
+- [更新內容](CHANGELOG.md)
+- [打包和發布](android-build/README.md)
 
-# 生成覆蓋率報告
-npm test -- --coverage
-
-# Watch 模式
-npm test -- --watch
-```
-
-### Linting
-```bash
-# 執行 ESLint
-npm run lint
-
-# 自動修復
-npm run lint:fix
-```
-
-### 網頁版
-```bash
-npm run build:web   # 產生 dist/
-```
-
-合併到 `main` 後，`.github/workflows/deploy-web.yml` 會先跑測試，再更新 GitHub Pages 上的網頁版。第一次要先在 Settings > Pages 把 Source 改成 GitHub Actions。
-
-- 跟手機版共用同一份程式，只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`
-- 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方
-- 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框
-
-## Clean Architecture 原則
-
-### 分層架構
-```
-UI Layer (React Components)
-     ↓ 呼叫
-Store Layer (Zustand)
-     ↓ 呼叫
-Core Logic Layer (Pure TypeScript)
-```
-
-### 核心原則
-1. **遊戲邏輯 (src/core/) 完全獨立**
-   - 不依賴 React
-   - 不依賴 UI 框架
-   - 純函數式,無副作用
-   - 完全可測試 (100% 覆蓋率)
-
-2. **UI 元件只負責顯示與互動**
-   - 不包含遊戲邏輯
-   - 透過 Zustand store 與 core 溝通
-   - 專注於 UX/UI
-
-3. **狀態管理作為中介層**
-   - Zustand store 協調 UI 與 Core
-   - 處理非同步操作
-   - 錯誤處理與訊息翻譯
-
-## 設計決策
-
-### 為何選擇 Clean Architecture?
-- **可測試性**:純邏輯函數易於單元測試
-- **可維護性**:規則變更不影響 UI
-- **可移植性**:核心邏輯可移植到其他平台 (Web, Desktop)
-
-### 為何選擇 Zustand?
-- 輕量級,無樣板代碼
-- TypeScript 支援優秀
-- 非侵入式,易於整合
-
-### UI 設計理念
-- **傳統中式美學**:木質紋理、簡約線條
-- **繁體中文 UI**:所有使用者介面文字
-- **響應式設計**:適配不同螢幕尺寸
-
-## 授權
-
-MIT License
-
-## 開發者
-
-Built with ❤️ using React Native + Expo
+授權是 [MIT](LICENSE)。
