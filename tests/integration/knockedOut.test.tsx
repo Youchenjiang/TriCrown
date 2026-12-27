@@ -82,7 +82,12 @@ function playBeforeOut(id: string, start: () => unknown) {
     let state = start();
     while (!engine.result(state)) {
       const [player] = engine.playersToAct(state);
-      const action = chooseAction(engine.viewFor(state, player), player, 'easy', options);
+      const legal = engine.legalActions(state, player);
+      // Without time to think, the computers of 軍棋 never get at a flag, but chance does
+      const isByChance = id === 'three-luzhanqi' && engine.playersToAct(state).length === 1;
+      const action = isByChance
+        ? legal[Math.floor(options.random() * legal.length)]
+        : chooseAction(engine.viewFor(state, player), player, 'easy', options);
       const next = engine.apply(state, player, action);
       if (engine.isOut(next, 0)) {
         if (engine.result(next)) break;

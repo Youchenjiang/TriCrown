@@ -27,5 +27,5 @@ export const SmallAgainButton: React.FC<{ onPress: () => void }> = ({ onPress })
 );
 
 const styles = StyleSheet.create({
-  small: { minHeight: 38, paddingHorizontal: 9, marginHorizontal: 4 },
+  small: { minHeight: 38, paddingHorizontal: 8, marginHorizontal: 2 },
 });

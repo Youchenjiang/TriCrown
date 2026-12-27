@@ -11,10 +11,18 @@ interface CountdownProps {
   isNear: boolean;
   /** What happens then: 結算 or 和棋 */
   end: string;
+  /** Leaves that out where there is little room */
+  isShort?: boolean;
   onPress: () => void;
 }
 
-export const Countdown: React.FC<CountdownProps> = ({ left, isNear, end, onPress }) => (
+export const Countdown: React.FC<CountdownProps> = ({
+  left,
+  isNear,
+  end,
+  isShort = false,
+  onPress,
+}) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={`再 ${left} 步沒人吃子就${end}`}
@@ -26,7 +34,7 @@ export const Countdown: React.FC<CountdownProps> = ({ left, isNear, end, onPress
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       style={[styles.text, isNear && styles.near]}
     >
-      {`再 ${left} 步${end}`}
+      {`再 ${left} 步${isShort ? '' : end}`}
     </Text>
   </Pressable>
 );

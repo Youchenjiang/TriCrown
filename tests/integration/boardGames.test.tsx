@@ -363,7 +363,7 @@ describe('A game with secrets', () => {
     wait(5000);
     expect(secrets().steps).toHaveLength(length + 1);
     pressIcon('播放');
-    for (let i = 0; i < 12; i++) wait(750);
+    for (let i = 0; i < 7; i++) wait(750);
     waitForResult();
     expect(screen.getByText('和棋')).toBeTruthy();
     expect(screen.getByText('沒人猜中')).toBeTruthy();

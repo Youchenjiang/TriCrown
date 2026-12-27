@@ -264,6 +264,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
             left={match.movesWithoutCapture}
             isNear={isCountNear(match)}
             end={match.mode.ruleSet.mostCapturesWin ? '結算' : '和棋'}
+            isShort={isLeftToComputers}
             onPress={() => setNotice(describeCount(match))}
           />
         ) : (
