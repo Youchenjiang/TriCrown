@@ -63,7 +63,7 @@ async function expectNoSecrets(heard: string, host: Phone, guest: Phone, gameId:
   });
   if (gameId === 'three-luzhanqi') {
     const secrets: string[] = state.armies.filter((_: string, side: number) => side !== own);
-    expect(secrets.map(army => army.length)).toEqual([25, 25]);
+    expect(secrets.map(army => army.length)).toEqual(state.armies.slice(1).map(() => 25));
     texts.forEach(text => secrets.forEach(army => expect(text).not.toContain(army)));
     expect(texts.join()).toContain(state.armies[own]);
   }
@@ -134,11 +134,12 @@ export function checkOnPhones(gameId: string): void {
 
   if (findGame(gameId)?.playerCounts.includes(2)) {
     it('should be for two phones too, where the other one begins the next game', async () => {
-      const { host, guest } = await startGame({}, gameId, ['you', 'guest']);
+      const { host, guest, wire } = await startGame({}, gameId, ['you', 'guest']);
       const place = guest.seats.indexOf('you');
       await letPlay([host, guest], true);
       await until(() => hasEnded(host) && hasEnded(guest), 60_000);
       await expectSameGame(host, [guest], gameId);
+      await expectNoSecrets(wire.heard, host, guest, gameId);
       const both = [host, guest];
       const scores = await expectSameScore(both, 1);
       await letPlay(both, false);

@@ -45,7 +45,10 @@ beforeEach(() => {
     pastGames: [],
   });
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 async function openTable(name: string) {
   render(<App />);
@@ -66,12 +69,15 @@ const playOf = (id: string | null) => {
   return { seats, steps: history };
 };
 
+/** Always the same numbers, one after the other */
+function countOn(seed: number) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
 /** What decides a whole game among easy computers, for one of them */
 function playThrough(id: string, state: unknown) {
   const { engine, chooseAction } = findGame(id)!;
-  let seed = 4;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const options = { random, isPastDeadline: () => true, recent: [] };
+  const options = { random: countOn(4), isPastDeadline: () => true, recent: [] };
   const first = state;
   for (let i = 0; i < 9000; i++) {
     const [player] = engine.playersToAct(state);
@@ -107,6 +113,8 @@ describe('A seat for a computer in place of the person', () => {
 
 describe('Watching', () => {
   it.each(GAMES)('should go on by itself in %s (%s) with %i', async (name, id, count) => {
+    // Easy computers can be mated within a few moves, and then there is nothing to count
+    jest.spyOn(Math, 'random').mockImplementation(countOn(4));
     const others = count === 2 ? (['easy', 'empty'] as const) : (['easy', 'easy'] as const);
     if (id) act(() => useBoardGames.setState({ others: { [id]: [...others] } }));
     else useGameStore.setState({ others: [...others] });
