@@ -18,6 +18,7 @@ import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { RoundBanner } from '../components/RoundBanner';
 import { useRoom } from '../components/useRoom';
+import { useStartScore } from '../components/useStartScore';
 import { currentPlay, useBoardGames } from '../store/boardGames';
 import { Pace, useGameStore } from '../store/gameStore';
 import {
@@ -134,8 +135,12 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
-  /** This table saw the game begin, and the score is still to be told */
-  const [isFresh, setIsFresh] = useState(play.steps.length === 0);
+  const { startTallies, onTold } = useStartScore({
+    gameId: play.id,
+    isAtStart: play.steps.length === 0,
+    isEnded,
+    tallies,
+  });
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
@@ -375,13 +380,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         </>
       )}
 
-      {tallies && isFresh && !isIntroUp && !isCovered && (
-        <RoundBanner
-          names={names}
-          seats={seats}
-          tallies={tallies}
-          onDone={() => setIsFresh(false)}
-        />
+      {startTallies && !isIntroUp && !isCovered && (
+        <RoundBanner names={names} seats={seats} tallies={startTallies} onDone={onTold} />
       )}
       {notice && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />

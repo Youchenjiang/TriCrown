@@ -23,6 +23,7 @@ import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { useRoom } from '../components/useRoom';
+import { useStartScore } from '../components/useStartScore';
 import {
   describeCheat,
   describeCount,
@@ -83,12 +84,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const tableId = useGameStore(darkChessTable);
   const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
 
-  /** The game this screen saw begin, and the one whose score at the start was told */
-  const freshGameId = useRef<number | null>(null);
-  if (match && !match.turnCount) freshGameId.current = gameId;
-  const [toldGameId, setToldGameId] = useState<number | null>(null);
-
   const isEnded = match?.status === 'ended';
+  const { startTallies, onTold } = useStartScore({
+    gameId,
+    isAtStart: !!match && !match.turnCount,
+    isEnded,
+    tallies,
+  });
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
@@ -309,13 +311,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       </View>
 
-      {tallies && freshGameId.current === gameId && toldGameId !== gameId && !isIntroUp && (
+      {startTallies && !isIntroUp && (
         <RoundBanner
           key={gameId}
           names={playerNames}
           seats={seats}
-          tallies={tallies}
-          onDone={() => setToldGameId(gameId)}
+          tallies={startTallies}
+          onDone={onTold}
         />
       )}
       {notice && !error && !isAskingToWatch && !isEnded && (

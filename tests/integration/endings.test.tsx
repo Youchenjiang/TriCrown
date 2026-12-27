@@ -8,12 +8,15 @@ import { AccessibilityInfo, Vibration } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../App';
 import { EndingScene } from '../../src/components/EndingScene';
+import { BOARD_GAMES, findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
+import { useOnlineStore } from '../../src/store/onlineStore';
 import { useScores } from '../../src/store/scoreStore';
 import type { Player } from '../../src/store/seats';
 import { EndingKind, endingOf } from '../../src/ui/endings';
 import { playSound } from '../../src/ui/sounds';
+import { lastCapture } from '../helpers/lastCapture';
 import type { State } from '../helpers/secretGame';
 
 jest.mock('../../src/games', () => {
@@ -166,5 +169,103 @@ describe('At the table', () => {
     press('重新開始');
     expect(play().seats).toEqual(['you', 'easy']);
     expect(screen.queryByTestId('round-banner')).toBeNull();
+  });
+});
+
+describe('The first game at a table', () => {
+  const noBanner = () => expect(screen.queryByTestId('round-banner')).toBeNull();
+  /** Until the result is up, look all the time whether something covers the board */
+  function watchTheEnd() {
+    for (let i = 0; i < 60 && !screen.queryByText('再來一局'); i++) {
+      noBanner();
+      wait(100);
+    }
+    noBanner();
+    expect(screen.getByText('再來一局')).toBeTruthy();
+  }
+  function expectSecondGame() {
+    press('再來一局');
+    wait(10);
+    expect(screen.getByText('第 2 局')).toBeTruthy();
+    wait(3000);
+    noBanner();
+  }
+  const everyGame = BOARD_GAMES.map(({ id, name }) => [name, id]);
+
+  /** What decides a whole game among easy computers */
+  function playThrough(id: string, state: unknown) {
+    const { engine, chooseAction } = findGame(id)!;
+    let seed = 4;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const options = { random, isPastDeadline: () => true, recent: [] };
+    for (let i = 0; i < 3000; i++) {
+      const [player] = engine.playersToAct(state);
+      const action = chooseAction(engine.viewFor(state, player), player, 'easy', options);
+      const next = engine.apply(state, player, action);
+      if (engine.result(next)) return { state, player, action };
+      state = next;
+    }
+    throw new Error('No end');
+  }
+
+  it.each(everyGame)(
+    'should not tell a score over the board at the end of %s',
+    async (name, id) => {
+      useGameStore.setState({ introducedModeIds: [id] });
+      render(<App />);
+      await act(async () => {});
+      act(() => useBoardGames.setState({ others: { [id]: ['easy', 'easy'] } }));
+      press(name);
+      press('開始');
+      wait(10);
+      noBanner();
+      const play = useBoardGames.getState().plays[id];
+      const { state, player, action } = playThrough(id, play.state);
+      const steps = [{ player, action, before: state }];
+      act(() => useBoardGames.setState({ plays: { [id]: { ...play, state, steps } } }));
+      act(() => useBoardGames.getState().act(id, player, action));
+      expect(useScores.getState().own).not.toBeNull();
+      watchTheEnd();
+      expectSecondGame();
+    }
+  );
+
+  it('should not do so in 暗棋 either', async () => {
+    useGameStore.setState({ others: ['easy', 'empty'], introducedModeIds: ['classic'] });
+    render(<App />);
+    await act(async () => {});
+    press('暗棋');
+    press('開始');
+    wait(10);
+    act(() => useGameStore.setState({ match: lastCapture() }));
+    act(() => useGameStore.getState().capturePiece(0, 1));
+    expect(useScores.getState().own).not.toBeNull();
+    watchTheEnd();
+    expectSecondGame();
+  });
+
+  it('should not do so in a room, where another phone counts', async () => {
+    render(<App />);
+    await act(async () => {});
+    const room = (state: object) => act(() => useOnlineStore.setState(state));
+    const begin = () => act(() => useBoardGames.getState().startApart('secrets', ['you', 'guest']));
+    begin();
+    room({ stage: 'playing', gameId: 'secrets', seats: ['here', 'here'], isHost: true });
+    wait(10);
+    const { apart } = useBoardGames.getState();
+    const state: State = { numbers: [1, 2], out: [false, false], turn: 0, left: 5 };
+    act(() => useBoardGames.setState({ apart: { ...apart!, play: { ...apart!.play, state } } }));
+    const tallies = [
+      { wins: 1, losses: 0, draws: 0 },
+      { wins: 0, losses: 1, draws: 0 },
+    ];
+    act(() => {
+      useBoardGames.getState().act('secrets', 0, { guess: 2, at: 1 });
+      useScores.getState().setRoom(tallies);
+    });
+    watchTheEnd();
+    begin();
+    expect(screen.getByText('第 2 局')).toBeTruthy();
+    room({ stage: 'lobby', gameId: null, seats: [] });
   });
 });
