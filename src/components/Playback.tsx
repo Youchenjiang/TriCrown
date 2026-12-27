@@ -43,7 +43,7 @@ export const Playback: React.FC<Props> = ({
 }) => {
   const [step, setStep] = useState(firstStep);
   const [isPlaying, setIsPlaying] = useState(autoPlays);
-  const { area, onLayout } = useBoardArea();
+  const { area, isMeasured, onLayout } = useBoardArea();
 
   // One step at a time, up to the last position
   useEffect(() => {
@@ -96,7 +96,11 @@ export const Playback: React.FC<Props> = ({
 
       {renderTop(step)}
 
-      <View testID="board-area" style={gameStyles.boardArea} onLayout={onLayout}>
+      <View
+        testID="board-area"
+        style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
+        onLayout={onLayout}
+      >
         {renderBoard(step, area)}
       </View>
       {again && <AgainButton {...again} />}

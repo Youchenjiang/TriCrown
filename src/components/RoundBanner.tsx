@@ -19,24 +19,21 @@ interface RoundBannerProps {
   names: string[];
   seats: Player[];
   tallies: Tally[];
+  /** Seen; it does not come back when the board was covered in between */
+  onDone: () => void;
 }
 
 export const RoundBanner: React.FC<RoundBannerProps> = props => {
   // What was true at the start
-  const [{ names, seats, tallies }] = useState(props);
-  const [isOver, setIsOver] = useState(false);
+  const [{ names, seats, tallies, onDone }] = useState(props);
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const fade = (toValue: number) =>
       Animated.timing(opacity, { toValue, duration: FADE_MS, useNativeDriver: true }).start();
     fade(1);
-    const timers = [
-      setTimeout(() => fade(0), SHOWN_MS),
-      setTimeout(() => setIsOver(true), SHOWN_MS + FADE_MS),
-    ];
+    const timers = [setTimeout(() => fade(0), SHOWN_MS), setTimeout(onDone, SHOWN_MS + FADE_MS)];
     return () => timers.forEach(clearTimeout);
-  }, [opacity]);
-  if (isOver) return null;
+  }, [opacity, onDone]);
 
   return (
     <View pointerEvents="none" style={styles.over}>

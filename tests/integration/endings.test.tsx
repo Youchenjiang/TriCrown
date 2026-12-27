@@ -24,6 +24,7 @@ jest.mock('../../src/games', () => {
 });
 jest.mock('../../src/ui/sounds', () => ({ playSound: jest.fn(), prepareSounds: jest.fn() }));
 const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
+const pressIcon = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const press = (text: string) => fireEvent.press(screen.getByText(text));
 const buzz = jest.spyOn(Vibration, 'vibrate').mockImplementation(() => {});
 
@@ -99,6 +100,30 @@ describe('At the table', () => {
     wait(1150);
   };
 
+  it('should tell the score once, also when the phone is passed on', async () => {
+    act(() => useBoardGames.setState({ others: { secrets: ['friend', 'empty'] } }));
+    render(<App />);
+    await act(async () => {});
+    act(() => useBoardGames.setState({ others: { secrets: ['friend', 'empty'] } }));
+    const tallies = [
+      { wins: 1, losses: 0, draws: 0 },
+      { wins: 0, losses: 1, draws: 0 },
+    ];
+    useScores.setState({ own: { key: 'secrets|you|friend', tallies, at: Date.now() } });
+    press('猜數');
+    press('開始');
+    wait(10);
+    expect(screen.queryByTestId('round-banner')).toBeNull(); // Nobody holds the phone yet
+    press('看棋盤');
+    expect(screen.getByText('第 2 局')).toBeTruthy();
+    wait(3000);
+    fireEvent.press(screen.getByTestId(JSON.stringify({ hide: 1 })));
+    wait(1500);
+    press('看棋盤');
+    wait(300);
+    expect(screen.queryByTestId('round-banner')).toBeNull();
+  });
+
   it('should act out the end, then show the result, and the score from the second game on', async () => {
     await open();
     expect(screen.queryByTestId('round-banner')).toBeNull();
@@ -125,11 +150,21 @@ describe('At the table', () => {
     expect(screen.getByTestId('score-0').props.children).toBe('1 勝 0 敗 1 和');
     expect(screen.getByTestId('score-1').props.children).toBe('0 勝 1 敗 1 和');
 
+    // The computers and the clock go on beneath it
+    press('再來一局');
+    expect(screen.getByText('第 3 局')).toBeTruthy();
+    wait(1000);
+    expect(screen.getByText('第 3 局')).toBeTruthy();
+    wait(1700);
+    expect(screen.queryByText('第 3 局')).toBeNull();
+
     // Somebody else at the table
-    press('選單');
+    pressIcon('選單');
     act(() => useBoardGames.setState({ others: { secrets: ['easy', 'empty'] } }));
     press('猜數');
-    press('開始');
+    press('新的一局');
+    press('重新開始');
+    expect(play().seats).toEqual(['you', 'easy']);
     expect(screen.queryByTestId('round-banner')).toBeNull();
   });
 });

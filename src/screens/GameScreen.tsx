@@ -83,9 +83,10 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const tableId = useGameStore(darkChessTable);
   const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
 
-  /** The game this screen saw begin */
+  /** The game this screen saw begin, and the one whose score at the start was told */
   const freshGameId = useRef<number | null>(null);
   if (match && !match.turnCount) freshGameId.current = gameId;
+  const [toldGameId, setToldGameId] = useState<number | null>(null);
 
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
@@ -308,8 +309,14 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       </View>
 
-      {tallies && freshGameId.current === gameId && !isIntroUp && (
-        <RoundBanner key={gameId} names={playerNames} seats={seats} tallies={tallies} />
+      {tallies && freshGameId.current === gameId && toldGameId !== gameId && !isIntroUp && (
+        <RoundBanner
+          key={gameId}
+          names={playerNames}
+          seats={seats}
+          tallies={tallies}
+          onDone={() => setToldGameId(gameId)}
+        />
       )}
       {notice && !error && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />

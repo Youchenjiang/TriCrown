@@ -134,8 +134,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
-  /** This table saw the game begin */
-  const [isFresh] = useState(play.steps.length === 0);
+  /** This table saw the game begin, and the score is still to be told */
+  const [isFresh, setIsFresh] = useState(play.steps.length === 0);
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
@@ -376,7 +376,12 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
       )}
 
       {tallies && isFresh && !isIntroUp && !isCovered && (
-        <RoundBanner names={names} seats={seats} tallies={tallies} />
+        <RoundBanner
+          names={names}
+          seats={seats}
+          tallies={tallies}
+          onDone={() => setIsFresh(false)}
+        />
       )}
       {notice && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />
