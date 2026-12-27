@@ -19,29 +19,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Test, build and deploy to GitHub Pages
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+  # A broken game never replaces the one people are playing
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    name: Build the site
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       EXPO_NO_TELEMETRY: '1'
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: npm
-
-      - name: Install the packages in package-lock.json
-        run: npm ci --ignore-scripts
-
-      # A broken game never replaces the one people are playing
-      - name: Check types and run the tests
-        run: npx tsc --noEmit && npm test -- --testTimeout=60000
+      - uses: ./.github/actions/packages
 
       - name: Build the site
         run: npm run build:web
@@ -49,11 +40,20 @@ jobs:
           # The site is a folder named after the repository
           WEB_BASE_URL: /${{ github.event.repository.name }}
 
-      - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [tests, build]
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/configure-pages@v5
 
       - id: deployment
         uses: actions/deploy-pages@v4

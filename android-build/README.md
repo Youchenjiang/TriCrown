@@ -28,6 +28,22 @@ node scripts/raise-version.js middle
 先在 `CHANGELOG.md` 的 Unreleased 最上面寫一到三行這版更新，會出現在設定頁和 Release。這個指令會一起改 `version.json`、`package.json` 和更新紀錄，
 提交後就會自動編譯 `tricrown-(版本).apk`。
 
+## 編譯時同時跑全部測試
+
+一推上去就會同時開始編安裝檔和跑全部測試（`.github/workflows/tests.yml`，分成三台）。
+
+- 兩邊都過了，檔案才叫 `tricrown-(版本).apk`，才能公開。
+- 只有 `unchecked-(版本).apk` 的話，表示測試沒過或還沒跑完，不能拿去公開。它一天後會自己消失。
+- 沒改到的套件會沿用上次編好的，存在 GitHub 的快取裡，依內容比對。一個星期沒用、換分支或換套件時會從頭編，慢幾分鐘。
+
+所以推上去前，在自己的電腦上只要跑跟修改有關的測試：
+
+```
+npx jest --findRelatedTests (改過的檔案)
+```
+
+改到 `src/net`、`src/store` 或 `src/core` 時再加 `npx jest tests/lan`：模擬手機是另外的程式，上面的指令找不到它們。
+
 ## 不換版本，只編一次來試
 
 修改這個資料夾裡的 `request.md`，寫上日期或原因。檔名會多一段提交編號，例如 `tricrown-1.1.0-2e43bb0.apk`。
