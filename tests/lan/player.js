@@ -7,10 +7,11 @@
  * app. SEED makes every run play the same games.
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const ts = require('typescript');
+const { version: tsVersion } = require('typescript/package.json');
 
 const { LISTEN_PORT, CONNECT_PORT, SPARE_PORT = '1', EDIT, SEED, STORAGE = '{}' } = process.env;
 const [editFile, from, to] = EDIT ? JSON.parse(EDIT) : [];
@@ -23,6 +24,34 @@ if (SEED) {
   };
 }
 
+const compilerOptions = {
+  module: 'commonjs',
+  target: 'es2020',
+  esModuleInterop: true,
+  jsx: 'react-jsx',
+};
+const keptIn = path.join(__dirname, '../../node_modules/.cache/lan-phones');
+
+/**
+ * Hundreds of phones start in one run, nearly all from the same source, and translating it took
+ * most of their time. So it is kept, under a name made from everything that decides the outcome.
+ */
+const translate = (source, fileName) => {
+  const recipe = JSON.stringify([tsVersion, compilerOptions, path.extname(fileName), source]);
+  const kept = path.join(keptIn, `${crypto.createHash('sha256').update(recipe).digest('hex')}.js`);
+  try {
+    return fs.readFileSync(kept, 'utf8');
+  } catch {
+    const ts = require('typescript');
+    const { outputText } = ts.transpileModule(source, { fileName, compilerOptions });
+    // Under its name only once it is whole, because other phones start at the same moment
+    fs.mkdirSync(keptIn, { recursive: true });
+    fs.writeFileSync(`${kept}.${process.pid}`, outputText);
+    fs.renameSync(`${kept}.${process.pid}`, kept);
+    return outputText;
+  }
+};
+
 const compile = (module, filename) => {
   // Computers answer at once
   let source = fs
@@ -32,16 +61,7 @@ const compile = (module, filename) => {
     if (!source.includes(from)) throw new Error(`Nothing to edit in ${filename}`);
     source = source.replace(from, to);
   }
-  const { outputText } = ts.transpileModule(source, {
-    fileName: filename,
-    compilerOptions: {
-      module: 'commonjs',
-      target: 'es2020',
-      esModuleInterop: true,
-      jsx: 'react-jsx',
-    },
-  });
-  module._compile(outputText, filename);
+  module._compile(translate(source, filename), filename);
 };
 require.extensions['.ts'] = require.extensions['.tsx'] = compile;
 require.extensions['.png'] = require.extensions['.jpg'] = () => {};

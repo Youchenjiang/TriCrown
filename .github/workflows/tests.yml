@@ -1,0 +1,48 @@
+# Types, lint and every test, on three machines at the same time. The workflows that make the
+# install file and the website call it, and neither goes on when anything here fails.
+#
+# The last part runs whatever the others leave out, so no test can fall between them.
+name: Tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  part:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: phones
+            command: npm test -- $FLAGS tests/lan tests/native
+          - name: screens
+            command: npm test -- $FLAGS tests/integration
+          - name: rest
+            command: >-
+              npx tsc --noEmit &&
+              npm run lint &&
+              npm test -- $FLAGS --coverage --testPathIgnorePatterns /node_modules/ tests/lan tests/native tests/integration
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      FLAGS: --testTimeout=60000 --cacheDirectory=/tmp/jest-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/packages
+        id: packages
+
+      # What the tests translate from the packages, which only changes with them. Every entry is
+      # kept under a name made from the contents, so nothing old can be taken for something new.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/jest-cache
+          key: jest-${{ matrix.name }}-${{ steps.packages.outputs.key }}
+
+      - name: Run them
+        run: ${{ matrix.command }}

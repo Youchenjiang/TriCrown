@@ -203,6 +203,8 @@ describe('Watching', () => {
   });
 
   it('should show every army to whoever watches, but not to the computers', async () => {
+    // Once a commander falls everybody may know that flag, so always a game where none does so soon
+    jest.spyOn(Math, 'random').mockImplementation(countOn(4));
     const army = findGame('three-luzhanqi')!;
     const views: string[][] = [];
     const choose = army.chooseAction;
