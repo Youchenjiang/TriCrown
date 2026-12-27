@@ -144,21 +144,21 @@ describe('three-colour Reversi rules', () => {
       expect(engine.playersToAct(state)).toEqual([]);
       expect(state.last!.skipped).toEqual([]);
       expect(engine.legalActions(state, 0)).toEqual([]);
-      expect(engine.result(state)).toEqual({ winner: 0, reason: '最多子，36：27：18' });
+      expect(engine.result(state)).toEqual({ winner: 0, reason: '棋子最多，36：27：18' });
     });
 
     it('should end early when nobody can go on', () => {
       const state = engine.apply(position(['BA.', '', '', 'A.C', '', '', 'B'], 1), 1, { cell: 2 });
       // Each colour has stones, and no row is trapped anywhere
       expect(state.turn).toBeNull();
-      expect(engine.result(state)).toEqual({ winner: 1, reason: '最多子，4：1：1' });
+      expect(engine.result(state)).toEqual({ winner: 1, reason: '棋子最多，4：1：1' });
     });
 
     it('should be a draw when two are level at the top', () => {
       const rows = full('AAAABBBBC');
       rows[0] = '.BAABBBBC';
       const state = engine.apply(position(rows, 0), 0, { cell: 0 });
-      expect(engine.result(state)).toEqual({ winner: null, reason: '一樣多，36：36：9' });
+      expect(engine.result(state)).toEqual({ winner: null, reason: '沒有人領先，36：36：9' });
     });
 
     it('should have no result before that', () => {

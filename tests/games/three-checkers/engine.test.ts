@@ -300,7 +300,7 @@ describe('ending', () => {
 
   describe('when the moves run out', () => {
     const over = { movesLeft: 0 };
-    const reason = '步數到了，比誰走得遠';
+    const reason = '步數用完，走得最遠的贏';
 
     it('should be won by the most pieces home', () => {
       const pieces = { ...put(first.goalHoles.slice(0, 2), 0), [second.goalHoles[0]]: 1 };
@@ -317,7 +317,8 @@ describe('ending', () => {
 
     it('should be a draw when the best are level', () => {
       const start = begin(3);
-      expect(engine.result({ ...start, movesLeft: 0 })).toEqual({ winner: null, reason });
+      const level = { winner: null, reason: '步數用完，沒有人領先' };
+      expect(engine.result({ ...start, movesLeft: 0 })).toEqual(level);
     });
 
     it('should end with the last move', () => {

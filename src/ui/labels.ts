@@ -261,7 +261,7 @@ const END_REASONS: Record<EndReason, string> = {
   elimination: '另外兩方出局',
   stalemate: '對手沒棋可走',
   'most-captures': '60 步沒人吃子，吃最多的贏',
-  draw: '60 步沒人吃子，吃得一樣多',
+  draw: '60 步沒人吃子，沒有人領先',
 };
 const DRAW_WITHOUT_COUNT = '60 步沒人吃子，算和棋';
 

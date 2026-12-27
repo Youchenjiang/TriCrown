@@ -156,7 +156,7 @@ function countTaken(state: ArmyState): void {
   state.end =
     leaders.length === 1
       ? { winner: leaders[0], reason: '太久沒交戰，吃最多的贏' }
-      : { winner: null, reason: '太久沒交戰，吃得一樣多' };
+      : { winner: null, reason: '太久沒交戰，沒有人領先' };
 }
 
 function setUp(state: ArmyState, player: number, layout: string): ArmyState {

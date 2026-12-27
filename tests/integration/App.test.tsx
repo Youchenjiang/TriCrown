@@ -1028,6 +1028,7 @@ describe('Ending', () => {
     tap(1);
     waitForResult();
     expect(screen.getByText('和棋')).toBeTruthy();
+    expect(screen.getByText('60 步沒人吃子，沒有人領先')).toBeTruthy();
   });
 
   it('should warn before captures are counted, then name whoever has the most', async () => {

@@ -240,7 +240,7 @@ describe('The end', () => {
 
   it('should be when one side is left', () => {
     expect(end({ [GENERAL]: [0, 0], 5: [0, 500] })).toBeNull();
-    expect(end({ 7: [0, 0] })).toMatchObject({ winner: 1 });
+    expect(end({ 7: [0, 0] })).toEqual({ winner: 1, reason: '別人的棋子都掉下去了' });
     expect(end({})).toMatchObject({ winner: null });
     const over = position({ 7: [0, 0] }, { turn: 1 });
     expect([engine.playersToAct(over), engine.legalActions(over, 1)]).toEqual([[], []]);
@@ -249,8 +249,14 @@ describe('The end', () => {
 
   it('should count the pieces when it takes too long', () => {
     const late = LAST_ROUND + 1;
-    expect(end({ 0: [0, 0], 5: [0, 200], 6: [0, -200] }, late)).toMatchObject({ winner: 1 });
-    expect(end({ 0: [0, 0], 5: [0, 200] }, late)).toMatchObject({ winner: null });
+    expect(end({ 0: [0, 0], 5: [0, 200], 6: [0, -200] }, late)).toEqual({
+      winner: 1,
+      reason: '25 輪下完，剩最多棋子的贏',
+    });
+    expect(end({ 0: [0, 0], 5: [0, 200] }, late)).toEqual({
+      winner: null,
+      reason: '25 輪下完，沒有人領先',
+    });
   });
 
   it('should be open to undo', () => {

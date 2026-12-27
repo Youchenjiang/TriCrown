@@ -304,7 +304,7 @@ describe('Falling and winning', () => {
       return engine.result(engine.apply(state, 0, move(nodeAt(0, 3, 2), nodeAt(0, 4, 2))));
     };
     expect(quiet([3, 5, 4])).toMatchObject({ winner: 1 });
-    expect(quiet([3, 5, 5])).toMatchObject({ winner: null });
+    expect(quiet([3, 5, 5])).toEqual({ winner: null, reason: '太久沒交戰，沒有人領先' });
     // Whoever is out cannot win any more
     expect(quiet([3, 5, 2], [false, true, false])).toMatchObject({ winner: 0 });
   });

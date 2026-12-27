@@ -280,7 +280,7 @@ function apply(state: XiangqiState, player: number, action: XiangqiAction): Xian
     next.seen = [];
     next.fallen.push({ side, heir });
     if (next.out.filter(isOut => !isOut).length === 1) {
-      next.result = { winner: next.turn, reason: isMate ? '將死' : '對手無路可走' };
+      next.result = { winner: next.turn, reason: isMate ? '將死對手' : '對手無路可走' };
       return next;
     }
   }
@@ -288,7 +288,7 @@ function apply(state: XiangqiState, player: number, action: XiangqiAction): Xian
   const print = fingerprint(next.board, next.turn);
   next.seen.push(print);
   if (countSeen(next.seen, print) >= MOST_REPEATS) {
-    next.result = { winner: null, reason: '同樣的局面第三次' };
+    next.result = { winner: null, reason: '同樣的局面出現三次' };
   } else if (next.quiet >= QUIET_LIMIT) {
     next.result = { winner: null, reason: '太久沒吃子' };
   }
