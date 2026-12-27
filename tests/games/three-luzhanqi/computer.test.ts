@@ -185,6 +185,41 @@ describe('Computer players', () => {
     expect(choose(state, 0, 'hard', [been, been, been, been])).not.toEqual(first);
   });
 
+  it('should play against a single rival: take its flag, guard its own, and never sit still', () => {
+    const near = { '0:5,1': 'F', '0:3,2': '8', '1:5,1': 'F', '1:3,2': '8' };
+    const taking = placed({ ...near, [`0@${nodeAt(1, 4, 1)}`]: '7' }, 0, 2);
+    const guarding = placed({ ...near, '0:4,3': '2', [`1@${nodeAt(0, 4, 1)}`]: '6' }, 0, 2);
+    LEVELS.forEach(level => {
+      // Only two places can hold the flag, and this one has a piece that never moved
+      expect(choose(taking, 0, level)).toMatchObject({ to: nodeAt(1, 5, 1) });
+      const state = engine.start(2, createRandom(5));
+      expect(engine.legalActions(state, 1)).toContainEqual(choose(state, 1, level));
+    });
+    for (const level of ['normal', 'hard'] as Level[]) {
+      expect(choose(guarding, 0, level)).toMatchObject({ to: nodeAt(0, 4, 1) });
+    }
+  });
+
+  it('should win more often against a single rival the higher its level', () => {
+    const playTwo = (levels: Level[], games: number) => {
+      let wins = 0;
+      for (let game = 0; game < games; game++) {
+        const random = createRandom(300 + game);
+        let state = startedGame(300 + game, 2);
+        while (!state.end) {
+          const player = state.turn;
+          const level = levels[(player + game) % 2];
+          const view = engine.viewFor(state, player);
+          const options = { random, isPastDeadline: never, recent: [] };
+          state = engine.apply(state, player, chooseAction(view, player, level, options));
+        }
+        if (state.end.winner !== null && (state.end.winner + game) % 2 === 0) wins++;
+      }
+      return wins / games;
+    };
+    expect(playTwo(['normal', 'easy'], 80)).toBeGreaterThan(0.6);
+  });
+
   it('should win more often the higher its level', () => {
     const play = (levels: Level[], games: number) => {
       const wins = [0, 0, 0];

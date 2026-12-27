@@ -126,7 +126,7 @@ describe('Two phones', () => {
 
   it('should not play a game with a phone that has other rules for it, either way', async () => {
     const OLD_RULES = {
-      EDIT: JSON.stringify(['three-luzhanqi/index.ts', 'rulesVersion: 2', 'rulesVersion: 1']),
+      EDIT: JSON.stringify(['three-luzhanqi/index.ts', '3: 2, 2: 3', '3: 1, 2: 1']),
     };
     const NOW = {};
     for (const [hostRules, guestRules] of [
@@ -141,6 +141,26 @@ describe('Two phones', () => {
       if (hostRules === OLD_RULES) continue;
       await until(() => host.last!.online.metOtherVersion);
       await new Promise(resolve => setTimeout(resolve, 700));
+      expect(host.last!.online.stage).toBe('waiting');
+    }
+  });
+
+  it('should keep a phone without the board for two out of that game only', async () => {
+    // As in 1.5.0, where the same rules hold for three
+    const BEFORE = JSON.stringify(['three-luzhanqi/index.ts', '3: 2, 2: 3', '3: 2, 2: 2']);
+    for (const [table, isIn] of [
+      [['you', 'guest', 'easy'], true],
+      [['you', 'guest'], false],
+    ] as [string[], boolean][]) {
+      const { host, wirePort } = await openRoom({}, 'three-luzhanqi', table);
+      const guest = new Phone({ CONNECT_PORT: `${wirePort}`, EDIT: BEFORE });
+      await guest.tell({ do: 'join', typed: '1' });
+      if (isIn) {
+        await until(() => guest.last?.online.stage === 'playing');
+        continue;
+      }
+      await until(() => guest.last?.online.problem === 'version');
+      await until(() => host.last!.online.metOtherVersion);
       expect(host.last!.online.stage).toBe('waiting');
     }
   });

@@ -259,3 +259,58 @@ describe('Pictures and words', () => {
     expect(screen.getByText('司令')).toBeTruthy();
   });
 });
+
+describe('The board for two', () => {
+  const start = engine.start(2, createRandom(3));
+  const styleOf = (node: number) =>
+    Object.assign({}, ...screen.getByTestId(`cell-${node}`).props.style.flat());
+
+  it('should set up and play with one rival', () => {
+    const { onAction, update } = show(start);
+    expect(screen.getAllByText('山界')).toHaveLength(2);
+    fireEvent.press(screen.getByText('換一種'));
+    fireEvent.press(screen.getByText('開戰'));
+    expect(onAction).toHaveBeenLastCalledWith({ type: 'setup', layout: start.offers[0][1] });
+    const state = placed({ '0:5,1': 'F', '0:0,2': '3', '1:5,1': 'F', '1:0,2': '4' }, 0, 2);
+    update(state);
+    press(nodeAt(0, 0, 2));
+    expect(label(nodeAt(1, 0, 2))).toContain('可以攻擊');
+    press(nodeAt(1, 0, 2));
+    const action: ArmyAction = { type: 'move', from: nodeAt(0, 0, 2), to: nodeAt(1, 0, 2) };
+    expect(onAction).toHaveBeenLastCalledWith(action);
+    update(engine.apply(state, 0, action));
+    expect(label(nodeAt(1, 0, 2))).toContain('師長');
+  });
+
+  it('should have the player whose phone it is at the bottom, on either side', () => {
+    for (const viewer of [0, 1]) {
+      show(startedGame(2, 2), { player: null, viewer });
+      const [own, far] = [nodeAt(viewer, 5, 0), nodeAt(1 - viewer, 5, 0)];
+      expect(styleOf(own).top).toBeGreaterThan(styleOf(far).top);
+      expect(styleOf(own).left).toBeLessThan(styleOf(far).left); // Each from its own left
+      screen.unmount();
+    }
+  });
+
+  it('should stay upright on a wide screen', () => {
+    show(startedGame(2, 2), { width: 1000, height: 640 });
+    expect(styleOf(nodeAt(0, 0, 4)).left).toBeLessThan(640);
+    expect(styleOf(nodeAt(0, 0, 0)).height).toBeGreaterThan(40);
+  });
+
+  it('should leave the headquarters as they are when the game is over', () => {
+    const before = placed(
+      { '0:5,1': 'F', [`0@${nodeAt(1, 4, 1)}`]: '8', '1:5,1': 'F', '1:3,2': '8' },
+      0,
+      2
+    );
+    const { update } = show(before);
+    const drawn = () =>
+      JSON.stringify(screen.toJSON()).split('"borderColor":"#5B3516","backgroundColor":"#8C5A2B"')
+        .length - 1;
+    expect(drawn()).toBe(4);
+    const action: ArmyAction = { type: 'move', from: nodeAt(1, 4, 1), to: nodeAt(1, 5, 1) };
+    update(engine.apply(before, 0, action));
+    expect(drawn()).toBe(4);
+  });
+});
