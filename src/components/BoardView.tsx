@@ -33,6 +33,8 @@ interface BoardViewProps {
   onNotOwn?: () => void;
   /** Ignore taps, for example while the computer plays */
   locked?: boolean;
+  /** Only computers still play, and every action is seen as it happens */
+  isLookingOn?: boolean;
 }
 
 export const BoardView: React.FC<BoardViewProps> = ({
@@ -42,6 +44,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   onSelect,
   onNotOwn,
   locked = false,
+  isLookingOn = false,
 }) => {
   const { flipPiece, movePiece, capturePiece, ...game } = useGameStore();
   const { match, history, seats, matchCheat } = replay ?? game;
@@ -135,7 +138,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
       <View style={{ width: cols * cell, height: rows * cell }}>
         <GridLines match={match} cell={cell} />
 
-        {recentActions(match, history, seats).map(action => (
+        {recentActions(match, history, seats, isLookingOn || isWatched(seats)).map(action => (
           <React.Fragment key={action.playerIndex}>
             <Marker index={action.fromIndex} cols={cols} cell={cell} style={styles.lastFrom} />
             <Marker
@@ -265,14 +268,19 @@ function describeCell(
 /**
  * What to mark as "just happened": the last action, and before it every action by others since
  * a person on this phone last played, so nobody has to catch each one as it happens. Who only
- * watches does see each one.
+ * looks on does see each one.
  */
-function recentActions(match: Match, history: Match[], seats: Player[]): LastAction[] {
+function recentActions(
+  match: Match,
+  history: Match[],
+  seats: Player[],
+  isLookingOn: boolean
+): LastAction[] {
   const actions: LastAction[] = [];
   for (const state of [match, ...history.slice(-match.mode.playerCount).reverse()]) {
     const action = state.lastAction;
     if (!action || actions.some(a => a.playerIndex === action.playerIndex)) break;
-    if (actions.length > 0 && (isWatched(seats) || playsHere(seats[action.playerIndex]))) break;
+    if (actions.length > 0 && (isLookingOn || playsHere(seats[action.playerIndex]))) break;
     actions.push(action);
   }
   return actions;

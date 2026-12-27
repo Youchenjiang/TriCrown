@@ -1,6 +1,6 @@
 /**
- * How fast a finished game is played back. Boards ask for it, so that pieces keep up; while a game
- * is being played it is always 1.
+ * How fast a game goes by for whoever only looks on, now or afterwards. Boards ask for it, so that
+ * pieces keep up; while a person plays it is always 1.
  */
 
 import { createContext, useContext, useRef } from 'react';

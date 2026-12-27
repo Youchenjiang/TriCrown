@@ -160,7 +160,7 @@ interface GameState {
   /** Marks on the pieces, for people who cannot tell the colours apart */
   marksSides: boolean;
   setMarksSides: (marksSides: boolean) => void;
-  /** One of `SPEEDS`, for looking back at finished games */
+  /** One of `SPEEDS`, for finished games and those that only computers still play */
   playbackSpeed: number;
   setPlaybackSpeed: (speed: number) => void;
   pace: Pace;

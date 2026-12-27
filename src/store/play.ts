@@ -168,14 +168,18 @@ export function readSentAction(
 
 /**
  * The latest actions, newest first: everybody else's since a person here played, or theirs. Who
- * only watches sees every single one, so the last is enough.
+ * only looks on sees every single one, so the last is enough.
  */
-export function findRecent(game: AnyGame, { seats, steps }: Play): Step[] {
+export function findRecent(
+  game: AnyGame,
+  { seats, steps }: Play,
+  isLookingOn = isWatched(seats)
+): Step[] {
   const recent: Step[] = [];
   for (let i = steps.length - 1; i >= 0; i--) {
     const step = steps[i];
     if (recent.some(({ player }) => player === step.player)) break;
-    if (recent.length > 0 && (isWatched(seats) || playsHere(seats[step.player]))) break;
+    if (recent.length > 0 && (isLookingOn || playsHere(seats[step.player]))) break;
     if (isPrepared(game, steps, i)) break;
     recent.push(step);
   }

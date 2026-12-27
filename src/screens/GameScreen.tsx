@@ -6,13 +6,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
 import { Pace, areAllOut, darkChessTable, findUndoIndex, useGameStore } from '../store/gameStore';
 import { ownScore, useScores } from '../store/scoreStore';
-import { isComputer, playsHere } from '../store/seats';
+import { isComputer, isWatched as isWatchedBy, playsHere } from '../store/seats';
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
+import { SmallAgainButton } from '../components/AgainButton';
 import { BoardView } from '../components/BoardView';
 import { Countdown } from '../components/Countdown';
 import { IconButton } from '../components/IconButton';
-import { KnockedOutDialog } from '../components/KnockedOutDialog';
+import { OutBanner } from '../components/OutBanner';
 import { PlayerStrip } from '../components/PlayerStrip';
 import { Replay } from '../components/Replay';
 import { ResultDialog } from '../components/ResultDialog';
@@ -24,7 +25,7 @@ import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { useRoom } from '../components/useRoom';
 import { useStartScore } from '../components/useStartScore';
-import { useWatch } from '../components/useWatch';
+import { useOutNews, useWatch } from '../components/useWatch';
 import {
   describeCheat,
   describeCount,
@@ -57,6 +58,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     sounds,
     vibrates,
     pace,
+    playbackSpeed,
     introducedModeIds,
     gameId,
     match,
@@ -76,7 +78,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [askRestart, setAskRestart] = useState(false);
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [watchedGameId, setWatchedGameId] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
   /** A game that was over when this screen opened, whose end is no news */
   const oldGameId = useRef(match?.status === 'ended' ? gameId : null);
@@ -93,12 +94,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     isEnded,
     tallies,
   });
-  const { isWatched, isPaused, speed, buttons } = useWatch({
-    gameId,
-    seats,
-    isEnded,
-    onName: setNotice,
-  });
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
@@ -112,29 +107,30 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isOut = isApart
     ? seats.every((seat, player) => !playsHere(seat) || isOutAt(player))
     : areAllOut({ match, seats });
-  /** Knocked out, and not yet asked whether to watch the rest */
-  const isAskingToWatch = isOut && !isApart && !isEnded && watchedGameId !== gameId;
+  /** Only the computers are left, and they play it to its end */
+  const isLeftToComputers = isOut && !isApart;
+  const isLookingOn = isWatchedBy(seats) || isLeftToComputers;
+  const outNews = useOutNews(gameId, isLeftToComputers);
+  const isOutNews = outNews.isNews && !isEnded;
+  const speed = isLookingOn ? playbackSpeed : 1;
+  const { isPaused, buttons } = useWatch({ gameId, isLookingOn, isEnded, onName: setNotice });
 
   /** The computers wait too, when one of them starts */
   const isIntroUp = !!match && !match.turnCount && !introducedModeIds.includes(match.mode.id);
 
-  // Give each computer move time to be seen; hurry once nobody is waiting to play
+  // Give each computer move time to be seen
   useEffect(() => {
-    if (!isComputerTurn || isAskingToWatch || isIntroUp || isHeldUp || isPaused) return;
-    const isHurried = isOut && !isApart;
-    const pause = (isHurried ? 300 : COMPUTER_PAUSE_MS[pace]) / speed;
-    const timer = setTimeout(playComputerTurn, pause);
+    if (!isComputerTurn || isOutNews || isIntroUp || isHeldUp || isPaused) return;
+    const timer = setTimeout(playComputerTurn, COMPUTER_PAUSE_MS[pace] / speed);
     return () => clearTimeout(timer);
   }, [
     match,
     isComputerTurn,
-    isAskingToWatch,
+    isOutNews,
     isIntroUp,
     isHeldUp,
     isPaused,
     speed,
-    isOut,
-    isApart,
     pace,
     playComputerTurn,
   ]);
@@ -197,7 +193,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
   // Nothing else blocks undo while the person is still in and has played
   const hasPlayed = history.some(state => !isComputer(seats[state.currentPlayerIndex]));
-  const isUndoOffAfterFlip = !canUndo && !isEnded && !isOut && hasPlayed;
+  const isUndoOffAfterFlip = !canUndo && !isEnded && hasPlayed;
 
   const sayNotOwn = () =>
     setNotice(match.playerFactionMap[match.currentPlayerIndex] ? '這是對手的棋' : '先翻一顆棋');
@@ -211,9 +207,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     ? '結束'
     : heldUp
       ? heldUp
-      : isOut
+      : isOut && isApart
         ? outTitle
-        : isWatched && match.lastAction
+        : isLookingOn && match.lastAction
           ? describeLastAction(match, playerNames)
           : isOthersTurn
             ? isComputerTurn
@@ -229,7 +225,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isWaiting = !isEnded && !isOut && !isOthersTurn && !isHeldUp && !suggestion && !selection;
   const hasRoomForTurn = isWaiting && !others?.includes('　');
   const spoken = [
-    match.lastAction && !isWatched && describeLastAction(match, playerNames),
+    match.lastAction && !isLookingOn && describeLastAction(match, playerNames),
     !isEnded && `輪到${turnName}${turnFaction ? `（${factionName(turnFaction.color)}）` : ''}`,
     hint,
   ]
@@ -254,11 +250,12 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     <View style={gameStyles.screen}>
       <View style={gameStyles.header}>
         <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
-        {!isApart && (
+        {isLeftToComputers && !isEnded && <SmallAgainButton onPress={rematch} />}
+        {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
             label={isEnded ? '再玩' : '重來'}
-            onPress={isEnded || isOut || !match.turnCount ? rematch : () => setAskRestart(true)}
+            onPress={isEnded || !match.turnCount ? rematch : () => setAskRestart(true)}
             onName={setNotice}
           />
         )}
@@ -273,7 +270,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           <View style={gameStyles.spacer} />
         )}
         {buttons}
-        {!isApart && !isWatched && (
+        {!isApart && !isLookingOn && (
           <>
             <IconButton
               icon="undo"
@@ -310,7 +307,9 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         onShow={setShownSideId}
       />
       <StatusLine
-        lead={hasRoomForTurn ? `輪到${turnName}` : undefined}
+        lead={
+          isLeftToComputers && !isEnded ? outTitle : hasRoomForTurn ? `輪到${turnName}` : undefined
+        }
         text={hint}
         spoken={spoken}
       />
@@ -324,6 +323,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
             height={area.height}
             onSelect={setSelectedPiece}
             onNotOwn={sayNotOwn}
+            isLookingOn={isLookingOn}
             locked={isOthersTurn || isHeldUp || isAsking}
           />
         </PlaybackSpeedContext.Provider>
@@ -338,16 +338,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           onDone={onTold}
         />
       )}
-      {notice && !error && !isAskingToWatch && !isEnded && (
+      {notice && !error && !isOutNews && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />
       )}
       {error && <Toast message={errorMessage(error)} onDismiss={clearError} />}
-      {isAskingToWatch && (
-        <KnockedOutDialog
+      {isOutNews && (
+        <OutBanner
           title={outTitle}
-          onRematch={rematch}
-          onWatch={() => setWatchedGameId(gameId)}
-          onHome={onHome}
+          onDone={() => {
+            setNotice(null); // Said already
+            outNews.onTold();
+          }}
         />
       )}
       {isIntroUp && (

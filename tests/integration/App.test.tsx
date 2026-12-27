@@ -460,13 +460,17 @@ describe('Against the computer', () => {
         ),
       })
     );
-    // The computers wait until the person has chosen to watch
+    // The computers wait only until the person has been told
     settle();
-    expect(screen.getAllByText('你出局了')[0]).toBeTruthy();
+    expect(screen.getByTestId('turn-text').props.children).toBe('你出局了');
+    expect(screen.getByTestId('out-banner')).toBeTruthy();
+    expect(screen.getByText('再來一局')).toBeTruthy();
     expect(useGameStore.getState().match?.status).toBe('in-progress');
-    fireEvent.press(screen.getByText('看完這局'));
-    expect(screen.getByText('你出局了')).toBeTruthy();
     settle();
+    settle();
+    settle();
+    expect(screen.queryByTestId('out-banner')).toBeNull();
+    expect(useGameStore.getState().match?.status).toBe('ended');
     waitForResult();
     expect(screen.getByText('電腦一贏了！')).toBeTruthy();
   });
@@ -519,7 +523,8 @@ describe('A friend and a computer', () => {
     );
     settle();
     expect(turn()).toBe(1);
-    expect(screen.queryByText('看完這局')).toBeNull();
+    expect(screen.queryByText('玩家都出局了')).toBeNull();
+    expect(screen.queryByText('再來一局')).toBeNull();
     expect(useGameStore.getState().records).toEqual({});
   });
 });
