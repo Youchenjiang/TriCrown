@@ -4,6 +4,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { useLatestSpeed } from '../../ui/playbackSpeed';
 import { BoardProps } from '../types';
 import { Button } from '../../components/Button';
 import { COLORS } from '../../ui/theme';
@@ -328,6 +329,7 @@ const MovingPiece: React.FC<MovingPieceProps> = ({
   const size = useRef(new Animated.Value(scale)).current;
   const drawn = useRef({ spots, node });
   const [isMoving, setIsMoving] = useState(false);
+  const speed = useLatestSpeed();
 
   useEffect(() => {
     const from = drawn.current;
@@ -342,14 +344,14 @@ const MovingPiece: React.FC<MovingPieceProps> = ({
       return;
     }
     const hasMoved = from.node !== node;
-    const duration = hasMoved ? SLIDE_MS : 120;
+    const duration = hasMoved ? SLIDE_MS / speed.current : 120;
     const easing = Easing.inOut(Easing.quad);
     if (hasMoved) setIsMoving(true);
     Animated.parallel([
       Animated.timing(place, { toValue: { x, y }, duration, easing, useNativeDriver: true }),
       Animated.timing(size, { toValue: toSize, duration, easing, useNativeDriver: true }),
     ]).start(() => setIsMoving(false));
-  }, [isPicked, node, place, scale, size, spots, x, y]);
+  }, [isPicked, node, place, scale, size, spots, x, y, speed]);
 
   return (
     <Animated.View
@@ -417,17 +419,22 @@ interface GhostProps {
 
 const Ghost: React.FC<GhostProps> = ({ from, to, width, height, children }) => {
   const progress = useRef(new Animated.Value(0)).current;
+  const speed = useLatestSpeed();
   useEffect(() => {
     Animated.sequence([
       Animated.timing(progress, {
         toValue: 1,
-        duration: SLIDE_MS,
+        duration: SLIDE_MS / speed.current,
         easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }),
-      Animated.timing(progress, { toValue: 2, duration: 220, useNativeDriver: true }),
+      Animated.timing(progress, {
+        toValue: 2,
+        duration: 220 / speed.current,
+        useNativeDriver: true,
+      }),
     ]).start();
-  }, [progress]);
+  }, [progress, speed]);
   const between = (a: number, b: number, end = b) =>
     progress.interpolate({ inputRange: [0, 1, 2], outputRange: [a, b, end] });
 

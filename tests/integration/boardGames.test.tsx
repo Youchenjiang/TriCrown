@@ -7,6 +7,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../App';
+import { PlayReplay } from '../../src/components/PlayReplay';
 import { findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
@@ -38,7 +39,11 @@ const secrets = () => useBoardGames.getState().plays.secrets;
 
 beforeEach(() => {
   jest.useFakeTimers();
-  useGameStore.setState({ introducedModeIds: ['secrets', 'three-checkers'], match: null });
+  useGameStore.setState({
+    introducedModeIds: ['secrets', 'three-checkers'],
+    match: null,
+    playbackSpeed: 1,
+  });
   useBoardGames.setState({
     others: {},
     variants: {},
@@ -214,6 +219,72 @@ describe('彈棋', () => {
     pressIcon('播放');
     wait(900);
     expect(screen.getByText('1／1 步')).toBeTruthy();
+  });
+});
+
+describe('Looking back', () => {
+  const review = async (id: string, name: string, count: number) => {
+    await openTable(name, ['easy', 'easy']);
+    act(() => useBoardGames.getState().start(id));
+    const game = findGame(id)!;
+    act(() => {
+      for (let i = 0; i < count; i++) {
+        const { state, seats } = useBoardGames.getState().plays[id];
+        const [player] = game.engine.playersToAct(state);
+        const [action] = game.engine.legalActions(state, player);
+        if (seats[player]) useBoardGames.getState().act(id, player, action);
+      }
+    });
+    const play = useBoardGames.getState().plays[id];
+    screen.unmount();
+    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    return play.steps.length;
+  };
+  const pressSpeed = (now: string) => pressIcon(`速度 ${now} 倍`);
+
+  it.each([
+    ['three-checkers', '跳棋'],
+    ['three-xiangqi', '象棋'],
+    ['three-luzhanqi', '軍棋'],
+    ['three-reversi', '黑白棋'],
+  ])('should go faster and slower in %s', async (id, name) => {
+    const last = await review(id, name, 12);
+    pressSpeed('1');
+    pressSpeed('2');
+    pressIcon('播放');
+    for (let i = 0; i < 4; i++) wait(201);
+    expect(screen.getByText(`4／${last} 步`)).toBeTruthy();
+    pressSpeed('4');
+    wait(1500);
+    expect(screen.getByText(`4／${last} 步`)).toBeTruthy();
+    wait(110);
+    expect(screen.getByText(`5／${last} 步`)).toBeTruthy();
+    // Goes on from where it was, not from the beginning of the wait
+    wait(1400);
+    pressSpeed('0.5');
+    wait(110);
+    expect(screen.getByText(`6／${last} 步`)).toBeTruthy();
+    expect(useGameStore.getState().playbackSpeed).toBe(1);
+  });
+
+  it('should let the pieces of 彈棋 slide faster too', async () => {
+    const last = await review('tan-qi', '彈棋', 6);
+    const { steps } = useBoardGames.getState().plays['tan-qi'];
+    const { ms } = findGame('tan-qi')!.showingOf!(
+      steps[3].before,
+      steps[3].player,
+      steps[3].action,
+      false
+    );
+    for (let i = 0; i < 4; i++) pressIcon('下一步');
+    pressSpeed('1');
+    wait(ms / 2 - 60);
+    expect(screen.queryByTestId('piece-0')).toBeNull(); // Still sliding
+    wait(120);
+    expect(screen.getAllByTestId(/^piece-/).length).toBeGreaterThan(10);
+    pressIcon('播放');
+    wait((ms + 800) / 2 + 20);
+    expect(screen.getByText(`5／${last} 步`)).toBeTruthy();
   });
 });
 

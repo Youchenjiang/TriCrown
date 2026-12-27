@@ -20,6 +20,7 @@ import {
   textToPastGames,
 } from './pastGames';
 import { Outcome, outcomesOf, useScores } from './scoreStore';
+import { SPEEDS } from '../ui/playbackSpeed';
 import { deserializeGame, serializeGame } from './savedGame';
 import {
   Player,
@@ -148,6 +149,9 @@ interface GameState {
   /** Marks on the pieces, for people who cannot tell the colours apart */
   marksSides: boolean;
   setMarksSides: (marksSides: boolean) => void;
+  /** One of `SPEEDS`, for looking back at finished games */
+  playbackSpeed: number;
+  setPlaybackSpeed: (speed: number) => void;
   pace: Pace;
   setPace: (pace: Pace) => void;
   /** Modes whose short introduction has been shown */
@@ -282,7 +286,7 @@ function remember(key: string, value: string | null): void {
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
     const { others, teamsUp, cheats, cheat } = get();
-    const { sounds, vibrates, marksSides, pace, introducedModeIds } = get();
+    const { sounds, vibrates, marksSides, pace, playbackSpeed, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
@@ -293,6 +297,7 @@ export const useGameStore = create<GameState>((set, get) => {
         sounds,
         vibrates,
         marksSides,
+        playbackSpeed,
         pace,
         introducedModeIds,
       })
@@ -451,6 +456,7 @@ export const useGameStore = create<GameState>((set, get) => {
     sounds: true,
     vibrates: true,
     marksSides: false,
+    playbackSpeed: 1,
     pace: 'normal',
     introducedModeIds: [],
     records: {},
@@ -498,6 +504,10 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ pace });
       saveSettings();
     },
+    setPlaybackSpeed: playbackSpeed => {
+      set({ playbackSpeed });
+      saveSettings();
+    },
     setMarksSides: marksSides => {
       set({ marksSides });
       saveSettings();
@@ -526,6 +536,7 @@ export const useGameStore = create<GameState>((set, get) => {
             sounds: saved.sounds !== false,
             vibrates: saved.vibrates !== false,
             marksSides: saved.marksSides === true,
+            playbackSpeed: SPEEDS.includes(saved.playbackSpeed) ? saved.playbackSpeed : 1,
             pace: ['slow', 'normal', 'fast'].includes(saved.pace) ? saved.pace : 'normal',
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds

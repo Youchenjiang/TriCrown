@@ -2,11 +2,14 @@
  * Playback - Step through a decided game, or let it play by itself
  */
 
-import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useGameStore } from '../store/gameStore';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
+import { PlaybackSpeedContext, nextSpeed } from '../ui/playbackSpeed';
+import { COLORS } from '../ui/theme';
 import { AgainButton } from './AgainButton';
-import { IconButton, IconName } from './IconButton';
+import { ICON_BUTTON_SIZE, IconButton, IconName } from './IconButton';
 
 const PLAYBACK_MS = 800;
 
@@ -41,9 +44,13 @@ export const Playback: React.FC<Props> = ({
   renderTop,
   renderBoard,
 }) => {
+  const { playbackSpeed: speed, setPlaybackSpeed } = useGameStore();
   const [step, setStep] = useState(firstStep);
   const [isPlaying, setIsPlaying] = useState(autoPlays);
   const { area, isMeasured, onLayout } = useBoardArea();
+
+  /** How much of the wait after a step is over, as it would be at the usual speed */
+  const waited = useRef({ step: -1, ms: 0 });
 
   // One step at a time, up to the last position
   useEffect(() => {
@@ -52,17 +59,24 @@ export const Playback: React.FC<Props> = ({
       setIsPlaying(false);
       return;
     }
-    const timer = setTimeout(() => setStep(step + 1), PLAYBACK_MS + (msOf?.(step) ?? 0));
-    return () => clearTimeout(timer);
+    if (waited.current.step !== step) waited.current = { step, ms: 0 };
+    const left = PLAYBACK_MS + (msOf?.(step) ?? 0) - waited.current.ms;
+    const begin = Date.now();
+    const timer = setTimeout(() => setStep(step + 1), Math.max(0, left) / speed);
+    return () => {
+      clearTimeout(timer);
+      waited.current.ms += (Date.now() - begin) * speed;
+    };
     // How long a step takes never changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, step, last]);
+  }, [isPlaying, step, last, speed]);
 
   const stepTo = (next: number) => {
     setIsPlaying(false);
     setStep(next);
   };
   const togglePlaying = () => {
+    waited.current.step = -1;
     if (!isPlaying && step === last) setStep(0);
     setIsPlaying(!isPlaying);
   };
@@ -82,16 +96,32 @@ export const Playback: React.FC<Props> = ({
           onPress={() => stepTo(step - 1)}
         />
         <IconButton
-          icon={isPlaying ? 'pause' : 'play'}
-          label={isPlaying ? '暫停' : '播放'}
-          onPress={togglePlaying}
-        />
-        <IconButton
           icon="next"
           label="下一步"
           disabled={step === last}
           onPress={() => stepTo(step + 1)}
         />
+        <IconButton
+          icon={isPlaying ? 'pause' : 'play'}
+          label={isPlaying ? '暫停' : '播放'}
+          onPress={togglePlaying}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`速度 ${speed} 倍`}
+          accessibilityHint="換一個速度"
+          onPress={() => setPlaybackSpeed(nextSpeed(speed))}
+          style={({ pressed }) => [styles.speed, pressed && styles.pressed]}
+        >
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.speedText}
+          >
+            {`${speed}×`}
+          </Text>
+        </Pressable>
       </View>
 
       {renderTop(step)}
@@ -101,9 +131,24 @@ export const Playback: React.FC<Props> = ({
         style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
         onLayout={onLayout}
       >
-        {renderBoard(step, area)}
+        <PlaybackSpeedContext.Provider value={speed}>
+          {renderBoard(step, area)}
+        </PlaybackSpeedContext.Provider>
       </View>
       {again && <AgainButton {...again} />}
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  // As wide for 0.5× as for 1×, so that no button moves
+  speed: {
+    width: ICON_BUTTON_SIZE,
+    height: ICON_BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: ICON_BUTTON_SIZE / 2,
+  },
+  speedText: { fontSize: 17, fontWeight: 'bold', color: COLORS.accent },
+  pressed: { backgroundColor: COLORS.pressed },
+});

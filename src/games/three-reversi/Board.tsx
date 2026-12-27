@@ -5,6 +5,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
+import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
 import { EMPTY, ReversiAction, ReversiState, engine, getGrid } from './engine';
 import { SIDE_COLORS, SIDE_NAMES } from './sides';
@@ -155,19 +156,20 @@ const TurningStone: React.FC<TurningStoneProps> = ({ player, size, delay, isNew 
   const progress = useRef(new Animated.Value(isNew ? 0 : 1)).current;
   const wait = useRef(delay);
   wait.current = delay;
+  const speed = useLatestSpeed();
 
   useLayoutEffect(() => {
     if (before === player) return;
     progress.setValue(0);
     const turning = Animated.timing(progress, {
       toValue: 1,
-      duration: TURN_MS,
-      delay: before === null ? 0 : wait.current,
+      duration: TURN_MS / speed.current,
+      delay: before === null ? 0 : wait.current / speed.current,
       useNativeDriver: true,
     });
     turning.start();
     return () => turning.stop();
-  }, [player, before, progress]);
+  }, [player, before, progress, speed]);
 
   if (before === null) {
     const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });

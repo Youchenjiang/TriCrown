@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 import { FactionColor, LastAction, Piece } from '../core/types';
+import { useLatestSpeed } from '../ui/playbackSpeed';
 import { PieceDisc } from './PieceDisc';
 
 const HALF_FLIP_MS = 130;
@@ -56,6 +57,7 @@ interface BoardPieceProps {
 
 export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
   ({ piece, color, x, y, size, isOnTop, isSelected, isWinner, isPeeked }) => {
+    const speed = useLatestSpeed();
     const position = useRef(new Animated.ValueXY({ x, y })).current;
     const flip = useRef(new Animated.Value(1)).current;
     const lift = useRef(new Animated.Value(1)).current;
@@ -72,7 +74,7 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
         // The board was measured again: stay in place instead of sliding there
         position.setValue({ x, y });
       } else if (distance > 0) {
-        const duration = slideTime(distance, size);
+        const duration = slideTime(distance, size) / speed.current;
         Animated.parallel([
           Animated.timing(position, {
             toValue: { x, y },
@@ -83,24 +85,25 @@ export const BoardPiece: React.FC<BoardPieceProps> = React.memo(
           hop(height, duration),
         ]).start();
       }
-    }, [position, height, size, x, y]);
+    }, [position, height, size, x, y, speed]);
 
     useEffect(() => {
       if (faceUp === piece.isRevealed) return;
-      hop(height, HALF_FLIP_MS * 2).start();
+      const half = HALF_FLIP_MS / speed.current;
+      hop(height, half * 2).start();
       Animated.timing(flip, {
         toValue: 0,
-        duration: HALF_FLIP_MS,
+        duration: half,
         useNativeDriver: true,
       }).start(() => {
         setFaceUp(piece.isRevealed);
         Animated.timing(flip, {
           toValue: 1,
-          duration: HALF_FLIP_MS,
+          duration: half,
           useNativeDriver: true,
         }).start();
       });
-    }, [flip, height, faceUp, piece.isRevealed]);
+    }, [flip, height, faceUp, piece.isRevealed, speed]);
 
     useEffect(() => {
       Animated.timing(lift, {
@@ -164,16 +167,17 @@ export const CapturedPiece: React.FC<CapturedPieceProps> = ({
   size,
   hitAfter,
 }) => {
+  const speed = useLatestSpeed();
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.timing(progress, {
       toValue: 1,
-      delay: hitAfter * 0.75,
-      duration: 260,
+      delay: (hitAfter * 0.75) / speed.current,
+      duration: 260 / speed.current,
       useNativeDriver: true,
     }).start();
-  }, [progress, hitAfter]);
+  }, [progress, hitAfter, speed]);
 
   return (
     <Animated.View

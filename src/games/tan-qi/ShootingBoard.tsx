@@ -8,6 +8,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
+import { usePlaybackSpeed } from '../../ui/playbackSpeed';
 import { useCalmScreen } from '../../ui/useCalmScreen';
 import type { BoardProps } from '../types';
 import { Aim } from './Aim';
@@ -105,21 +106,30 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   }, [state]);
   const [doneCount, setDoneCount] = useState(count);
   const isOver = showing === null || doneCount === count;
+  const speed = usePlaybackSpeed();
+  /** How far the film has run, so that it goes on from there at another speed */
+  const run = useRef({ showing, ms: 0 });
 
   useEffect(() => {
     if (!showing) return;
     const { time, film, lead } = showing;
+    if (run.current.showing !== showing) run.current = { showing, ms: 0 };
+    const total = lead + film.ms;
+    const begin = Date.now();
     const animation = Animated.timing(time, {
-      toValue: lead + film.ms,
-      duration: lead + film.ms,
+      toValue: total,
+      duration: Math.max(0, total - run.current.ms) / speed,
       easing: Easing.linear,
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
       if (finished) setDoneCount(count);
     });
-    return () => animation.stop();
-  }, [showing, count]);
+    return () => {
+      animation.stop();
+      run.current.ms += (Date.now() - begin) * speed;
+    };
+  }, [showing, count, speed]);
 
   const [pull, setPull] = useState<Pull | null>(null);
   const held = useRef<Pull | null>(null);
