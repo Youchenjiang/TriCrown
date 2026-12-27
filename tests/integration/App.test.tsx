@@ -223,20 +223,45 @@ describe('Home', () => {
     expect(useGameStore.getState().seats).toEqual(['you', 'normal', 'normal']);
   });
 
-  it('should show the rules of the chosen mode', async () => {
+  it('should show how to play any game, dark chess for three first', async () => {
+    useGameStore.setState({ others: ['easy', 'empty'] }); // What was played last does not matter
     render(<App />);
     await act(async () => {});
     fireEvent.press(screen.getByLabelText('玩法'));
+    fireEvent.press(screen.getByLabelText('暗棋玩法'));
+    expect(screen.queryByText('經典暗棋')).toBeNull();
     fireEvent.press(screen.getByLabelText('傌馬'));
     expect(screen.getByLabelText(/^傌馬：走日字/)).toBeTruthy();
     // The exact rules are one tap away
     expect(screen.queryByText(/60 步沒人吃子/)).toBeNull();
     fireEvent.press(screen.getByText('詳細'));
     expect(screen.getByText('60 步沒人吃子，吃最多的贏')).toBeTruthy();
-    fireEvent.press(screen.getByText('知道了'));
-    act(() => useGameStore.getState().setOther(1, 'empty'));
-    fireEvent.press(screen.getByLabelText('玩法'));
+    fireEvent.press(screen.getByRole('radio', { name: '兩人' }));
+    expect(screen.getByText('60 步沒人吃子就和棋')).toBeTruthy(); // Still the exact rules
+    fireEvent.press(screen.getByText('看圖'));
     expect(screen.getByText('大吃小，一樣大也能吃')).toBeTruthy();
+    expect(screen.getByLabelText('第 1 張，共 5 張')).toBeTruthy();
+
+    const first: Record<string, [string, boolean]> = {
+      象棋: ['點棋子，看怎麼走', true],
+      軍棋: ['大吃小，一樣大都消失', true],
+      跳棋: ['走到旁邊的空洞', false],
+      黑白棋: ['夾住一整排，全變你的', false],
+      彈棋: ['往後拉，放開就彈出去', false],
+    };
+    for (const [name, [line, isAlsoForTwo]] of Object.entries(first)) {
+      fireEvent.press(screen.getByLabelText('上一頁'));
+      fireEvent.press(screen.getByLabelText(`${name}玩法`));
+      expect(screen.getByText(line)).toBeTruthy();
+      expect(screen.queryAllByRole('radio')).toHaveLength(isAlsoForTwo ? 2 : 0);
+    }
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByText('知道了')).toBeNull();
+    expect(screen.queryByLabelText('暗棋玩法')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText('玩法'));
+    fireEvent.press(screen.getByLabelText('關閉'));
+    expect(screen.queryByLabelText('暗棋玩法')).toBeNull();
   });
 });
 

@@ -5,9 +5,14 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
+import { IconButton } from './IconButton';
 
 interface DialogProps {
   title: string;
+  /** One step back instead of closing it */
+  onBack?: () => void;
+  /** Small, beside the title */
+  aside?: React.ReactNode;
   onClose: () => void;
   footer: React.ReactNode;
   /** Shown first, all over the screen, in place of the card */
@@ -15,18 +20,36 @@ interface DialogProps {
   children?: React.ReactNode;
 }
 
-export const Dialog: React.FC<DialogProps> = ({ title, onClose, footer, cover, children }) => (
-  <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+export const Dialog: React.FC<DialogProps> = ({
+  title,
+  onBack,
+  aside,
+  onClose,
+  footer,
+  cover,
+  children,
+}) => (
+  <Modal
+    transparent
+    visible
+    animationType="fade"
+    onRequestClose={onBack ?? onClose}
+    statusBarTranslucent
+  >
     <View style={styles.backdrop}>
       {cover ?? (
         <View style={styles.card} accessibilityViewIsModal>
-          <Text
-            maxFontSizeMultiplier={MAX_READING_SCALE}
-            accessibilityRole="header"
-            style={styles.title}
-          >
-            {title}
-          </Text>
+          <View style={(!!onBack || !!aside) && styles.top}>
+            {onBack && <IconButton icon="previous" label="上一頁" onPress={onBack} />}
+            <Text
+              maxFontSizeMultiplier={MAX_READING_SCALE}
+              accessibilityRole="header"
+              style={[styles.title, (!!onBack || !!aside) && styles.topTitle]}
+            >
+              {title}
+            </Text>
+            {aside}
+          </View>
           {children && <ScrollView style={styles.body}>{children}</ScrollView>}
           <View style={styles.footer}>{footer}</View>
         </View>
@@ -52,6 +75,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   title: { fontSize: 24, fontWeight: 'bold', color: COLORS.text, textAlign: 'center' },
+  // The arrow stands in the margin, so that the title begins where the rest does
+  top: { flexDirection: 'row', alignItems: 'center', marginVertical: -6, marginLeft: -12 },
+  topTitle: { flex: 1, textAlign: 'left' },
   body: { flexGrow: 0, flexShrink: 1, marginTop: 12 },
   footer: { marginTop: 16, gap: 10 },
 });
