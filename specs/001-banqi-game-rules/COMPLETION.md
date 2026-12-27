@@ -6,6 +6,9 @@
 
 ---
 
+> Record of January 2026. File names, test numbers and next steps below describe that day, not the
+> app as it is now. See [README.md](../../README.md) and [ROADMAP.md](../ROADMAP.md).
+
 ## 🎯 Summary
 
 Successfully implemented a fully functional Classic Dark Chess (Banqi) mobile game using React Native with Expo, TypeScript, Clean Architecture, and comprehensive testing.

@@ -25,7 +25,7 @@ node scripts/raise-version.js middle
 - `last`：修好或做得更順，最後的數字加一
 - `first`：整個 App 大改
 
-先在 `CHANGELOG.md` 的 Unreleased 最上面寫一到三行這版更新，會出現在設定頁和 Release。這個指令會一起改 `version.json`、`package.json` 和更新紀錄，
+先在 `CHANGELOG.md` 的 Unreleased 最上面寫一到四行這版更新，每行最多 30 個字，會出現在設定頁和 Release。這個指令會一起改 `version.json`、`package.json`、`package-lock.json` 和更新紀錄，
 提交後就會自動編譯 `tricrown-(版本).apk`。
 
 ## 編譯時同時跑全部測試
