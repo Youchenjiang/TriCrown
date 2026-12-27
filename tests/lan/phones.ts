@@ -18,6 +18,7 @@ interface Shown {
     isCut: boolean;
     isOver: boolean;
     wantsAgain: boolean;
+    metOtherVersion: boolean;
   };
   game: {
     match: Match | null;

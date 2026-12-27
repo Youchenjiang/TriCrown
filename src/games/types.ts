@@ -166,6 +166,11 @@ export interface GameDefinition<S = unknown, A = unknown> {
   variantOf?(state: S): string;
   /** Raise when saved states of older versions can no longer be read */
   version: number;
+  /**
+   * Raise when the rules change but saved states can still be read, starting above `version`: only
+   * phones that agree on it play together. Without it, that is `version`.
+   */
+  rulesVersion?: number;
   /** People passing one phone must not see each other's side: the app covers it between turns */
   hasSecrets: boolean;
 

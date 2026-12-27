@@ -115,6 +115,9 @@ export const isPaused = ({ isCut, seats }: Pick<OnlineState, 'isCut' | 'seats'>)
 const playersFor = (own: number, players: Player[]): Player[] =>
   players.map((seat, player) => (player === own ? 'you' : isComputer(seat) ? seat : 'guest'));
 
+/** A phone with other rules for the game goes away again at once, so the first game waits a bit */
+const SETTLE_MS = 500;
+
 export const useOnlineStore = create<OnlineState>((set, get) => {
   /** Ends whatever this phone has open */
   let hangUp: () => void = () => {};
@@ -158,6 +161,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       let game = 0;
       let beginner = Math.floor(Math.random() * count);
       const wantAgain = new Set<number>();
+      /** When each phone came in, by its seat in the room */
+      const arrivals = new Map<number, number>();
       /** By place at the table, and who sat there */
       let score: Tally[] | null = null;
       let scoredSeats = '';
@@ -262,7 +267,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           },
           onArrive: phone => {
             if (game === 0) {
-              if (present.every(state => state === 'here')) startGame();
+              arrivals.set(phone, Date.now());
+              setTimeout(() => {
+                const isReady = now === visit && game === 0;
+                if (isReady && present.every(state => state === 'here')) startGame();
+              }, SETTLE_MS);
               return;
             }
             if (!phones.includes(phone)) {
@@ -280,7 +289,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           onOtherVersion: () => {
             if (now === visit) set({ metOtherVersion: true });
           },
-          onLeave: phone => wantAgain.delete(phone),
+          onLeave: phone => {
+            wantAgain.delete(phone);
+            const stayed = Date.now() - (arrivals.get(phone) ?? 0);
+            if (now === visit && game === 0 && stayed < SETTLE_MS) set({ metOtherVersion: true });
+          },
         });
       } catch {
         stopWatching();

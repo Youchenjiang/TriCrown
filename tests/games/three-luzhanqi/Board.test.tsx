@@ -149,6 +149,18 @@ describe('Playing on the board', () => {
     expect(screen.queryByTestId('picked-up')).toBeNull();
   });
 
+  it('should let go of a piece once the side of that headquarters is out', () => {
+    const base = nodeAt(1, 5, 3);
+    const state = placed({ ...POSITION, [`0@${base}`]: '5' });
+    const { onHint, update } = show(state);
+    press(base);
+    expect(onHint).toHaveBeenLastCalledWith('在大本營裡不能走');
+    update({ ...state, board: [...state.board], out: [false, true, false] });
+    press(base);
+    expect(screen.getByTestId('picked-up')).toBeTruthy();
+    expect(label(nodeAt(1, 4, 3))).toContain('走得到');
+  });
+
   it('should look at a rival piece without picking it up', () => {
     const { onAction, onHint } = show(startedGame(2));
     press(30);

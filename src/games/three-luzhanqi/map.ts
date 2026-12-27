@@ -33,7 +33,7 @@ export function placeOf(node: number): Place {
 
 /** 行營: nothing standing here can be attacked */
 const CAMP_SPOTS = [6, 8, 12, 16, 18];
-/** 大本營: nothing standing here can move again */
+/** 大本營: nothing standing here can move again while its side is in the game */
 const BASE_SPOTS = [26, 28];
 
 export const isCamp = (node: number) => node < CENTRE && CAMP_SPOTS.includes(node % GROUND);

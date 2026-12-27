@@ -124,6 +124,27 @@ describe('Two phones', () => {
     expect(host.last!.online.stage).toBe('waiting');
   });
 
+  it('should not play a game with a phone that has other rules for it, either way', async () => {
+    const OLD_RULES = {
+      EDIT: JSON.stringify(['three-luzhanqi/index.ts', 'rulesVersion: 2', 'rulesVersion: 1']),
+    };
+    const NOW = {};
+    for (const [hostRules, guestRules] of [
+      [NOW, OLD_RULES],
+      [OLD_RULES, NOW],
+    ]) {
+      const table = ['you', 'guest', 'easy'];
+      const { host, wirePort } = await openRoom(hostRules, 'three-luzhanqi', table);
+      const guest = new Phone({ CONNECT_PORT: `${wirePort}`, ...guestRules });
+      await guest.tell({ do: 'join', typed: '1' });
+      await until(() => guest.last?.online.problem === 'version');
+      if (hostRules === OLD_RULES) continue;
+      await until(() => host.last!.online.metOtherVersion);
+      await new Promise(resolve => setTimeout(resolve, 700));
+      expect(host.last!.online.stage).toBe('waiting');
+    }
+  });
+
   it('should say so when there is no such room', async () => {
     const guest = new Phone({ CONNECT_PORT: `${await freePort()}` });
     await guest.tell({ do: 'join', typed: '1' });
