@@ -14,9 +14,12 @@ export type Player =
   | ComputerLevel;
 export type Seat = Player | 'empty';
 
-/** Everybody in the order they play, starting with the person holding the phone */
-export const playersAt = (others: Seat[]): Player[] => [
-  'you',
+/** The near seat: whoever holds the phone, or a computer while they only watch */
+export type OwnSeat = 'you' | ComputerLevel;
+
+/** Everybody in the order they play, starting with the near seat */
+export const playersAt = (others: Seat[], own: OwnSeat = 'you'): Player[] => [
+  own,
   ...others.filter((seat): seat is Player => seat !== 'empty'),
 ];
 
@@ -28,12 +31,25 @@ export const computersIn = (seats: Seat[]): ComputerLevel[] => seats.filter(isCo
 /** Whether somebody holding this phone plays for that seat */
 export const playsHere = (seat: Seat): boolean => seat === 'you' || seat === 'friend';
 
-/** The player this phone belongs to, or null when people share it */
+/** Only computers play, and whoever holds the phone looks on */
+export const isWatched = (seats: Seat[]): boolean => seats.length > 0 && seats.every(isComputer);
+
+/** Watching is for games without anybody else, so computers take the other seats too */
+export const othersBeside = (own: OwnSeat, others: Seat[]): Seat[] =>
+  own === 'you'
+    ? others
+    : others.map(seat => (seat === 'empty' || isComputer(seat) ? seat : 'normal'));
+/** Whoever holds the phone plays too as soon as other people do */
+export const ownBeside = (own: OwnSeat, other: Seat): OwnSeat =>
+  other === 'empty' || isComputer(other) ? own : 'you';
+
+/** The player this phone belongs to, or null when people share it or only watch */
 export const ownPlayer = (seats: Seat[]): number | null =>
-  seats.includes('friend') ? null : seats.indexOf('you');
+  seats.includes('friend') || !seats.includes('you') ? null : seats.indexOf('you');
 
 /** One person facing only computers: the only games with a winning and a losing side for them */
 export const isSolo = (seats: Seat[]): boolean =>
+  seats.includes('you') &&
   computersIn(seats).length > 0 &&
   seats.every(seat => seat === 'you' || seat === 'empty' || isComputer(seat));
 
@@ -54,6 +70,12 @@ export function readPlayers(seats: unknown, level: unknown): Player[] | null {
   );
   return players.every(player => player !== 'empty' && SEATS.includes(player)) ? players : null;
 }
+
+/** The near seat from the settings, which older versions do not have */
+export const readOwn = (own: unknown, others: Seat[]): OwnSeat =>
+  LEVELS.find(
+    level => level === own && others.every(seat => seat === 'empty' || isComputer(seat))
+  ) ?? 'you';
 
 interface SavedChoices {
   others?: unknown;

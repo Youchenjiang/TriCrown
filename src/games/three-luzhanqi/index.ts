@@ -16,6 +16,8 @@ const armyChess: GameDefinition<ArmyState, ArmyAction> = {
   name: '軍棋',
   playerCounts: [3],
   version: 1,
+  // 2: headquarters of a side that is out let pieces go again
+  rulesVersion: 2,
   hasSecrets: true,
   engine,
   chooseAction,

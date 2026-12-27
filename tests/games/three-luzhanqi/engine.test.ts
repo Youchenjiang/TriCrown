@@ -165,6 +165,22 @@ describe('Moving', () => {
     expect(new Set(sapper).size).toBe(sapper.length);
   });
 
+  it('should let a piece out of a headquarters whose side is out, wherever that is', () => {
+    const [base, before] = [nodeAt(1, 5, 1), nodeAt(1, 4, 1)];
+    const state = placed({ ...REST, [`0@${base}`]: '7' });
+    expect(reach(state, base)).toEqual([]);
+    state.out[2] = true; // Somebody else's
+    expect(reach(state, base)).toEqual([]);
+    state.out = [false, true, false];
+    expect(reach(state, base)).toContain(before);
+    const outside = engine.apply(state, 0, move(base, before));
+    expect(engine.legalActions({ ...outside, turn: 0 }, 0)).toContainEqual(move(before, base));
+    // Its own stays closed
+    const home = placed({ ...REST, '0:5,3': '7' });
+    home.out[1] = true;
+    expect(reach(home, nodeAt(0, 5, 3))).toEqual([]);
+  });
+
   it('should keep mines, flags and whatever stands in a headquarters in place', () => {
     const state = placed({ ...REST, '0:4,1': 'M', '0:5,3': '2' });
     expect(reach(state, nodeAt(0, 4, 1))).toEqual([]);
@@ -229,11 +245,24 @@ describe('Falling and winning', () => {
     expect(next.board.filter(piece => piece >= ARMY_SIZE && piece < 2 * ARMY_SIZE)).toEqual([]);
     expect(engine.playersToAct(next)).toEqual([2]);
     expect(engine.result(next)).toBeNull();
-    // The piece that took it now stands in a headquarters for good
+    // Nothing holds the piece that took it, now that this side is gone
     expect(kindOf(next, next.board[nodeAt(1, 5, 1)])).toBe('8');
     const later = engine.apply(next, 2, engine.legalActions(next, 2)[0]);
     expect(engine.playersToAct(later)).toEqual([0]);
-    expect(reach(later, nodeAt(1, 5, 1))).toEqual([]);
+    expect(reach(later, nodeAt(1, 5, 1))).toContain(nodeAt(1, 4, 1));
+  });
+
+  it('should free a piece that was stuck when that side goes out, so it stays in the game', () => {
+    // All that side 2 can still move stands in the empty headquarters of side 1
+    const pieces = { '0:5,1': 'F', '0:3,2': '5', '1:5,1': 'F', '1:3,2': '5', '2:5,1': 'F' };
+    const stuck = nodeAt(1, 5, 3);
+    const state = placed({ ...pieces, [`0@${nodeAt(1, 4, 1)}`]: '8', [`2@${stuck}`]: '3' });
+    const quiet = engine.apply(state, 0, move(nodeAt(0, 3, 2), nodeAt(0, 4, 2)));
+    expect(engine.legalActions({ ...quiet, turn: 2 }, 2)).toEqual([]);
+    const next = engine.apply(state, 0, move(nodeAt(1, 4, 1), nodeAt(1, 5, 1)));
+    expect(next.out).toEqual([false, true, false]);
+    expect(engine.playersToAct(next)).toEqual([2]);
+    expect(reach(next, stuck, 2)).toContain(nodeAt(1, 4, 3));
   });
 
   it('should win with the last rival flag', () => {

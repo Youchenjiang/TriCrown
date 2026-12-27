@@ -4,24 +4,24 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { canPlayOnline } from '../store/onlineStore';
-import { LEVELS, Seat } from '../store/seats';
+import { Seat } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
 import { seatIcon, seatName, spokenSeatName } from './SeatView';
 
-interface SeatDialogProps {
-  seat: Seat;
-  /** Whether the game can be played without anyone here */
-  canBeEmpty: boolean;
-  onChoose: (seat: Seat) => void;
+interface SeatDialogProps<S extends Seat> {
+  seat: S;
+  choices: S[];
+  onChoose: (seat: S) => void;
   onClose: () => void;
 }
 
-export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoose, onClose }) => {
-  const choices: Seat[] = [...LEVELS, 'friend'];
-  if (canPlayOnline) choices.push('guest');
-  if (canBeEmpty) choices.push('empty');
+export function SeatDialog<S extends Seat>({
+  seat,
+  choices,
+  onChoose,
+  onClose,
+}: SeatDialogProps<S>): React.ReactElement {
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
@@ -59,7 +59,7 @@ export const SeatDialog: React.FC<SeatDialogProps> = ({ seat, canBeEmpty, onChoo
       </View>
     </Modal>
   );
-};
+}
 
 const styles = StyleSheet.create({
   backdrop: {

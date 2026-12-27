@@ -103,6 +103,23 @@ describe('Computer players', () => {
     });
   });
 
+  it('should use a piece that a fallen side no longer holds, and count with one', () => {
+    // Side 1 is out: the piece in its headquarters is next to nothing but the way back
+    const freed = nodeAt(1, 5, 1);
+    const state = placed({ '0:5,1': 'F', [`0@${freed}`]: '3', '2:5,1': 'F', '2:3,2': '8' });
+    state.out[1] = true;
+    LEVELS.forEach(level => {
+      let now = state;
+      for (let turn = 0; turn < 4; turn++) {
+        const action = choose(now, 0, level);
+        expect(action.type).toBe('move');
+        const next = engine.apply(now, 0, action);
+        now = { ...next, turn: 0 };
+      }
+      expect(now.board[freed]).toBe(NOBODY);
+    });
+  });
+
   it('should defend its flag at normal and hard', () => {
     const state = placed({
       '0:5,1': 'F',

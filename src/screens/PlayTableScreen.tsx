@@ -30,16 +30,18 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
   onPlay,
   onWait,
 }) => {
-  const { others: allOthers, setOther, plays, records, start } = useBoardGames();
+  const { owns, setOwn, others: allOthers, setOther, plays, records, start } = useBoardGames();
   const { variants, setVariant } = useBoardGames();
   const [showCorner, setShowCorner] = useState(false);
+  const own = owns[game.id] ?? 'you';
   const others = seatsAtTable(game, allOthers[game.id]);
+  const seats = playersAt(others, own);
   const play = plays[game.id];
   const variant = variantAtTable(game, variants[game.id]);
   // A game from before the usual board was another one is not a changed choice
   const isOtherBoard = !!play && !!variants[game.id] && game.variantOf?.(play.state) !== variant;
-  const isChanged = !!play && (play.seats.join() !== playersAt(others).join() || isOtherBoard);
-  const record = isSolo(others)
+  const isChanged = !!play && (play.seats.join() !== seats.join() || isOtherBoard);
+  const record = isSolo(seats)
     ? describeRecord(records[playRecordKey(game.id, others)] ?? NO_RECORD)
     : undefined;
   const cornerText = variant ? '更多' : record ? '戰績' : null;
@@ -49,6 +51,8 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
     <>
       <SeatsLayout
         title={game.name}
+        own={own}
+        onOwnChange={seat => setOwn(game.id, seat)}
         others={others}
         canBeEmpty={game.playerCounts.includes(2)}
         onChange={(index, seat) => setOther(game.id, index, seat)}

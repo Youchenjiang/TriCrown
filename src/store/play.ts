@@ -6,7 +6,16 @@ import type { AnyGame } from '../games';
 import type { SideColor } from '../games/types';
 import { Outcome, outcomesOf } from './scoreStore';
 import { Change, applyChanges, findChanges } from './jsonChanges';
-import { Player, Seat, computersIn, isComputer, ownPlayer, playsHere, readPlayers } from './seats';
+import {
+  Player,
+  Seat,
+  computersIn,
+  isComputer,
+  isWatched,
+  ownPlayer,
+  playsHere,
+  readPlayers,
+} from './seats';
 
 export interface Step {
   player: number;
@@ -50,6 +59,7 @@ export const peopleIn = (seats: Player[]): number[] =>
 /** Whether a game can no longer be won by anyone but the computers */
 export const areAllOut = (game: AnyGame, { seats, state }: Play): boolean =>
   computersIn(seats).length > 0 &&
+  !isWatched(seats) &&
   peopleIn(seats).every(player => game.engine.isOut(state, player));
 
 /** What it was for each player; null for whoever was still in it when the others left */
@@ -156,13 +166,16 @@ export function readSentAction(
   }
 }
 
-/** The latest actions, newest first: everybody else's since a person here played, or theirs */
+/**
+ * The latest actions, newest first: everybody else's since a person here played, or theirs. Who
+ * only watches sees every single one, so the last is enough.
+ */
 export function findRecent(game: AnyGame, { seats, steps }: Play): Step[] {
   const recent: Step[] = [];
   for (let i = steps.length - 1; i >= 0; i--) {
     const step = steps[i];
     if (recent.some(({ player }) => player === step.player)) break;
-    if (recent.length > 0 && playsHere(seats[step.player])) break;
+    if (recent.length > 0 && (isWatched(seats) || playsHere(seats[step.player]))) break;
     if (isPrepared(game, steps, i)) break;
     recent.push(step);
   }

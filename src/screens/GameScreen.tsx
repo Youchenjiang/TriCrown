@@ -23,6 +23,8 @@ import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { useRoom } from '../components/useRoom';
+import { useStartScore } from '../components/useStartScore';
+import { useWatch } from '../components/useWatch';
 import {
   describeCheat,
   describeCount,
@@ -40,6 +42,7 @@ import {
   isCountNear,
 } from '../ui/labels';
 import { endingOf } from '../ui/endings';
+import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
 
@@ -83,12 +86,19 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const tableId = useGameStore(darkChessTable);
   const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
 
-  /** The game this screen saw begin, and the one whose score at the start was told */
-  const freshGameId = useRef<number | null>(null);
-  if (match && !match.turnCount) freshGameId.current = gameId;
-  const [toldGameId, setToldGameId] = useState<number | null>(null);
-
   const isEnded = match?.status === 'ended';
+  const { startTallies, onTold } = useStartScore({
+    gameId,
+    isAtStart: !!match && !match.turnCount,
+    isEnded,
+    tallies,
+  });
+  const { isWatched, isPaused, speed, buttons } = useWatch({
+    gameId,
+    seats,
+    isEnded,
+    onName: setNotice,
+  });
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
@@ -110,9 +120,10 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
-    if (!isComputerTurn || isAskingToWatch || isIntroUp || isHeldUp) return;
+    if (!isComputerTurn || isAskingToWatch || isIntroUp || isHeldUp || isPaused) return;
     const isHurried = isOut && !isApart;
-    const timer = setTimeout(playComputerTurn, isHurried ? 300 : COMPUTER_PAUSE_MS[pace]);
+    const pause = (isHurried ? 300 : COMPUTER_PAUSE_MS[pace]) / speed;
+    const timer = setTimeout(playComputerTurn, pause);
     return () => clearTimeout(timer);
   }, [
     match,
@@ -120,6 +131,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     isAskingToWatch,
     isIntroUp,
     isHeldUp,
+    isPaused,
+    speed,
     isOut,
     isApart,
     pace,
@@ -155,9 +168,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     const { type } = match.lastAction;
     const timer = setTimeout(
       () => playSound(type),
-      landingTime(match.lastAction, match.mode.gridDimensions.cols)
+      landingTime(match.lastAction, match.mode.gridDimensions.cols) / speed
     );
     return () => clearTimeout(timer);
+    // Heard once, whatever the speed is changed to
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match, sounds]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -198,13 +213,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       ? heldUp
       : isOut
         ? outTitle
-        : isOthersTurn
-          ? isComputerTurn
-            ? '電腦在想…'
-            : '對手在想…'
-          : suggestion
-            ? describeSuggestion(match, suggestion)
-            : (selection ?? others ?? describeOnlyChoice(match) ?? '');
+        : isWatched && match.lastAction
+          ? describeLastAction(match, playerNames)
+          : isOthersTurn
+            ? isComputerTurn
+              ? '電腦在想…'
+              : '對手在想…'
+            : suggestion
+              ? describeSuggestion(match, suggestion)
+              : (selection ?? others ?? describeOnlyChoice(match) ?? '');
 
   const turnName = playerNames[match.currentPlayerIndex];
   const turnFaction = getPlayerFaction(match, match.currentPlayerIndex);
@@ -212,7 +229,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const isWaiting = !isEnded && !isOut && !isOthersTurn && !isHeldUp && !suggestion && !selection;
   const hasRoomForTurn = isWaiting && !others?.includes('　');
   const spoken = [
-    match.lastAction && describeLastAction(match, playerNames),
+    match.lastAction && !isWatched && describeLastAction(match, playerNames),
     !isEnded && `輪到${turnName}${turnFaction ? `（${factionName(turnFaction.color)}）` : ''}`,
     hint,
   ]
@@ -255,7 +272,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         ) : (
           <View style={gameStyles.spacer} />
         )}
-        {!isApart && (
+        {buttons}
+        {!isApart && !isWatched && (
           <>
             <IconButton
               icon="undo"
@@ -298,24 +316,26 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       />
 
       <View testID="board-area" style={gameStyles.boardArea} onLayout={onLayout}>
-        <BoardView
-          // A fresh board per game: otherwise pieces would slide to their new places face up
-          key={gameId}
-          width={area.width}
-          height={area.height}
-          onSelect={setSelectedPiece}
-          onNotOwn={sayNotOwn}
-          locked={isOthersTurn || isHeldUp || isAsking}
-        />
+        <PlaybackSpeedContext.Provider value={speed}>
+          <BoardView
+            // A fresh board per game: otherwise pieces would slide to their new places face up
+            key={gameId}
+            width={area.width}
+            height={area.height}
+            onSelect={setSelectedPiece}
+            onNotOwn={sayNotOwn}
+            locked={isOthersTurn || isHeldUp || isAsking}
+          />
+        </PlaybackSpeedContext.Provider>
       </View>
 
-      {tallies && freshGameId.current === gameId && toldGameId !== gameId && !isIntroUp && (
+      {startTallies && !isIntroUp && (
         <RoundBanner
           key={gameId}
           names={playerNames}
           seats={seats}
-          tallies={tallies}
-          onDone={() => setToldGameId(gameId)}
+          tallies={startTallies}
+          onDone={onTold}
         />
       )}
       {notice && !error && !isAskingToWatch && !isEnded && (

@@ -18,6 +18,8 @@ import { HostedRoom, JoinedRoom, hostRoom, joinRoom } from '../../src/net/room';
 import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
 import { useOnlineStore } from '../../src/store/onlineStore';
 import { gameToText } from '../../src/store/pastGames';
+import { useScores } from '../../src/store/scoreStore';
+import { lastCapture } from '../helpers/lastCapture';
 
 const network = createNetwork(net as never, async () => '127.0.0.1');
 const game = () => useGameStore.getState();
@@ -151,6 +153,18 @@ describe('Opening a room', () => {
     });
     await waitFor(() => expect(game().match!.turnCount).toBe(turn! + 1));
     expect(screen.queryByText('對手在想…')).toBeNull();
+  });
+
+  it('should tell the score when the second game begins, not when the first ends', async () => {
+    await comeIn();
+    expect(screen.queryByTestId('round-banner')).toBeNull();
+    act(() => useGameStore.setState({ match: lastCapture() }));
+    act(() => game().capturePiece(0, 1));
+    await waitFor(() => expect(useScores.getState().room).not.toBeNull());
+    expect(screen.queryByTestId('round-banner')).toBeNull();
+    guest!.send({ kind: 'again', game: 1 });
+    act(() => useOnlineStore.getState().again());
+    await see('第 2 局');
   });
 
   it('should ask before leaving, and keep the own game that was not finished', async () => {

@@ -29,7 +29,7 @@ export interface News {
 
 export interface RoomGame {
   id: string;
-  /** Positions of another version cannot be read */
+  /** Positions of another version cannot be read, or other rules hold there */
   version: number;
 
   // Where the game is run
@@ -118,7 +118,7 @@ const darkChess: RoomGame = {
 
 const plugIn = (game: AnyGame): RoomGame => ({
   id: game.id,
-  version: game.version,
+  version: game.rulesVersion ?? game.version,
 
   startsWithFirst: true,
   start: players => useBoardGames.getState().startApart(game.id, players),

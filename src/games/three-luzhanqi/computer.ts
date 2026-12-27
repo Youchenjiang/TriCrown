@@ -11,22 +11,13 @@ import {
   NOBODY,
   QUIET_LIMIT,
   engine,
+  isHeld,
   isPreparing,
   kindOf,
   movesOf,
   sideOf,
 } from './engine';
-import {
-  ARMY_SIZE,
-  NODES,
-  RAIL_RUNS,
-  RAIL_STEPS,
-  ROAD_STEPS,
-  SIDES,
-  basesOf,
-  isBase,
-  isCamp,
-} from './map';
+import { ARMY_SIZE, NODES, RAIL_RUNS, RAIL_STEPS, ROAD_STEPS, SIDES, basesOf, isCamp } from './map';
 import { BOMB, FLAG, KINDS, MINE, SAPPER, clash } from './pieces';
 
 /** Worth of each kind, in the order of KINDS */
@@ -104,7 +95,7 @@ let round = 0;
  * allows it. The ways that only sappers can go are looked at when asked for.
  */
 function eachVisitor(
-  board: number[],
+  { board, out }: Pick<ArmyState, 'board' | 'out'>,
   node: number,
   me: number,
   sappers: boolean,
@@ -115,7 +106,7 @@ function eachVisitor(
   const meet = (at: number) => {
     if (seenAt[at] === round) return;
     seenAt[at] = round;
-    if (sideOf(board[at]) !== me && !isBase(at)) visit(board[at]);
+    if (sideOf(board[at]) !== me && !isHeld({ out }, at)) visit(board[at]);
   };
   for (const at of ROAD_STEPS[node]) if (board[at] !== NOBODY) meet(at);
   for (const run of RAIL_RUNS[node]) {
@@ -144,7 +135,7 @@ function eachVisitor(
 /** Roughly how much work it is for `side` to get from each point to a flag at `goals` */
 function distancesTo(
   goals: { node: number; extra: number }[],
-  board: number[],
+  { board, out }: ArmyState,
   side: number,
   chances: Chances
 ): number[] {
@@ -168,7 +159,7 @@ function distancesTo(
         toDo.push(from);
       }
     };
-    for (const from of ROAD_STEPS[node]) if (!isBase(from)) relax(from, 1);
+    for (const from of ROAD_STEPS[node]) if (!isHeld({ out }, from)) relax(from, 1);
     for (const from of RAIL_STEPS[node]) relax(from, 0.4);
   }
   return distance;
@@ -217,7 +208,7 @@ function dangerAt(thoughts: Thoughts, board: number[], node: number, kind: numbe
   const byBomb = bombed * (WORTH[kind] - WORTH[BOMB_KIND] * skill.greed);
   let worst = 0;
   // A sapper only beats mines, and those never go anywhere
-  eachVisitor(board, node, me, false, piece => {
+  eachVisitor({ board, out: thoughts.view.out }, node, me, false, piece => {
     const cost = gainOf(thoughts, piece, kind) + chances[piece][BOMB_KIND] * byBomb;
     if (cost > worst) worst = cost;
   });
@@ -254,10 +245,15 @@ function judge(thoughts: Thoughts, { from, to }: Move): number {
   }
   score += skill.care * danger;
   score -= skill.care * survives * dangerAt(thoughts, board, to, kind);
-  if (isBase(to) && chances[target]?.[FLAG_KIND] !== 1) score -= survives * WORTH[kind] * 0.5;
+  // It is stuck there, unless this was the flag: then the side is out and the way is free
+  if (isHeld(view, to)) {
+    score -= survives * WORTH[kind] * 0.5 * (1 - (chances[target]?.[FLAG_KIND] ?? 0));
+  }
 
   const hurry = 1 + (3 * view.quiet) / QUIET_LIMIT;
-  score += skill.drive * hurry * EAGERNESS[kind] * survives * (toRivals[from] - toRivals[to]);
+  // There is no way yet from where a side has only just fallen, in an imagined world
+  const nearer = toRivals[from] === Infinity ? 0 : toRivals[from] - toRivals[to];
+  score += skill.drive * hurry * EAGERNESS[kind] * survives * nearer;
 
   if (skill.guard > 0) score -= skill.guard * flagRisk(thoughts, board, target, survives);
 
@@ -285,10 +281,10 @@ function flagRisk(
     for (let k = 0; k <= BOMB_KIND; k++) moves += chances[piece][k];
     risk = Math.max(risk, moves);
   };
-  eachVisitor(board, base, me, true, canWalkIn);
+  eachVisitor({ board, out: view.out }, base, me, true, canWalkIn);
   // Attacking it may fail, and then it is still there
   if (attacked !== NOBODY && risk === 0) {
-    eachVisitor(view.board, base, me, true, piece => {
+    eachVisitor(view, base, me, true, piece => {
       if (piece === attacked) risk = (1 - survives) * 0.8;
     });
   }
@@ -306,7 +302,7 @@ function wayToRivals(view: ArmyState, side: number, chances: Chances): number[] 
         return isFlag > 0 ? [{ node, extra: 3 * (1 - isFlag) }] : [];
       })
     );
-  return distancesTo(goals, view.board, side, chances);
+  return distancesTo(goals, view, side, chances);
 }
 
 function countWins({ clashes }: ArmyState): number[] {

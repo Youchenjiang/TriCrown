@@ -10,7 +10,16 @@ import { Button } from '../../components/Button';
 import { COLORS } from '../../ui/theme';
 import { ArmyPiece, SIDE_MARKS } from './ArmyPiece';
 import { Ground } from './Ground';
-import { ArmyAction, ArmyState, NOBODY, engine, isPreparing, kindOf, sideOf } from './engine';
+import {
+  ArmyAction,
+  ArmyState,
+  NOBODY,
+  engine,
+  isHeld,
+  isPreparing,
+  kindOf,
+  sideOf,
+} from './engine';
 import { Spot, layOut } from './geometry';
 import { swap } from './layouts';
 import { ARMY_SIZE, CENTRE, GROUND, NODES, SIDES, SLOT_SPOTS, isBase, isCamp } from './map';
@@ -47,6 +56,8 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
     [innerWidth, innerHeight, viewer]
   );
   const { spots, pieceWidth, pieceHeight } = geometry;
+  /** Those of sides that are out, as text so that the ground is drawn again only when one falls */
+  const openBases = state.out.flatMap((isOut, side) => (isOut ? [side] : [])).join();
 
   const [selected, setSelected] = useState<number | null>(null);
   const [offer, setOffer] = useState(0);
@@ -116,7 +127,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
     } else if (!canMove(kindOf(state, piece))) {
       setSelected(null);
       onHint(`${KIND_NAMES[kindOf(state, piece)]}不能走`);
-    } else if (isBase(node)) {
+    } else if (isHeld(state, node)) {
       setSelected(null);
       onHint('在大本營裡不能走');
     } else {
@@ -148,7 +159,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
         <Image source={WOOD} fadeDuration={0} resizeMode="cover" style={styles.woodPicture} />
       </View>
       <View style={{ width: innerWidth, height: innerHeight }}>
-        <Ground geometry={geometry} />
+        <Ground geometry={geometry} openBases={openBases} />
 
         {recent.map(
           ({ player: actor, action }) =>

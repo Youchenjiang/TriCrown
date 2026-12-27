@@ -13,7 +13,7 @@ import {
   recordKey,
   useGameStore,
 } from '../store/gameStore';
-import { canTeamUp, isSolo } from '../store/seats';
+import { canTeamUp, isSolo, playersAt } from '../store/seats';
 import { ORDER_NAMES, describeRecord, factionName } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
@@ -25,7 +25,7 @@ export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { cheats, setCheats, cheat, setCheat } = useGameStore();
   const mode = modeFor(others);
   const hasTeamChoice = canTeamUp(others);
-  const isAlone = isSolo(others);
+  const isAlone = isSolo(playersAt(others));
   const { color, order } = fitCheat(cheat, mode);
   const isCounted = isAlone && !cheats;
 

@@ -15,6 +15,7 @@ import {
   SLOT_SPOTS,
   isBase,
   isCamp,
+  placeOf,
 } from './map';
 import { COMMANDER, FLAG, Outcome, SAPPER, UNKNOWN, canMove, clash, isLayoutLegal } from './pieces';
 
@@ -72,9 +73,19 @@ export const homeOf = (piece: number) => sideOf(piece) * GROUND + SLOT_SPOTS[slo
 
 export const isPreparing = (state: ArmyState) => state.armies.some(army => army === '');
 
+/**
+ * Whether a piece on `node` has to stay there: in a headquarters, for as long as the side it
+ * belongs to is in the game
+ */
+export const isHeld = ({ out }: Pick<ArmyState, 'out'>, node: number): boolean =>
+  isBase(node) && !out[placeOf(node).side];
+
+type Position = Pick<ArmyState, 'board' | 'out'>;
+
 /** Every point a piece on `from` can go to, if it is of a kind that moves */
-export function reachFrom(board: number[], from: number, isSapper: boolean): number[] {
-  if (isBase(from)) return [];
+export function reachFrom(position: Position, from: number, isSapper: boolean): number[] {
+  if (isHeld(position, from)) return [];
+  const { board } = position;
   const side = sideOf(board[from]);
   const reached: number[] = [];
   const add = (to: number) => {
@@ -107,13 +118,13 @@ export function reachFrom(board: number[], from: number, isSapper: boolean): num
 }
 
 /** All moves of one side whose pieces are known */
-export function movesOf(state: Pick<ArmyState, 'armies' | 'board'>, side: number): ArmyAction[] {
+export function movesOf(state: Position & Pick<ArmyState, 'armies'>, side: number): ArmyAction[] {
   const moves: ArmyAction[] = [];
   state.board.forEach((piece, from) => {
     if (piece === NOBODY || sideOf(piece) !== side) return;
     const kind = kindOf(state, piece);
     if (!canMove(kind)) return;
-    for (const to of reachFrom(state.board, from, kind === SAPPER)) {
+    for (const to of reachFrom(state, from, kind === SAPPER)) {
       moves.push({ type: 'move', from, to });
     }
   });
@@ -171,7 +182,7 @@ function move(state: ArmyState, player: number, from: number, to: number): ArmyS
     piece === NOBODY ||
     sideOf(piece) !== player ||
     !canMove(kindOf(state, piece)) ||
-    !reachFrom(state.board, from, kindOf(state, piece) === SAPPER).includes(to)
+    !reachFrom(state, from, kindOf(state, piece) === SAPPER).includes(to)
   ) {
     throw new Error('This piece cannot go there');
   }

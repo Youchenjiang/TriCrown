@@ -30,7 +30,11 @@ import {
   computersIn,
   isComputer,
   isSolo,
+  OwnSeat,
+  othersBeside,
+  ownBeside,
   playersAt,
+  readOwn,
   readOthers,
 } from './seats';
 import { useScores } from './scoreStore';
@@ -79,6 +83,10 @@ export interface FollowedPlay {
 }
 
 interface BoardGamesState {
+  /** The near seat by game; left out while the person plays */
+  owns: Record<string, OwnSeat>;
+  /** Computers and people who are not alone do not mix here: other seats may change with it */
+  setOwn: (gameId: string, own: OwnSeat) => void;
   /** The seats to the left and right of the person, by game */
   others: Record<string, Seat[]>;
   setOther: (gameId: string, index: number, seat: Seat) => void;
@@ -152,8 +160,11 @@ let lastPlayId = 0;
 
 export const useBoardGames = create<BoardGamesState>((set, get) => {
   const saveShared = () => {
-    const { others, variants, records, pastPlays, lastGameId } = get();
-    remember(SHARED_KEY, JSON.stringify({ others, variants, records, pastPlays, lastGameId }));
+    const { owns, others, variants, records, pastPlays, lastGameId } = get();
+    remember(
+      SHARED_KEY,
+      JSON.stringify({ owns, others, variants, records, pastPlays, lastGameId })
+    );
   };
 
   const update = (game: AnyGame, play: Play) => {
@@ -241,6 +252,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
   };
 
   return {
+    owns: {},
     others: {},
     variants: {},
     records: {},
@@ -255,6 +267,17 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       saveShared();
     },
 
+    setOwn: (gameId, own) => {
+      const game = findGame(gameId);
+      if (!game) return;
+      const others = othersBeside(own, seatsAtTable(game, get().others[gameId]));
+      set({
+        owns: { ...get().owns, [gameId]: own },
+        others: { ...get().others, [gameId]: others },
+      });
+      saveShared();
+    },
+
     setOther: (gameId, index, seat) => {
       const game = findGame(gameId);
       if (!game) return;
@@ -262,7 +285,11 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
         i === index ? seat : other
       );
       if (others.every(other => other === 'empty')) return; // Nobody to play with
-      set({ others: { ...get().others, [gameId]: others } });
+      const own = ownBeside(get().owns[gameId] ?? 'you', seat);
+      set({
+        owns: { ...get().owns, [gameId]: own },
+        others: { ...get().others, [gameId]: others },
+      });
       saveShared();
     },
 
@@ -275,7 +302,8 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       const game = findGame(gameId);
       if (!game) return;
       const others = seatsAtTable(game, get().others[gameId]);
-      begin(game, playersAt(others), variantAtTable(game, get().variants[gameId]));
+      const seats = playersAt(others, get().owns[gameId]);
+      begin(game, seats, variantAtTable(game, get().variants[gameId]));
     },
     rematch: gameId =>
       withPlay(gameId, (game, { seats, state }) => begin(game, seats, game.variantOf?.(state))),
@@ -384,13 +412,18 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
 
       try {
         const shared = JSON.parse((await recall(SHARED_KEY)) ?? '{}');
-        const others = Object.entries(shared.others ?? {}).map(([id, seats]) => [
-          id,
-          readOthers({ others: Array.isArray(seats) ? seats : [] }),
-        ]);
+        const others = Object.fromEntries(
+          Object.entries(shared.others ?? {}).map(([id, seats]) => [
+            id,
+            readOthers({ others: Array.isArray(seats) ? seats : [] }),
+          ])
+        );
         const pastPlays: PastPlay[] = Array.isArray(shared.pastPlays) ? shared.pastPlays : [];
         set({
-          others: Object.fromEntries(others),
+          owns: Object.fromEntries(
+            Object.keys(others).map(id => [id, readOwn(shared.owns?.[id], others[id])])
+          ),
+          others,
           // One that is unknown by now gives way to the usual board
           variants: shared.variants ?? {},
           records: shared.records ?? {},

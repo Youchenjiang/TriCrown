@@ -18,6 +18,8 @@ import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { RoundBanner } from '../components/RoundBanner';
 import { useRoom } from '../components/useRoom';
+import { useStartScore } from '../components/useStartScore';
+import { useWatch } from '../components/useWatch';
 import { currentPlay, useBoardGames } from '../store/boardGames';
 import { Pace, useGameStore } from '../store/gameStore';
 import {
@@ -35,6 +37,7 @@ import { playsHere } from '../store/seats';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
 import { factionName, getPlayerNames } from '../ui/labels';
 import { endingOf } from '../ui/endings';
+import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
 
 /** Long enough to follow the last move before a computer answers */
@@ -61,10 +64,11 @@ export const PlayScreen: React.FC<PlayScreenProps> = ({ game, onHome }) => {
  * Whether the board is still showing the last action, for games where that takes a while, with
  * the sounds that belong to it
  */
-function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
+function useShowing(game: AnyGame, { seats, steps }: Play, speed: number): boolean {
   const { sounds, vibrates } = useGameStore();
   const [shownSteps, setShownSteps] = useState(steps.length);
-  const seenSteps = useRef(steps.length);
+  /** How much of the latest action was shown, as it would be at the usual speed */
+  const run = useRef({ steps, isNew: false, ms: 0 });
   const showing = useMemo(() => {
     const step = steps[steps.length - 1];
     if (!game.showingOf || !step || step.action === null) return null;
@@ -73,23 +77,34 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps]);
   useEffect(() => {
-    const isNew = steps.length === seenSteps.current + 1;
-    seenSteps.current = steps.length;
+    if (run.current.steps !== steps) {
+      const isNew = steps.length === run.current.steps.length + 1;
+      run.current = { steps, isNew, ms: 0 };
+    }
+    const { isNew, ms: shownMs } = run.current;
     if (!showing || !isNew) {
       setShownSteps(steps.length);
       return;
     }
-    const timers = showing.sounds.map(({ at, sound }) =>
-      setTimeout(() => {
-        if (sounds) playSound(sound);
-        if (vibrates && sound === 'capture') Vibration.vibrate(25);
-      }, at)
-    );
-    timers.push(setTimeout(() => setShownSteps(steps.length), showing.ms));
-    return () => timers.forEach(clearTimeout);
+    const begin = Date.now();
+    const later = (at: number, then: () => void) =>
+      setTimeout(then, Math.max(0, at - shownMs) / speed);
+    const timers = showing.sounds
+      .filter(({ at }) => at >= shownMs)
+      .map(({ at, sound }) =>
+        later(at, () => {
+          if (sounds) playSound(sound);
+          if (vibrates && sound === 'capture') Vibration.vibrate(25);
+        })
+      );
+    timers.push(later(showing.ms, () => setShownSteps(steps.length)));
+    return () => {
+      timers.forEach(clearTimeout);
+      run.current.ms += (Date.now() - begin) * speed;
+    };
     // Only a new step is news
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [steps]);
+  }, [steps, speed]);
   // What takes no time must not blink: the words around the board would be gone for a moment
   return showing !== null && showing.ms > 0 && steps.length > shownSteps;
 }
@@ -97,7 +112,15 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
 /** One game from its start to its end; a new game gets a new table */
 const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome }) => {
   const { id: gameId, engine } = game;
-  const isShowing = useShowing(game, play);
+  const [notice, setNotice] = useState<string | null>(null);
+  const watch = useWatch({
+    gameId: play.id,
+    seats: play.seats,
+    isEnded: engine.result(play.state) !== null,
+    onName: setNotice,
+  });
+  const { isWatched, isPaused, speed } = watch;
+  const isShowing = useShowing(game, play, speed);
   const lastStep = play.steps[play.steps.length - 1];
   // Everything around the board waits until the board has shown what happened
   const shown = isShowing
@@ -110,7 +133,6 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [boardHint, setBoardHint] = useState<string | null>(null);
   const [watchesOn, setWatchesOn] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -134,8 +156,12 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
-  /** This table saw the game begin, and the score is still to be told */
-  const [isFresh, setIsFresh] = useState(play.steps.length === 0);
+  const { startTallies, onTold } = useStartScore({
+    gameId: play.id,
+    isAtStart: play.steps.length === 0,
+    isEnded,
+    tallies,
+  });
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
@@ -161,15 +187,15 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     return () => clearTimeout(timer);
   }, [isWaitingForPerson, holder]);
 
-  const viewer = isPassed ? holder : person !== null ? person : people[0];
+  const viewer = isPassed ? holder : (person ?? people[0] ?? null);
 
   // Give each computer move time to be seen; hurry once nobody is waiting to play
   useEffect(() => {
     if (!isComputerTurn || isShowing || isAskingToWatch) return;
-    if (isIntroUp || isCovered || isHeldUp) return;
+    if (isIntroUp || isCovered || isHeldUp || isPaused) return;
     const part = goesOn ? SAME_PLAYER_PART : 1;
     const pause = isOut && !isApart ? 300 : COMPUTER_PAUSE_MS[pace] * part;
-    const timer = setTimeout(() => playComputerTurn(gameId), pause);
+    const timer = setTimeout(() => playComputerTurn(gameId), pause / speed);
     return () => clearTimeout(timer);
   }, [
     state,
@@ -179,6 +205,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isIntroUp,
     isCovered,
     isHeldUp,
+    isPaused,
+    speed,
     isApart,
     isOut,
     goesOn,
@@ -206,7 +234,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     if (vibrates && sound === 'capture' && !game.showingOf) Vibration.vibrate(25);
     // What takes its time was heard while it was shown
     if (!sounds || game.showingOf) return;
-    const timer = setTimeout(() => playSound(sound), LANDING_MS);
+    const timer = setTimeout(() => playSound(sound), LANDING_MS / speed);
     return () => clearTimeout(timer);
     // Only a new position is news
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -239,8 +267,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     );
   }
 
-  // Everything lies open once it is over
-  const view = isEnded ? state : engine.viewFor(state, viewer);
+  // Everything lies open once it is over, and for whoever only watches
+  const viewOf = (now: unknown) => (isEnded || isWatched ? now : engine.viewFor(now, viewer));
+  const view = viewOf(state);
   const toAct = engine.playersToAct(state);
   // While everybody prepares, only the person who looks at the phone stands out
   const acting = toAct.length > 1 && person !== null ? [person] : toAct;
@@ -273,13 +302,15 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         ? outTitle
         : isShowing
           ? ''
-          : !canAct
-            ? // Boards also say what just changed, such as a side that was skipped
-              (boardHint ??
-              (isComputerTurn ? '電腦在想…' : isApart && !isAsking ? '對手在想…' : ''))
-            : suggestion
-              ? game.describeAction(view, person, suggestion).text
-              : own || others;
+          : isWatched
+            ? others || '電腦在想…'
+            : !canAct
+              ? // Boards also say what just changed, such as a side that was skipped
+                (boardHint ??
+                (isComputerTurn ? '電腦在想…' : isApart && !isAsking ? '對手在想…' : ''))
+              : suggestion
+                ? game.describeAction(view, person, suggestion).text
+                : own || others;
   const turn = person !== null ? names[person] : null;
   // In words too wherever there is room; two other players' actions fill the line
   const hasRoomForTurn = canAct && !suggestion && !own && !others.includes('　');
@@ -305,7 +336,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           />
         )}
         <View style={gameStyles.spacer} />
-        {!isApart && (
+        {watch.buttons}
+        {!isApart && !isWatched && (
           <>
             <IconButton
               icon="undo"
@@ -361,27 +393,24 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
             onLayout={onLayout}
           >
-            <game.Board
-              {...area}
-              state={isShowing ? engine.viewFor(play.state, viewer) : view}
-              player={canAct ? person : null}
-              viewer={isPassed ? holder : people[0]}
-              recent={recent}
-              suggestion={canAct ? suggestion : null}
-              onAction={action => person !== null && act(gameId, person, action)}
-              onHint={setBoardHint}
-            />
+            <PlaybackSpeedContext.Provider value={speed}>
+              <game.Board
+                {...area}
+                state={isShowing ? viewOf(play.state) : view}
+                player={canAct ? person : null}
+                viewer={isPassed ? holder : (people[0] ?? 0)}
+                recent={recent}
+                suggestion={canAct ? suggestion : null}
+                onAction={action => person !== null && act(gameId, person, action)}
+                onHint={setBoardHint}
+              />
+            </PlaybackSpeedContext.Provider>
           </View>
         </>
       )}
 
-      {tallies && isFresh && !isIntroUp && !isCovered && (
-        <RoundBanner
-          names={names}
-          seats={seats}
-          tallies={tallies}
-          onDone={() => setIsFresh(false)}
-        />
+      {startTallies && !isIntroUp && !isCovered && (
+        <RoundBanner names={names} seats={seats} tallies={startTallies} onDone={onTold} />
       )}
       {notice && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />

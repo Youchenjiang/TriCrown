@@ -6,7 +6,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
 import { Geometry } from './geometry';
-import { NODES, RAILWAYS, ROADS, isBase, isCamp } from './map';
+import { NODES, RAILWAYS, ROADS, isBase, isCamp, placeOf } from './map';
 
 interface Point {
   x: number;
@@ -61,7 +61,13 @@ function trace(line: number[], spots: Geometry['spots']): Point[] {
   return points;
 }
 
-export const Ground: React.FC<{ geometry: Geometry }> = React.memo(({ geometry }) => {
+interface GroundProps {
+  geometry: Geometry;
+  /** Sides whose headquarters hold nobody any more, such as '0,2' */
+  openBases: string;
+}
+
+export const Ground: React.FC<GroundProps> = React.memo(({ geometry, openBases }) => {
   const { spots, pieceWidth, pieceHeight } = geometry;
   const rails = RAILWAYS.map(line => trace(line, spots));
   const strokes = (thick: number, color: string) =>
@@ -94,7 +100,7 @@ export const Ground: React.FC<{ geometry: Geometry }> = React.memo(({ geometry }
             style={[
               styles.place,
               isCamp(node) && styles.camp,
-              isBase(node) && styles.base,
+              isBase(node) && !openBases.includes(String(placeOf(node).side)) && styles.base,
               size,
               { left: x - size.width / 2, top: y - size.height / 2 },
             ]}

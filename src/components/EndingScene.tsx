@@ -18,13 +18,22 @@ import type { Ending, EndingKind } from '../ui/endings';
 import { SoundName, playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE, ONE_LINE, PIECE_PAINT } from '../ui/theme';
 import { useCalmScreen } from '../ui/useCalmScreen';
-import { CROWN_MS, END_MS, EndingFigures, FIGURES_HEIGHT, LAND_MS, along } from './EndingFigures';
+import {
+  CROWN_MS,
+  END_MS,
+  EndingFigures,
+  FIGURES_HEIGHT,
+  LAND_MS,
+  along,
+  isOnPodium,
+} from './EndingFigures';
 
 const SOUNDS: Record<EndingKind, SoundName> = {
   own: 'win',
   friend: 'party',
   computer: 'lose',
   rival: 'rival',
+  watched: 'party',
   draw: 'draw',
 };
 /** Pauses and buzzes in turn. Only a win here is felt more than once. */
@@ -33,6 +42,7 @@ const BUZZES: Record<EndingKind, number | number[]> = {
   friend: [0, 60, 80, 60, 80, 220],
   computer: 120,
   rival: 120,
+  watched: 60,
   draw: 60,
 };
 /** For whoever wants less motion, only the last picture */
@@ -100,6 +110,7 @@ function bitsFor({ kind, sides }: Ending): Bit[] {
   if (kind === 'own') return shotUp([paint, GOLD, CREAM]);
   if (kind === 'friend') return comingDown(40, ['#E0584C', '#63B97C', GOLD, CREAM]);
   if (kind === 'rival') return comingDown(16, [paint, CREAM]);
+  if (kind === 'watched') return comingDown(40, [paint, GOLD, CREAM]);
   return [];
 }
 
@@ -318,7 +329,7 @@ export const EndingPicture: React.FC<{ ending: Ending }> = ({ ending }) => {
 
 /** With the crown on top */
 const pictureHeight = ({ kind, sides }: Ending) =>
-  kind === 'rival' ? 0.62 : sides.length * 0.313 + 0.29;
+  isOnPodium(kind) ? 0.62 : sides.length * 0.313 + 0.29;
 
 const styles = StyleSheet.create({
   scene: {
