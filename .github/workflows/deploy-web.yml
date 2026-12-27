@@ -1,5 +1,5 @@
 # Puts the web version on GitHub Pages, the way app-wildwatch does: whatever is merged into main
-# is what people play. https://youchenjiang.github.io/app-dark-chess/
+# is what people play. https://youchenjiang.github.io/TriCrown/
 #
 # Needs Settings > Pages > Source: GitHub Actions, switched on once by the owner.
 name: Deploy to GitHub Pages
