@@ -14,37 +14,37 @@
 
 <table>
   <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/dark-chess.jpg" alt="三國暗棋的棋盤，棋子放在交叉點上，有些還蓋著" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/dark-chess.jpg" alt="三國暗棋的棋盤，棋子放在交叉點上，有些還蓋著" width="250"></p>
       <b>暗棋</b><br>
       開局沒有人知道自己是哪一方，翻到才算。棋子不分大小，走得到就能吃，小卒也吃得掉車。
     </td>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/xiangqi.jpg" alt="三國象棋的棋盤，三個半盤在中間相接" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/xiangqi.jpg" alt="三國象棋的棋盤，三個半盤在中間相接" width="250"></p>
       <b>象棋</b><br>
       三個半盤隔著河接在一起。將死一家，他剩下的棋全部歸你，下一家要面對的就是兩家的兵馬。
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/army-chess.jpg" alt="三國軍棋的棋盤，自己的棋看得到字，另外兩家只看得到棋背" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/army-chess.jpg" alt="三國軍棋的棋盤，自己的棋看得到字，另外兩家只看得到棋背" width="250"></p>
       <b>軍棋</b><br>
       別人的棋只看得到背面，撞上去才知道誰大。鐵路通往左右兩家，往一邊進攻，另一邊就空了。
     </td>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/checkers.jpg" alt="跳棋的棋盤，三種顏色的棋子在中間交錯" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/checkers.jpg" alt="跳棋的棋盤，三種顏色的棋子在中間交錯" width="250"></p>
       <b>跳棋</b><br>
       三家的棋都要穿過中間。誰的棋都可以踩著跳，別人辛苦搭的橋，你也能用。
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/reversi.jpg" alt="三色黑白棋的棋盤，黑、綠、紅三種棋子" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/reversi.jpg" alt="三色黑白棋的棋盤，黑、綠、紅三種棋子" width="250"></p>
       <b>黑白棋</b><br>
       多了第三種顏色。剛翻過來的一排，等輪回你的時候，可能已經換過兩次顏色。
     </td>
-    <td width="50%" align="center" valign="top">
-      <img src="docs/images/tan-qi.jpg" alt="彈棋的圓形沙場，騎兵、大象和戰車站在上面" width="250"><br>
+    <td width="50%" valign="top">
+      <p align="center"><img src="docs/images/tan-qi.jpg" alt="彈棋的圓形沙場，騎兵、大象和戰車站在上面" width="250"></p>
       <b>彈棋</b><br>
       挑五顆棋，往後拉再放開，把別人撞出沙場。拖得越久，沙場縮得越小，太用力自己也會掉下去。
     </td>
