@@ -2,18 +2,29 @@
  * PlayResultDialog - Who won a game that plugs in, why, and what to do next
  */
 
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import type { AnyGame } from '../games';
-import { factionName } from '../ui/labels';
-import { COLORS, FACTION_INK, MAX_READING_SCALE } from '../ui/theme';
+import type { Player } from '../store/seats';
+import type { Tally } from '../store/scoreStore';
+import type { Ending } from '../ui/endings';
+import { COLORS, MAX_READING_SCALE, SHORT_SCREEN } from '../ui/theme';
+import { AgainButton } from './AgainButton';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
+import { EndingPicture, EndingScene } from './EndingScene';
+import { ResultRows } from './ResultRows';
 
 interface PlayResultDialogProps {
   game: AnyGame;
   state: unknown;
+  ending: Ending;
+  /** Act it out first; not for a game that was over before */
+  playsScene: boolean;
+  seats: Player[];
   playerNames: string[];
+  /** Games won and lost so far, this one included */
+  tallies: Tally[] | null;
   /** Left out when there is nobody to play again with */
   onRematch?: () => void;
   /** Asked for another game, which starts once the others want it too */
@@ -25,71 +36,56 @@ interface PlayResultDialogProps {
 export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
   game,
   state,
+  ending,
+  playsScene,
+  seats,
   playerNames,
+  tallies,
   onRematch,
   isWaiting = false,
   onHome,
   onViewBoard,
 }) => {
+  const [isSceneOn, setIsSceneOn] = useState(playsScene);
+  const endScene = () => setIsSceneOn(false);
+  const isShort = useWindowDimensions().height < SHORT_SCREEN;
   const result = game.engine.result(state);
   if (!result) return null;
-  const { winner, reason } = result;
 
   return (
     <Dialog
-      title={winner === null ? '和棋' : `${playerNames[winner]}贏了！`}
-      onClose={onViewBoard}
+      title={ending.title}
+      onClose={isSceneOn ? endScene : onViewBoard}
+      cover={isSceneOn ? <EndingScene ending={ending} onDone={endScene} /> : undefined}
       footer={
         <>
-          {onRematch && (
-            <Button
-              kind="primary"
-              label={isWaiting ? '等對手…' : '再來一局'}
-              disabled={isWaiting}
-              onPress={onRematch}
-            />
-          )}
+          {onRematch && <AgainButton onPress={onRematch} isWaiting={isWaiting} />}
           <Button label="回顧" onPress={onViewBoard} />
           <Button label="選單" onPress={onHome} />
         </>
       }
     >
+      {!isShort && <EndingPicture ending={ending} />}
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {reason}
+        {result.reason}
       </Text>
-      {playerNames.map((name, player) => {
-        const { color, text } = game.describePlayer(state, player);
-        return (
-          <View key={player} style={styles.row}>
-            <Text
-              maxFontSizeMultiplier={MAX_READING_SCALE}
-              style={[styles.side, color && { color: FACTION_INK[color] }]}
-            >
-              {color ? factionName(color) : ''}
-            </Text>
-            <Text maxFontSizeMultiplier={MAX_READING_SCALE} numberOfLines={1} style={styles.name}>
-              {name}
-            </Text>
-            <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.stat}>
-              {game.engine.isOut(state, player) ? '出局' : text}
-            </Text>
-          </View>
-        );
-      })}
+      <ResultRows
+        rows={playerNames.map((name, player) => {
+          const { color, text } = game.describePlayer(state, player);
+          return {
+            color,
+            name,
+            seat: seats[player],
+            text: game.engine.isOut(state, player) ? '出局' : text,
+          };
+        })}
+        tallies={tallies}
+        isShort={isShort}
+      />
     </Dialog>
   );
 };
 
 const styles = StyleSheet.create({
   reason: { fontSize: 16, color: COLORS.textMuted, textAlign: 'center', marginBottom: 12 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
-  },
-  side: { minWidth: 56, fontSize: 17, fontWeight: 'bold', color: COLORS.text },
-  name: { flex: 1, marginHorizontal: 4, fontSize: 16, color: COLORS.text },
-  stat: { fontSize: 15, color: COLORS.text },
 });

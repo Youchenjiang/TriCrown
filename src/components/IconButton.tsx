@@ -22,7 +22,9 @@ export const ICONS = {
   play: require('../../assets/icons/play.png'),
   pause: require('../../assets/icons/pause.png'),
   person: require('../../assets/icons/person.png'),
-  robot: require('../../assets/icons/robot.png'),
+  botEasy: require('../../assets/icons/botEasy.png'),
+  botNormal: require('../../assets/icons/botNormal.png'),
+  botHard: require('../../assets/icons/botHard.png'),
   plus: require('../../assets/icons/plus.png'),
   down: require('../../assets/icons/down.png'),
 };

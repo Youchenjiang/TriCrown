@@ -7,9 +7,10 @@ import { GAME_MODES } from '../core/GameModes';
 import { readAction, toPublicPositions } from '../core/PublicView';
 import { AnyGame, BOARD_GAMES, DARK_CHESS } from '../games';
 import { useBoardGames } from './boardGames';
-import { useGameStore } from './gameStore';
+import { outcomesOfMatch, useGameStore } from './gameStore';
 import { gameToText, textToGame } from './pastGames';
-import { playToText, showPlayTo, textToPlay } from './play';
+import { outcomesOfPlay, playToText, showPlayTo, textToPlay } from './play';
+import type { Outcome } from './scoreStore';
 import type { Player } from './seats';
 
 export interface News {
@@ -45,7 +46,13 @@ export interface RoomGame {
   returnToGuest: (player: number) => void;
 
   // Everywhere
-  look: () => { players: Player[]; turn: number; isEnded: boolean } | null;
+  look: () => {
+    players: Player[];
+    turn: number;
+    isEnded: boolean;
+    /** What it was for each player, once it has ended */
+    outcomes: Outcome[];
+  } | null;
   /** False when it does not fit what is here, or cannot be read */
   follow: (news: News) => boolean;
   /** Back to what this phone was playing by itself */
@@ -87,7 +94,12 @@ const darkChess: RoomGame = {
   look: () => {
     const { match, seats, isApart } = useGameStore.getState();
     if (!match || !isApart) return null;
-    return { players: seats, turn: match.turnCount ?? 0, isEnded: match.status === 'ended' };
+    return {
+      players: seats,
+      turn: match.turnCount ?? 0,
+      isEnded: match.status === 'ended',
+      outcomes: outcomesOfMatch(match, seats),
+    };
   },
   follow: ({ text, isWhole, turn, isNew, players, askHost }) => {
     const sent = textToGame(text);
@@ -132,7 +144,8 @@ const plugIn = (game: AnyGame): RoomGame => ({
     const play = useBoardGames.getState().apart?.play;
     if (play?.gameId !== game.id) return null;
     const isEnded = game.engine.result(play.state) !== null;
-    return { players: play.seats, turn: play.steps.length, isEnded };
+    const outcomes = outcomesOfPlay(game, play);
+    return { players: play.seats, turn: play.steps.length, isEnded, outcomes };
   },
   follow: ({ text, isWhole, turn, isNew, players: seats, askHost }) => {
     const sent = textToPlay(game, text, 0);

@@ -11,6 +11,7 @@ import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
 import { useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
+import { useScores } from './src/store/scoreStore';
 import { playersAt } from './src/store/seats';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
@@ -40,6 +41,7 @@ export default function App() {
   const marksSides = useGameStore(state => state.marksSides);
   const [isReady, setIsReady] = useState(false);
   const restoreGames = useBoardGames(state => state.restore);
+  const restoreScore = useScores(state => state.restore);
   const setLastGame = useBoardGames(state => state.setLastGame);
   const [screen, setScreen] = useState<Screen>('home');
   /** Game on the table or the board */
@@ -52,9 +54,9 @@ export default function App() {
 
   useEffect(() => {
     // Wait, so the menu does not jump when the saved game turns up
-    Promise.all([restore(), restoreGames()]).finally(() => setIsReady(true));
+    Promise.all([restore(), restoreGames(), restoreScore()]).finally(() => setIsReady(true));
     prepareSounds();
-  }, [restore, restoreGames]);
+  }, [restore, restoreGames, restoreScore]);
 
   const play = (id: string) => {
     setGameId(id);

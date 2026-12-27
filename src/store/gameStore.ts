@@ -19,6 +19,7 @@ import {
   textToGame,
   textToPastGames,
 } from './pastGames';
+import { Outcome, outcomesOf, useScores } from './scoreStore';
 import { deserializeGame, serializeGame } from './savedGame';
 import {
   Player,
@@ -243,6 +244,21 @@ export function areAllOut({ match, seats }: Pick<GameState, 'match' | 'seats'>):
   });
 }
 
+/** What it was for each player; null for whoever was still in it when the others left */
+export function outcomesOfMatch(match: Match, seats: Player[]): Outcome[] {
+  const factions = seats.map((_, player) => match.playerFactionMap[player]);
+  const isOut = factions.map(id => !!id && !match.activeFactions.includes(id));
+  if (match.status !== 'ended') return isOut.map(out => (out ? 'loss' : null));
+  return outcomesOf(match.winner === null ? null : factions.indexOf(match.winner), isOut);
+}
+
+type AtTable = Pick<GameState, 'match' | 'seats' | 'matchTeamsUp' | 'matchCheat'>;
+/** Games with the same one are counted together */
+export const darkChessTable = ({ match, seats, matchTeamsUp, matchCheat }: AtTable): string =>
+  [match?.mode.id, ...seats, matchTeamsUp && 'team', matchCheat && 'cheat']
+    .filter(Boolean)
+    .join('|');
+
 function think(
   match: Match,
   history: Match[],
@@ -314,10 +330,14 @@ export const useGameStore = create<GameState>((set, get) => {
     );
   };
 
-  /** Add the game being played to the past games, in place of the oldest */
+  /** Add the decided game to the score and to the past games, in place of the oldest */
   const keepGame = () => {
     const { match, history, seats, matchTeamsUp, matchCheat, pastGames, gameId } = get();
     if (!match) return;
+    // The phone that opened a room counts for everybody in it
+    if (!get().isApart) {
+      useScores.getState().count(darkChessTable(get()), outcomesOfMatch(match, seats));
+    }
     const endedAt = Date.now();
     const game = summarizeGame(match, {
       id: `${endedAt}-${gameId}`,

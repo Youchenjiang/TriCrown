@@ -11,6 +11,7 @@ import App from '../../App';
 import { news, version } from '../../version.json';
 import { HomeScreen } from '../../src/screens/HomeScreen';
 import { FACTION_INK } from '../../src/ui/theme';
+import { useScores } from '../../src/store/scoreStore';
 import { NO_CHEAT, useGameStore } from '../../src/store/gameStore';
 import { createInitialMatch } from '../../src/core/BoardGenerator';
 import { GAME_MODES } from '../../src/core/GameModes';
@@ -42,7 +43,11 @@ function midGame(mode: GameMode, pieces: Record<number, Piece>, extra: Partial<M
 
 const tap = (index: number) => fireEvent.press(screen.getByTestId(`cell-${index}`));
 const settle = () => act(() => jest.advanceTimersByTime(1000));
-const waitForResult = () => act(() => jest.advanceTimersByTime(2000));
+/** The last position, and past how it ended to the result */
+const waitForResult = () => {
+  act(() => jest.advanceTimersByTime(1150));
+  fireEvent.press(screen.getByTestId(/^ending-/));
+};
 
 /** From the home screen to the board */
 const startGame = () => {
@@ -80,6 +85,7 @@ beforeEach(() => {
     history: [],
     error: null,
   });
+  useScores.setState({ own: null, room: null });
 });
 afterEach(() => jest.useRealTimers());
 
@@ -646,7 +652,7 @@ describe('Settings', () => {
 describe('Sound', () => {
   it('should play what happened, once, and the win at the end', async () => {
     const heard: string[] = [];
-    const names = ['flip', 'move', 'capture', 'win'];
+    const names = ['flip', 'move', 'capture', 'win', 'party', 'lose', 'rival', 'draw'];
     render(<App />); // Loads the sounds, the first time only
     await act(async () => {});
     const loaded = await Promise.all(
@@ -686,7 +692,13 @@ describe('Sound', () => {
       tap(0);
       tap(1);
     });
-    expect(heard).toEqual(['flip', 'move', 'capture', 'win']);
+    expect(heard).toEqual(['flip', 'move', 'capture']);
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+    }
+    expect(heard).toEqual(['flip', 'move', 'capture', 'party']); // Two people share the phone
   });
 });
 
@@ -916,7 +928,7 @@ describe('Ending', () => {
     settle();
     expect(useGameStore.getState().match).toBe(ended);
 
-    fireEvent.press(screen.getByLabelText('再玩'));
+    fireEvent.press(screen.getByText('再來一局')); // Also while looking back
     expect(screen.getByTestId('turn-text').props.children).toBe('輪到玩家一');
   });
 

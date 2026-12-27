@@ -12,6 +12,7 @@ import { phoneNetwork } from '../net/phoneNetwork';
 import { HostedRoom, JoinedRoom, RoomEnd, SeatState, hostRoom, joinRoom } from '../net/room';
 import { toAddress } from '../net/roomNumber';
 import { RoomGame, findRoomGame } from './roomGames';
+import { Tally, addOutcomes, readTallies, useScores } from './scoreStore';
 import { Player, isComputer, readPlayers } from './seats';
 
 /** The seat of the last room, so that someone who closed the app gets it back */
@@ -44,6 +45,8 @@ interface ToGuest {
   text: string;
   /** From the first position on, instead of only the last action */
   isWhole: boolean;
+  /** Games won and lost in this room, by player. Not sent before 1.4. */
+  score?: Tally[] | null;
 }
 type ToHost =
   | { kind: 'action'; game: number; turn: number; action: unknown }
@@ -126,6 +129,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hangUp();
     hangUp = askAgain = replaceMissing = () => {};
     set({ ...LOBBY, ...state });
+    useScores.getState().setRoom(null);
     return visit;
   };
 
@@ -154,17 +158,46 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       let game = 0;
       let beginner = Math.floor(Math.random() * count);
       const wantAgain = new Set<number>();
+      /** By place at the table, and who sat there */
+      let score: Tally[] | null = null;
+      let scoredSeats = '';
+      let countedGame = 0;
       let room: HostedRoom | null = null;
 
       const showSeats = () =>
         set({ seats: game === 0 ? present : phones.map(phone => present[phone]) });
+      /** The place at the table of a player of the present game */
+      const placeOf = (player: number) => {
+        const you = roomGame.look()!.players.indexOf('you');
+        return (player - you + count) % count;
+      };
+      /** Players change places from game to game, so it is put in their present order */
+      const scoreNow = () => score && score.map((_, player) => score![placeOf(player)]);
+      const countGame = () => {
+        const look = roomGame.look();
+        if (look?.isEnded && countedGame !== game) {
+          countedGame = game;
+          const byPlace = [...look.outcomes];
+          look.outcomes.forEach((outcome, player) => (byPlace[placeOf(player)] = outcome));
+          score = addOutcomes(score, byPlace);
+        }
+        useScores.getState().setRoom(scoreNow());
+      };
       const send = (player: number, isWhole: boolean) => {
         const look = roomGame.look();
         if (!look || game === 0 || phones[player] === 0) return;
         const text = roomGame.toText(player, isWhole);
         const players = playersFor(player, look.players);
         const { turn } = look;
-        const message: ToGuest = { game, turn, phones, players, text, isWhole };
+        const message: ToGuest = {
+          game,
+          turn,
+          phones,
+          players,
+          text,
+          isWhole,
+          score: scoreNow(),
+        };
         room?.send(phones[player], message);
       };
       const sendAll = (isWhole: boolean) => phones.forEach((_, player) => send(player, isWhole));
@@ -180,15 +213,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         phones = turn(phonesAtTable.map(phone => (isMissing(phone) ? 0 : phone)));
         game++;
         wantAgain.clear();
+        // A computer in somebody's place is another opponent
+        if (scoredSeats !== seatsNow.join()) score = null;
+        scoredSeats = seatsNow.join();
         roomGame.start(turn(seatsNow), beginner);
         beginner = (beginner + 1) % count;
         set({ stage: 'playing', wantsAgain: false });
         showSeats();
-      };
-      /** The place at the table of a player of the present game */
-      const placeOf = (player: number) => {
-        const you = roomGame.look()!.players.indexOf('you');
-        return (player - you + count) % count;
       };
       const startAgainIfWanted = () => {
         const isWanted = present.every((state, phone) => state !== 'here' || wantAgain.has(phone));
@@ -214,7 +245,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       };
 
       // Whatever changes, everybody hears of it
-      const stopWatching = roomGame.watch(isStep => sendAll(!isStep));
+      const stopWatching = roomGame.watch(isStep => {
+        if (!isStep) countGame();
+        sendAll(!isStep);
+      });
       try {
         room = await hostRoom({
           network: phoneNetwork,
@@ -315,6 +349,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         }
         game = message.game!;
         phones = message.phones;
+        useScores.getState().setRoom(readTallies(message.score, players!.length));
         showSeats();
         set(isNew ? { stage: 'playing', wantsAgain: false } : { stage: 'playing' });
       };

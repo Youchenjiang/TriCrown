@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
+import { AgainButton } from './AgainButton';
 import { IconButton, IconName } from './IconButton';
 
 const PLAYBACK_MS = 800;
@@ -16,6 +17,8 @@ export interface PlaybackProps {
   autoPlays?: boolean;
   /** Ways out, on the left */
   buttons: { icon: IconName; label: string; onPress: () => void }[];
+  /** Another game with the same players; left out where there is none */
+  again?: { onPress: () => void; isWaiting: boolean };
 }
 
 interface Props extends PlaybackProps {
@@ -34,6 +37,7 @@ export const Playback: React.FC<Props> = ({
   firstStep,
   autoPlays = false,
   buttons,
+  again,
   renderTop,
   renderBoard,
 }) => {
@@ -95,6 +99,7 @@ export const Playback: React.FC<Props> = ({
       <View testID="board-area" style={gameStyles.boardArea} onLayout={onLayout}>
         {renderBoard(step, area)}
       </View>
+      {again && <AgainButton {...again} />}
     </View>
   );
 };

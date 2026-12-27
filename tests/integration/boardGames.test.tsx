@@ -10,6 +10,7 @@ import { findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
 import { useOnlineStore } from '../../src/store/onlineStore';
+import { useScores } from '../../src/store/scoreStore';
 import type { SeatState } from '../../src/net/room';
 import type { Step } from '../../src/store/play';
 import type { Player, Seat } from '../../src/store/seats';
@@ -23,6 +24,11 @@ jest.mock('../../src/games', () => {
 });
 
 const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+/** The last position, and past how it ended to the result */
+const waitForResult = () => {
+  wait(1150);
+  fireEvent.press(screen.getByTestId(/^ending-/));
+};
 const press = (text: string) => fireEvent.press(screen.getByText(text));
 const pressIcon = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const does = (action: object) => fireEvent.press(screen.getByTestId(JSON.stringify(action)));
@@ -42,6 +48,7 @@ beforeEach(() => {
     suggestion: null,
     lastGameId: null,
   });
+  useScores.setState({ own: null, room: null });
 });
 afterEach(() => jest.useRealTimers());
 
@@ -174,7 +181,7 @@ describe('彈棋', () => {
     expect(screen.queryByText('結束')).toBeNull();
     wait(3000);
     expect(screen.getByText('結束')).toBeTruthy();
-    wait(2000);
+    waitForResult();
     expect(screen.getByText('你贏了！')).toBeTruthy();
     press('回顧');
     pressIcon('從頭');
@@ -245,7 +252,7 @@ describe('A game with secrets', () => {
     expect(secrets().steps).toHaveLength(length); // The computers wait for the answer
     press('看完這局');
     for (let i = 0; i < 12; i++) wait(400);
-    wait(2000);
+    waitForResult();
     expect(screen.getByText('和棋')).toBeTruthy();
     expect(screen.getByText('沒人猜中')).toBeTruthy();
     press('回顧');
@@ -269,7 +276,7 @@ describe('A game with secrets', () => {
     fireEvent.press(screen.getByTestId('touch'));
     expect(screen.getByText('選一個')).toBeTruthy();
     does({ guess: 2, at: 1 });
-    wait(2000);
+    waitForResult();
     expect(screen.getByText('你贏了！')).toBeTruthy();
     press('再來一局');
     expect(screen.queryByText('你贏了！')).toBeNull();
@@ -418,12 +425,18 @@ describe('With other phones', () => {
     does({ hide: 1 });
     act(() => void useBoardGames.getState().playFor(1, { hide: 2 }, 0));
     does({ guess: 2, at: 1 });
-    wait(2000);
+    waitForResult();
     expect(screen.getByText('你贏了！')).toBeTruthy();
     press('再來一局');
     expect(again).toHaveBeenCalledTimes(1);
     expect(screen.getByText('等對手…')).toBeTruthy();
     press('回顧');
-    expect(screen.queryByLabelText('再玩')).toBeNull();
+    // Also while looking back
+    expect(screen.getByText('等對手…')).toBeTruthy();
+    online({ wantsAgain: false });
+    press('再來一局');
+    expect(again).toHaveBeenCalledTimes(2);
+    online({ isOver: true }); // Nobody left to play with
+    expect(screen.queryByText('再來一局')).toBeNull();
   });
 });
