@@ -9,6 +9,10 @@ const FILES = {
   move: require('../../assets/sounds/move.wav'),
   capture: require('../../assets/sounds/capture.wav'),
   win: require('../../assets/sounds/win.wav'),
+  party: require('../../assets/sounds/party.wav'),
+  lose: require('../../assets/sounds/lose.wav'),
+  rival: require('../../assets/sounds/rival.wav'),
+  draw: require('../../assets/sounds/draw.wav'),
 };
 export type SoundName = keyof typeof FILES;
 

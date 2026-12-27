@@ -124,6 +124,10 @@ interface GameCounts {
 export const describeRecord = ({ wins, losses, draws }: GameCounts): string =>
   wins + losses + draws === 0 ? '還沒下過' : `${wins} 勝 ${losses} 敗 ${draws} 和`;
 
+/** 「2 勝 1 敗」, and how many draws once there was one */
+export const describeTally = ({ wins, losses, draws }: GameCounts): string =>
+  `${wins} 勝 ${losses} 敗${draws > 0 ? ` ${draws} 和` : ''}`;
+
 /** How a past game went: 贏, 輸 or 和 for one person, and who won when several played */
 type Outcome = Pick<PastGame, 'ownColor' | 'outcome' | 'winnerColor'>;
 export function describeOutcome({ ownColor, outcome, winnerColor }: Outcome): string {

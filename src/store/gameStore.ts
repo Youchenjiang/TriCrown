@@ -19,6 +19,8 @@ import {
   textToGame,
   textToPastGames,
 } from './pastGames';
+import { Outcome, outcomesOf, useScores } from './scoreStore';
+import { SPEEDS } from '../ui/playbackSpeed';
 import { deserializeGame, serializeGame } from './savedGame';
 import {
   Player,
@@ -147,6 +149,9 @@ interface GameState {
   /** Marks on the pieces, for people who cannot tell the colours apart */
   marksSides: boolean;
   setMarksSides: (marksSides: boolean) => void;
+  /** One of `SPEEDS`, for looking back at finished games */
+  playbackSpeed: number;
+  setPlaybackSpeed: (speed: number) => void;
   pace: Pace;
   setPace: (pace: Pace) => void;
   /** Modes whose short introduction has been shown */
@@ -243,6 +248,21 @@ export function areAllOut({ match, seats }: Pick<GameState, 'match' | 'seats'>):
   });
 }
 
+/** What it was for each player; null for whoever was still in it when the others left */
+export function outcomesOfMatch(match: Match, seats: Player[]): Outcome[] {
+  const factions = seats.map((_, player) => match.playerFactionMap[player]);
+  const isOut = factions.map(id => !!id && !match.activeFactions.includes(id));
+  if (match.status !== 'ended') return isOut.map(out => (out ? 'loss' : null));
+  return outcomesOf(match.winner === null ? null : factions.indexOf(match.winner), isOut);
+}
+
+type AtTable = Pick<GameState, 'match' | 'seats' | 'matchTeamsUp' | 'matchCheat'>;
+/** Games with the same one are counted together */
+export const darkChessTable = ({ match, seats, matchTeamsUp, matchCheat }: AtTable): string =>
+  [match?.mode.id, ...seats, matchTeamsUp && 'team', matchCheat && 'cheat']
+    .filter(Boolean)
+    .join('|');
+
 function think(
   match: Match,
   history: Match[],
@@ -266,7 +286,7 @@ function remember(key: string, value: string | null): void {
 export const useGameStore = create<GameState>((set, get) => {
   const saveSettings = () => {
     const { others, teamsUp, cheats, cheat } = get();
-    const { sounds, vibrates, marksSides, pace, introducedModeIds } = get();
+    const { sounds, vibrates, marksSides, pace, playbackSpeed, introducedModeIds } = get();
     remember(
       SETTINGS_KEY,
       JSON.stringify({
@@ -277,6 +297,7 @@ export const useGameStore = create<GameState>((set, get) => {
         sounds,
         vibrates,
         marksSides,
+        playbackSpeed,
         pace,
         introducedModeIds,
       })
@@ -314,10 +335,14 @@ export const useGameStore = create<GameState>((set, get) => {
     );
   };
 
-  /** Add the game being played to the past games, in place of the oldest */
+  /** Add the decided game to the score and to the past games, in place of the oldest */
   const keepGame = () => {
     const { match, history, seats, matchTeamsUp, matchCheat, pastGames, gameId } = get();
     if (!match) return;
+    // The phone that opened a room counts for everybody in it
+    if (!get().isApart) {
+      useScores.getState().count(darkChessTable(get()), outcomesOfMatch(match, seats));
+    }
     const endedAt = Date.now();
     const game = summarizeGame(match, {
       id: `${endedAt}-${gameId}`,
@@ -431,6 +456,7 @@ export const useGameStore = create<GameState>((set, get) => {
     sounds: true,
     vibrates: true,
     marksSides: false,
+    playbackSpeed: 1,
     pace: 'normal',
     introducedModeIds: [],
     records: {},
@@ -478,6 +504,10 @@ export const useGameStore = create<GameState>((set, get) => {
       set({ pace });
       saveSettings();
     },
+    setPlaybackSpeed: playbackSpeed => {
+      set({ playbackSpeed });
+      saveSettings();
+    },
     setMarksSides: marksSides => {
       set({ marksSides });
       saveSettings();
@@ -506,6 +536,7 @@ export const useGameStore = create<GameState>((set, get) => {
             sounds: saved.sounds !== false,
             vibrates: saved.vibrates !== false,
             marksSides: saved.marksSides === true,
+            playbackSpeed: SPEEDS.includes(saved.playbackSpeed) ? saved.playbackSpeed : 1,
             pace: ['slow', 'normal', 'fast'].includes(saved.pace) ? saved.pace : 'normal',
             introducedModeIds: Array.isArray(saved.introducedModeIds)
               ? saved.introducedModeIds

@@ -14,11 +14,13 @@ import {
   findPersonToAct,
   findUndoStep,
   isTimely,
+  outcomesOfPlay,
   readSentAction,
   seatsAtTable,
   variantAtTable,
   playToText,
   summarizePlay,
+  tableOf,
   textToPlay,
 } from './play';
 import {
@@ -31,6 +33,7 @@ import {
   playersAt,
   readOthers,
 } from './seats';
+import { useScores } from './scoreStore';
 import { recall, remember } from './storage';
 
 /** Results of one person's games against computers */
@@ -163,8 +166,12 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     remember(playKey(game.id), game.engine.result(play.state) ? null : playToText(game, play));
   };
 
-  /** Add a game to the past ones, in place of the oldest */
+  /** Add a decided game to the score and to the past ones, in place of the oldest */
   const keep = (game: AnyGame, play: Play) => {
+    // The phone that opened a room counts for everybody in it
+    if (get().apart?.play.id !== play.id) {
+      useScores.getState().count(tableOf(play), outcomesOfPlay(game, play));
+    }
     const endedAt = Date.now();
     const past = summarizePlay(game, play, `${endedAt}-${play.id}`, endedAt);
     const { pastPlays } = get();

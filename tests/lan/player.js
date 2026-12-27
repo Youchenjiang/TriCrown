@@ -88,6 +88,7 @@ const { useBoardGames } = require('../../src/store/boardGames.ts');
 const { findComputerToAct, findPersonToAct } = require('../../src/store/play.ts');
 const { isComputer, playsHere } = require('../../src/store/seats.ts');
 const { useGameStore } = require('../../src/store/gameStore.ts');
+const { useScores } = require('../../src/store/scoreStore.ts');
 const { isPaused, useOnlineStore } = require('../../src/store/onlineStore.ts');
 
 const game = () => useGameStore.getState();
@@ -196,12 +197,15 @@ const showNow = () => {
       isEnded: findGame(apart.play.gameId).engine.result(apart.play.state) !== null,
     },
     pastGames: pastGames.length + pastPlays.length,
+    score: useScores.getState().room,
+    ownScore: useScores.getState().own,
   });
   playOn();
 };
 useGameStore.subscribe(show);
 useBoardGames.subscribe(show);
 useOnlineStore.subscribe(show);
+useScores.subscribe(show);
 
 const orders = {
   open: ({ gameId, table, variant }) => {

@@ -4,7 +4,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
-import { Pace, areAllOut, findUndoIndex, useGameStore } from '../store/gameStore';
+import { Pace, areAllOut, darkChessTable, findUndoIndex, useGameStore } from '../store/gameStore';
+import { ownScore, useScores } from '../store/scoreStore';
 import { isComputer, playsHere } from '../store/seats';
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
@@ -16,6 +17,7 @@ import { PlayerStrip } from '../components/PlayerStrip';
 import { Replay } from '../components/Replay';
 import { ResultDialog } from '../components/ResultDialog';
 import { RestartDialog } from '../components/RestartDialog';
+import { RoundBanner } from '../components/RoundBanner';
 import { RulesDialog } from '../components/RulesDialog';
 import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
@@ -32,19 +34,19 @@ import {
   describeSuggestion,
   errorMessage,
   factionName,
+  findPlayerByFaction,
   getPlayerFaction,
   getPlayerNames,
   isCountNear,
 } from '../ui/labels';
+import { endingOf } from '../ui/endings';
 import { playSound } from '../ui/sounds';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
 
 /** Long enough to follow the last move before the computer answers */
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
-/** After the last piece has landed */
-const WIN_SOUND_DELAY_MS = 550;
-/** The winning pieces bounce before the result covers the board */
-const RESULT_DELAY_MS = 1500;
+/** The winning pieces bounce before the end is acted out over the board */
+const ENDING_DELAY_MS = 1100;
 const UNDO_OFF_AFTER_FLIP = '翻棋不能悔棋';
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
@@ -73,8 +75,18 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [notice, setNotice] = useState<string | null>(null);
   const [watchedGameId, setWatchedGameId] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
+  /** A game that was over when this screen opened, whose end is no news */
+  const oldGameId = useRef(match?.status === 'ended' ? gameId : null);
   /** Looking back at the finished game, instead of at its result */
   const [isReviewing, setIsReviewing] = useState(false);
+
+  const tableId = useGameStore(darkChessTable);
+  const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
+
+  /** The game this screen saw begin, and the one whose score at the start was told */
+  const freshGameId = useRef<number | null>(null);
+  if (match && !match.turnCount) freshGameId.current = gameId;
+  const [toldGameId, setToldGameId] = useState<number | null>(null);
 
   const isEnded = match?.status === 'ended';
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
@@ -129,13 +141,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     const event = describeEvent(match, history[history.length - 1], seats);
     if (event) setNotice(event);
 
-    // A short buzz when a piece is taken, a longer one when the game is over
-    if (!vibrates) return;
-    if (match.status === 'ended') Vibration.vibrate(120);
-    else if (match.lastAction?.captured) Vibration.vibrate(25);
+    // A short buzz when a piece is taken; the end has its own
+    if (vibrates && match.lastAction?.captured) Vibration.vibrate(25);
   }, [match, history, seats, vibrates]);
 
-  // Heard as the piece lands. Only a win on this phone is a reason to cheer.
+  // Heard as the piece lands
   const heardTurn = useRef(match?.turnCount ?? 0);
   useEffect(() => {
     const turn = match?.turnCount ?? 0;
@@ -143,20 +153,12 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     heardTurn.current = turn;
     if (!isNew || !sounds || !match?.lastAction) return;
     const { type } = match.lastAction;
-    const timers = [
-      setTimeout(
-        () => playSound(type),
-        landingTime(match.lastAction, match.mode.gridDimensions.cols)
-      ),
-    ];
-    const isWon =
-      match.winner !== null &&
-      seats.some(
-        (seat, player) => playsHere(seat) && match.playerFactionMap[player] === match.winner
-      );
-    if (isWon) timers.push(setTimeout(() => playSound('win'), WIN_SOUND_DELAY_MS));
-    return () => timers.forEach(clearTimeout);
-  }, [match, seats, sounds]);
+    const timer = setTimeout(
+      () => playSound(type),
+      landingTime(match.lastAction, match.mode.gridDimensions.cols)
+    );
+    return () => clearTimeout(timer);
+  }, [match, sounds]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
@@ -165,7 +167,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     setIsReviewing(false);
     setShowResult(false);
     if (!isEnded) return;
-    const timer = setTimeout(() => setShowResult(true), RESULT_DELAY_MS);
+    const timer = setTimeout(() => setShowResult(true), ENDING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isEnded, gameId]);
 
@@ -173,6 +175,8 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     return null;
   }
 
+  /** Left out when there is nobody to play again with */
+  const again = isApart ? room.again : rematch;
   const playerNames = getPlayerNames(seats);
   const outTitle = playerNames[0] === '你' ? '你出局了' : '玩家都出局了';
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
@@ -217,14 +221,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   if (isEnded && isReviewing) {
     return (
-      <Replay
-        game={{ match, history, seats, matchCheat }}
-        firstStep={history.length}
-        buttons={[
-          { icon: 'home', label: '選單', onPress: goHome },
-          ...(isApart ? [] : [{ icon: 'restart' as const, label: '再玩', onPress: rematch }]),
-        ]}
-      />
+      <>
+        <Replay
+          game={{ match, history, seats, matchCheat }}
+          firstStep={history.length}
+          buttons={[{ icon: 'home', label: '選單', onPress: goHome }]}
+          again={again && { onPress: again, isWaiting: isApart && room.isWaiting }}
+        />
+        {room.dialog}
+      </>
     );
   }
 
@@ -279,7 +284,13 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       </View>
 
-      <PlayerStrip match={match} playerNames={playerNames} onShow={setShownSideId} />
+      <PlayerStrip
+        seats={seats}
+        match={match}
+        playerNames={playerNames}
+        tallies={tallies}
+        onShow={setShownSideId}
+      />
       <StatusLine
         lead={hasRoomForTurn ? `輪到${turnName}` : undefined}
         text={hint}
@@ -298,6 +309,15 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         />
       </View>
 
+      {tallies && freshGameId.current === gameId && toldGameId !== gameId && !isIntroUp && (
+        <RoundBanner
+          key={gameId}
+          names={playerNames}
+          seats={seats}
+          tallies={tallies}
+          onDone={() => setToldGameId(gameId)}
+        />
+      )}
       {notice && !error && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />
       )}
@@ -347,9 +367,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       {isEnded && showResult && (
         <ResultDialog
           match={match}
+          ending={endingOf(
+            seats,
+            match.winner === null ? null : findPlayerByFaction(match, match.winner),
+            seats.map((_, player) => getPlayerFaction(match, player)?.color)
+          )}
+          playsScene={oldGameId.current !== gameId}
+          seats={seats}
           playerNames={playerNames}
+          tallies={tallies}
           isCheat={matchCheat !== null}
-          onRematch={isApart ? room.again : rematch}
+          onRematch={again}
           isWaiting={isApart && room.isWaiting}
           onHome={goHome}
           onViewBoard={() => setIsReviewing(true)}

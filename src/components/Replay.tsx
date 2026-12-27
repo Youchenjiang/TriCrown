@@ -25,7 +25,12 @@ export const Replay: React.FC<PlaybackProps & { game: ReplayGame }> = ({ game, .
         const shown = history[step] ?? match;
         return (
           <>
-            <PlayerStrip match={shown} playerNames={playerNames} onShow={setShownSideId} />
+            <PlayerStrip
+              seats={seats}
+              match={shown}
+              playerNames={playerNames}
+              onShow={setShownSideId}
+            />
             <StatusLine
               lead={`${step}／${last} 步`}
               text={describeLastAction(shown, playerNames)}

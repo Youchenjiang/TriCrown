@@ -17,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, FACTION_INK } from '../../ui/theme';
+import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
 import { Point, findNearest, getDrawing } from './drawing';
 import { Move, State, findPathOf, findStops, sideOf, starOf } from './engine';
@@ -373,18 +374,19 @@ interface TravellingProps {
 /** Takes a piece along the way it went, hop by hop */
 const Travelling: React.FC<TravellingProps> = ({ path, unit, animates, children }) => {
   const hops = path.length - 1;
+  const speed = useLatestSpeed();
   const [progress] = useState(() => new Animated.Value(animates && hops > 0 ? 0 : 1));
 
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: Math.min(LONGEST_MOVE_MS, HOP_MS * (hops + 1)),
+      duration: Math.min(LONGEST_MOVE_MS, HOP_MS * (hops + 1)) / speed.current,
       easing: Easing.inOut(Easing.quad),
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
-  }, [progress, hops]);
+  }, [progress, hops, speed]);
 
   if (hops < 1) return <>{children}</>;
   const end = path[hops];

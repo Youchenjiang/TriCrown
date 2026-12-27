@@ -4,6 +4,7 @@
 
 import type { AnyGame } from '../games';
 import type { SideColor } from '../games/types';
+import { Outcome, outcomesOf } from './scoreStore';
 import { Change, applyChanges, findChanges } from './jsonChanges';
 import { Player, Seat, computersIn, isComputer, ownPlayer, playsHere, readPlayers } from './seats';
 
@@ -50,6 +51,17 @@ export const peopleIn = (seats: Player[]): number[] =>
 export const areAllOut = (game: AnyGame, { seats, state }: Play): boolean =>
   computersIn(seats).length > 0 &&
   peopleIn(seats).every(player => game.engine.isOut(state, player));
+
+/** What it was for each player; null for whoever was still in it when the others left */
+export function outcomesOfPlay({ engine }: AnyGame, { seats, state }: Play): Outcome[] {
+  const isOut = seats.map((_, player) => engine.isOut(state, player));
+  const result = engine.result(state);
+  return result ? outcomesOf(result.winner, isOut) : isOut.map(out => (out ? 'loss' : null));
+}
+
+/** Games with the same one are counted together */
+export const tableOf = ({ gameId, seats }: Pick<Play, 'gameId' | 'seats'>): string =>
+  [gameId, ...seats].join('|');
 
 /** The person whose turn it is; when several prepare at once, they take turns on this phone */
 export function findPersonToAct(game: AnyGame, { seats, state }: Play): number | null {

@@ -45,6 +45,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
         return (
           <>
             <PlayerCards
+              seats={play.seats}
               players={cardsOf(game, state, names, game.engine.playersToAct(state), setShownPlayer)}
             />
             <StatusLine

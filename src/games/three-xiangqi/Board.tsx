@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS } from '../../ui/theme';
+import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
 import { Disc } from './Disc';
 import {
@@ -248,6 +249,7 @@ const MovingPiece: React.FC<MovingPieceProps> = React.memo(
     const scale = useRef(new Animated.Value(1)).current;
     const drawn = useRef({ size, x, y });
     const [isMoving, setIsMoving] = useState(false);
+    const speed = useLatestSpeed();
 
     useEffect(() => {
       const from = drawn.current;
@@ -261,11 +263,11 @@ const MovingPiece: React.FC<MovingPieceProps> = React.memo(
       setIsMoving(true);
       Animated.timing(position, {
         toValue: { x, y },
-        duration: Math.min(180 + 30 * (distance / size), 360),
+        duration: Math.min(180 + 30 * (distance / size), 360) / speed.current,
         easing: Easing.inOut(Easing.quad),
         useNativeDriver: true,
       }).start(() => setIsMoving(false));
-    }, [position, size, x, y]);
+    }, [position, size, x, y, speed]);
 
     useEffect(() => {
       Animated.timing(scale, {

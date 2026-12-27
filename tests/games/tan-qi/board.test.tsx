@@ -1,9 +1,14 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/tan-qi';
 import { Action, State } from '../../../src/games/tan-qi/engine';
-import { layoutFor, layoutOfOwnPart } from '../../../src/games/tan-qi/layout';
+import {
+  layoutFor,
+  layoutOfOwnPart,
+  splitForChoosing,
+  zoomToOwnPart,
+} from '../../../src/games/tan-qi/layout';
 import { Shot, Spot } from '../../../src/games/tan-qi/physics';
 import { CIRCLES, TEAMS } from '../../../src/games/tan-qi/places';
 
@@ -70,6 +75,8 @@ function broughtNow() {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // Never answers, so that nothing changes behind a test's back
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(new Promise(() => {}));
   jest.clearAllMocks();
 });
 afterEach(() => jest.useRealTimers());
@@ -136,12 +143,49 @@ describe('Choosing the pieces', () => {
     expect(broughtNow()).toEqual(brought);
   });
 
-  it('should show the own pieces while the others choose, without buttons', () => {
-    const placed = engine.apply(start, 1, engine.legalActions(start, 1)[2]);
-    screen.rerender(board({ state: placed, player: null, viewer: 1 }));
+  it('should leave everything where it is while the others choose, and let nobody press', () => {
+    const brought = broughtNow();
+    const look = () => screen.getAllByTestId(/^(arena|member-.)$/).map(one => one.props.style);
+    const before = look();
+    const team = onAction.mock.calls[0][0];
+    screen.rerender(board({ state: engine.apply(start, 0, team), player: null }));
     expect(onHint).toHaveBeenLastCalledWith('等別人排好');
-    expect(screen.queryByText('開戰')).toBeNull();
-    expect(screen.getAllByLabelText('象')).toHaveLength(2);
+    expect(look()).toEqual(before);
+    fireEvent.press(screen.getByText('換一組'));
+    fireEvent.press(screen.getByText('開戰'));
+    pressKind(1);
+    carry(9, 0);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(look()).toEqual(before);
+    expect(brought).toEqual(OFFERED);
+  });
+
+  it('should open from the own part to the whole arena, and wait with the first pull', () => {
+    screen.rerender(board({ state: ready }));
+    drag(ready.spots[0]!, [0, 60])();
+    expect(onAction).not.toHaveBeenCalled();
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    drag(ready.spots[0]!, [0, 60])();
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each([
+  [340, 560],
+  [300, 390],
+  [600, 610],
+])('should begin to open with every piece where it was, at %s x %s', (width, height) => {
+  const own = layoutOfOwnPart(width, splitForChoosing(height).sandHeight);
+  const whole = layoutFor(width, height, 3, 0);
+  const { scale, translateX, translateY } = zoomToOwnPart(width, height, whole);
+  expect(whole.unit * scale).toBeCloseTo(own.unit);
+  CIRCLES.forEach(spot => {
+    const [x, y] = whole.toScreen(spot);
+    const [ownX, ownY] = own.toScreen(spot);
+    expect(width / 2 + (x - width / 2) * scale + translateX).toBeCloseTo(ownX);
+    expect(height / 2 + (y - height / 2) * scale + translateY).toBeCloseTo(ownY);
   });
 });
 

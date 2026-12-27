@@ -8,6 +8,7 @@ import net from 'net';
 import path from 'path';
 import type { Match, Piece } from '../../src/core/types';
 import type { Play } from '../../src/store/play';
+import type { Tally } from '../../src/store/scoreStore';
 
 interface Shown {
   online: {
@@ -36,6 +37,9 @@ interface Shown {
     isEnded: boolean;
   } | null;
   pastGames: number;
+  /** Games won and lost, by player: in the room, and on this phone alone */
+  score: Tally[] | null;
+  ownScore: unknown;
 }
 
 export class Phone {

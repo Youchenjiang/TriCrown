@@ -258,6 +258,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   store().setVibrates(false);
   expect(store().marksSides).toBe(false);
   store().setMarksSides(true);
+  store().setPlaybackSpeed(4);
   store().markIntroduced('classic');
   store().newMatch();
   store().flipPiece(3);
@@ -269,6 +270,7 @@ it('should bring back settings and the unfinished game after a relaunch', async 
   expect(store().others).toEqual(['hard', 'empty']);
   expect(store().vibrates).toBe(false);
   expect(store().marksSides).toBe(true);
+  expect(store().playbackSpeed).toBe(4);
   expect(store().introducedModeIds).toEqual(['classic']);
   expect(store().seats).toEqual(['you', 'hard']);
   expect(store().match).toEqual(played);

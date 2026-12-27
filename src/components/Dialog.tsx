@@ -10,23 +10,27 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   footer: React.ReactNode;
+  /** Shown first, all over the screen, in place of the card */
+  cover?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export const Dialog: React.FC<DialogProps> = ({ title, onClose, footer, children }) => (
+export const Dialog: React.FC<DialogProps> = ({ title, onClose, footer, cover, children }) => (
   <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={styles.backdrop}>
-      <View style={styles.card} accessibilityViewIsModal>
-        <Text
-          maxFontSizeMultiplier={MAX_READING_SCALE}
-          accessibilityRole="header"
-          style={styles.title}
-        >
-          {title}
-        </Text>
-        {children && <ScrollView style={styles.body}>{children}</ScrollView>}
-        <View style={styles.footer}>{footer}</View>
-      </View>
+      {cover ?? (
+        <View style={styles.card} accessibilityViewIsModal>
+          <Text
+            maxFontSizeMultiplier={MAX_READING_SCALE}
+            accessibilityRole="header"
+            style={styles.title}
+          >
+            {title}
+          </Text>
+          {children && <ScrollView style={styles.body}>{children}</ScrollView>}
+          <View style={styles.footer}>{footer}</View>
+        </View>
+      )}
     </View>
   </Modal>
 );

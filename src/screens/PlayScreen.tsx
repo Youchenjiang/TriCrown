@@ -2,7 +2,7 @@
  * PlayScreen - The board of any game that plugs in, with its players, turns and buttons
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
 import type { AnyGame } from '../games';
 import { GameRulesDialog } from '../components/GameRulesDialog';
@@ -16,6 +16,7 @@ import { PlayerCards } from '../components/PlayerCards';
 import { RestartDialog } from '../components/RestartDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
+import { RoundBanner } from '../components/RoundBanner';
 import { useRoom } from '../components/useRoom';
 import { currentPlay, useBoardGames } from '../store/boardGames';
 import { Pace, useGameStore } from '../store/gameStore';
@@ -27,20 +28,22 @@ import {
   findRecent,
   findUndoStep,
   peopleIn,
+  tableOf,
 } from '../store/play';
+import { ownScore, useScores } from '../store/scoreStore';
 import { playsHere } from '../store/seats';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
 import { factionName, getPlayerNames } from '../ui/labels';
+import { endingOf } from '../ui/endings';
 import { playSound } from '../ui/sounds';
 
 /** Long enough to follow the last move before a computer answers */
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
 /** The part of that between two actions of one player, such as a throw and the moves after it */
 const SAME_PLAYER_PART = 0.6;
-/** When the piece of a move has landed, and when everything of the last one is over */
+/** When the piece of a move has landed, and how long the last position is seen */
 const LANDING_MS = 200;
-const WIN_SOUND_DELAY_MS = 550;
-const RESULT_DELAY_MS = 1500;
+const ENDING_DELAY_MS = 1100;
 /** People who pass the phone see what their own move did before the board is covered */
 const COVER_DELAY_MS = 1200;
 
@@ -62,16 +65,20 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
   const { sounds, vibrates } = useGameStore();
   const [shownSteps, setShownSteps] = useState(steps.length);
   const seenSteps = useRef(steps.length);
+  const showing = useMemo(() => {
+    const step = steps[steps.length - 1];
+    if (!game.showingOf || !step || step.action === null) return null;
+    return game.showingOf(step.before, step.player, step.action, playsHere(seats[step.player]));
+    // Only a new step is news
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [steps]);
   useEffect(() => {
     const isNew = steps.length === seenSteps.current + 1;
     seenSteps.current = steps.length;
-    const step = steps[steps.length - 1];
-    if (!game.showingOf || !isNew || step.action === null) {
+    if (!showing || !isNew) {
       setShownSteps(steps.length);
       return;
     }
-    const isByHand = playsHere(seats[step.player]);
-    const showing = game.showingOf(step.before, step.player, step.action, isByHand);
     const timers = showing.sounds.map(({ at, sound }) =>
       setTimeout(() => {
         if (sounds) playSound(sound);
@@ -83,7 +90,8 @@ function useShowing(game: AnyGame, { seats, steps }: Play): boolean {
     // Only a new step is news
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steps]);
-  return !!game.showingOf && steps.length > shownSteps;
+  // What takes no time must not blink: the words around the board would be gone for a moment
+  return showing !== null && showing.ms > 0 && steps.length > shownSteps;
 }
 
 /** One game from its start to its end; a new game gets a new table */
@@ -98,7 +106,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const { seats, state, steps } = shown;
   const { suggestion, act, rematch, playComputerTurn, undo, suggest, apart } = useBoardGames();
   const { sounds, vibrates, pace, introducedModeIds, markIntroduced } = useGameStore();
-  const { area, onLayout } = useBoardArea();
+  const { area, isMeasured, onLayout } = useBoardArea();
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
@@ -106,6 +114,8 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const [boardHint, setBoardHint] = useState<string | null>(null);
   const [watchesOn, setWatchesOn] = useState(false);
   const [showResult, setShowResult] = useState(false);
+  /** Over when this table opened, so its end is no news */
+  const [wasOver] = useState(() => engine.result(play.state) !== null);
   /** Looking back at the finished game, instead of at its result */
   const [isReviewing, setIsReviewing] = useState(false);
 
@@ -118,6 +128,14 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
   const isApart = apart?.play.id === play.id;
+  const tallies = useScores(({ own, room: shared }) =>
+    isApart ? shared : ownScore(own, tableOf(play))
+  );
+  // Who won is no news before the board has shown it
+  const knownTallies = useRef(tallies);
+  if (!isShowing) knownTallies.current = tallies;
+  /** This table saw the game begin, and the score is still to be told */
+  const [isFresh, setIsFresh] = useState(play.steps.length === 0);
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
   const isHeldUp = heldUp !== null;
@@ -185,16 +203,11 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     );
     if (gone.length > 0) setNotice(gone.join('，'));
 
-    if (vibrates && isEnded) Vibration.vibrate(120);
-    else if (vibrates && sound === 'capture' && !game.showingOf) Vibration.vibrate(25);
-    if (!sounds) return;
+    if (vibrates && sound === 'capture' && !game.showingOf) Vibration.vibrate(25);
     // What takes its time was heard while it was shown
-    const timers = game.showingOf ? [] : [setTimeout(() => playSound(sound), LANDING_MS)];
-    // A computer's win is no reason to cheer
-    if (result && result.winner !== null && people.includes(result.winner)) {
-      timers.push(setTimeout(() => playSound('win'), WIN_SOUND_DELAY_MS));
-    }
-    return () => timers.forEach(clearTimeout);
+    if (!sounds || game.showingOf) return;
+    const timer = setTimeout(() => playSound(sound), LANDING_MS);
+    return () => clearTimeout(timer);
     // Only a new position is news
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -202,24 +215,27 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   // Let the last move be seen before the result covers the board
   useEffect(() => {
     if (!isEnded) return;
-    const timer = setTimeout(() => setShowResult(true), RESULT_DELAY_MS);
+    const timer = setTimeout(() => setShowResult(true), ENDING_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isEnded]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
   const again = () => rematch(gameId);
+  /** Left out when there is nobody to play again with */
+  const next = isApart ? room.again : again;
 
   if (isEnded && isReviewing) {
     return (
-      <PlayReplay
-        game={game}
-        play={play}
-        firstStep={steps.length}
-        buttons={[
-          { icon: 'home', label: '選單', onPress: goHome },
-          ...(isApart ? [] : [{ icon: 'restart' as const, label: '再玩', onPress: again }]),
-        ]}
-      />
+      <>
+        <PlayReplay
+          game={game}
+          play={play}
+          firstStep={steps.length}
+          buttons={[{ icon: 'home', label: '選單', onPress: goHome }]}
+          again={next && { onPress: next, isWaiting: isApart && room.isWaiting }}
+        />
+        {room.dialog}
+      </>
     );
   }
 
@@ -328,13 +344,23 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         />
       ) : (
         <>
-          <PlayerCards players={cardsOf(game, view, names, acting, setShownPlayer)} />
+          <PlayerCards
+            seats={seats}
+            players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
+              ...card,
+              tally: knownTallies.current?.[player],
+            }))}
+          />
           <StatusLine
             lead={hasRoomForTurn ? `輪到${turn}` : undefined}
             text={hint}
             spoken={spoken}
           />
-          <View testID="board-area" style={gameStyles.boardArea} onLayout={onLayout}>
+          <View
+            testID="board-area"
+            style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
+            onLayout={onLayout}
+          >
             <game.Board
               {...area}
               state={isShowing ? engine.viewFor(play.state, viewer) : view}
@@ -349,6 +375,14 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         </>
       )}
 
+      {tallies && isFresh && !isIntroUp && !isCovered && (
+        <RoundBanner
+          names={names}
+          seats={seats}
+          tallies={tallies}
+          onDone={() => setIsFresh(false)}
+        />
+      )}
       {notice && !isAskingToWatch && !isEnded && (
         <Toast message={notice} onDismiss={dismissNotice} />
       )}
@@ -388,12 +422,20 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           onClose={() => setShowRules(false)}
         />
       )}
-      {showResult && (
+      {showResult && result && (
         <PlayResultDialog
           game={game}
           state={state}
+          ending={endingOf(
+            seats,
+            result.winner,
+            seats.map((_, player) => game.describePlayer(state, player).color)
+          )}
+          playsScene={!wasOver}
+          seats={seats}
           playerNames={names}
-          onRematch={isApart ? room.again : again}
+          tallies={tallies}
+          onRematch={next}
           isWaiting={isApart && room.isWaiting}
           onHome={goHome}
           onViewBoard={() => setIsReviewing(true)}

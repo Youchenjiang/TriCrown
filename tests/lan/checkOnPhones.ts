@@ -7,6 +7,7 @@
 import { findGame } from '../../src/games';
 import type { Match } from '../../src/core/types';
 import { Play, showPlayTo, textToPlay } from '../../src/store/play';
+import { countGames } from '../../src/store/scoreStore';
 import {
   Phone,
   checkNothingLeaked,
@@ -68,6 +69,17 @@ async function expectNoSecrets(heard: string, host: Phone, guest: Phone, gameId:
   }
 }
 
+/** The same on every phone, whoever is who there, and what each one's own player has so far */
+async function expectSameScore(everybody: Phone[], games: number) {
+  const [host] = everybody;
+  await until(() => everybody.every(({ last }) => countGames(last!.score) === games));
+  everybody.forEach(({ last }) => {
+    expect(last!.score).toEqual(host.last!.score);
+    expect(last!.ownScore).toBeNull(); // Not mixed up with games on this phone alone
+  });
+  return everybody.map(({ last, seats }) => last!.score![seats.indexOf('you')]);
+}
+
 export function checkOnPhones(gameId: string): void {
   jest.setTimeout(90_000);
   afterEach(hangUp);
@@ -98,6 +110,8 @@ export function checkOnPhones(gameId: string): void {
     await until(() => everybody.every(hasEnded), 60_000);
     await expectSameGame(host, guests, gameId);
     await until(() => everybody.every(({ last }) => last!.pastGames === 1));
+    const scores = await expectSameScore(everybody, 1);
+    expect(scores.filter(({ wins }) => wins === 1).length).toBeLessThan(2);
     for (const [i, wire] of wires.entries()) {
       await expectNoSecrets(wire.heard, host, guests[i], gameId);
     }
@@ -114,6 +128,8 @@ export function checkOnPhones(gameId: string): void {
       const next = everybody.map(phone => phone.seats.indexOf('you'));
       expect(next).toEqual(places.map(place => (place + 2) % 3)); // Somebody else begins
     }
+    // Everybody keeps what they had, also in another place
+    expect(await expectSameScore(everybody, 1)).toEqual(scores);
   });
 
   if (findGame(gameId)?.playerCounts.includes(2)) {
@@ -123,11 +139,19 @@ export function checkOnPhones(gameId: string): void {
       await letPlay([host, guest], true);
       await until(() => hasEnded(host) && hasEnded(guest), 60_000);
       await expectSameGame(host, [guest], gameId);
-      await letPlay([host, guest], false);
+      const both = [host, guest];
+      const scores = await expectSameScore(both, 1);
+      await letPlay(both, false);
       await guest.tell({ do: 'again' });
       await host.tell({ do: 'again' });
       await until(() => !hasEnded(host) && !hasEnded(guest));
       expect(guest.seats.indexOf('you')).toBe(1 - place);
+      expect(await expectSameScore(both, 1)).toEqual(scores);
+      await letPlay(both, true);
+      await until(() => both.every(hasEnded), 60_000);
+      const now = await expectSameScore(both, 2);
+      expect(now[0].wins).toBe(now[1].losses);
+      expect(now[0].losses).toBe(now[1].wins);
     });
   }
 
@@ -177,5 +201,6 @@ export function checkOnPhones(gameId: string): void {
     await host.tell({ do: 'again' });
     await until(() => !hasEnded(host));
     expect([...host.seats].sort()).toEqual(['friend', 'normal', 'you']);
+    expect(host.last!.score).toBeNull(); // Another opponent, so it begins anew
   });
 }

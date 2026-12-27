@@ -4,11 +4,14 @@
  */
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { FactionColor } from '../core/types';
-import { factionName } from '../ui/labels';
+import { Player, isComputer } from '../store/seats';
+import type { Tally } from '../store/scoreStore';
+import { describeTally, factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
+import { BOT_ICONS } from './SeatView';
 
 export interface PlayerCardItem {
   /** Null while the side is not decided */
@@ -20,6 +23,8 @@ export interface PlayerCardItem {
   spoken?: string;
   isTurn: boolean;
   isOut: boolean;
+  /** Games won and lost before this one, from the second in a row on */
+  tally?: Tally;
   /** Said beside the number while it counts */
   leads?: boolean;
   /** What a press shows, for screen readers, and the press itself */
@@ -30,14 +35,26 @@ export interface PlayerCardItem {
 /** Heights at normal text size: fixed, so that no word that appears moves the board */
 const NAME_ROW = 25;
 const COUNT_ROW = 21;
+/** Below this width the picture of a computer stands for the word too */
+const NARROW_SCREEN = 375;
+const CROWN = require('../../assets/endings/crown.png');
 
-export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }) => {
-  const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
+interface PlayerCardsProps {
+  players: PlayerCardItem[];
+  /** Who plays: a computer shows its level */
+  seats: Player[];
+}
+
+export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats }) => {
+  const screen = useWindowDimensions();
+  const isNarrow = screen.width < NARROW_SCREEN;
+  const scale = Math.min(screen.fontScale, MAX_FONT_SCALE);
   const height = Math.round(NAME_ROW * scale) + Math.round(COUNT_ROW * scale) + 8;
   return (
     <View style={styles.strip}>
       {players.map((player, index) => {
-        const { color, name, text, spoken, isTurn, isOut, leads, hint, onPress } = player;
+        const { color, name, text, spoken, isTurn, isOut, tally, leads, hint, onPress } = player;
+        const seat = seats[index];
         const ink = color ? FACTION_INK[color] : COLORS.textMuted;
         const side = color ? factionName(color) : '未定';
         return (
@@ -46,7 +63,12 @@ export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }
             testID={`player-${index}`}
             accessible
             accessibilityRole={onPress ? 'button' : undefined}
-            accessibilityLabel={[side, name, isOut ? '出局' : (spoken ?? text)]
+            accessibilityLabel={[
+              side,
+              name,
+              isOut ? '出局' : (spoken ?? text),
+              tally && describeTally(tally),
+            ]
               .filter(part => part?.trim())
               .join('，')}
             accessibilityHint={onPress && hint}
@@ -69,15 +91,18 @@ export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }
               >
                 {side}
               </Text>
+              {isComputer(seat) && (
+                <Icon name={BOT_ICONS[seat]} size={15} color={isTurn ? '#FFFFFF' : COLORS.accent} />
+              )}
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 {...ONE_LINE}
                 style={[styles.name, isTurn && styles.onInk]}
               >
-                {name}
+                {isNarrow && isComputer(seat) ? name.replace('電腦', '') : name}
               </Text>
             </View>
-            {(isOut || !!text.trim() || leads || onPress) && (
+            {(isOut || !!text.trim() || leads || tally || onPress) && (
               <View style={[styles.row, { height: Math.round(COUNT_ROW * scale) }]}>
                 <Text
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -94,6 +119,18 @@ export const PlayerCards: React.FC<{ players: PlayerCardItem[] }> = ({ players }
                   >
                     領先
                   </Text>
+                )}
+                {tally && !leads && (
+                  <View style={styles.wins}>
+                    <Image source={CROWN} fadeDuration={0} style={styles.crown} />
+                    <Text
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                      {...ONE_LINE}
+                      style={[styles.left, isTurn && styles.onInk]}
+                    >
+                      {tally.wins}
+                    </Text>
+                  </View>
                 )}
                 {onPress && (
                   // There is more to see behind the card
@@ -124,5 +161,7 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
   left: { fontSize: 14, color: COLORS.text },
   leads: { flexShrink: 1, fontSize: 12.5, color: COLORS.warning, fontWeight: 'bold' },
+  wins: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 4 },
+  crown: { width: 16, height: 11 },
   onInk: { color: '#FFFFFF' },
 });
