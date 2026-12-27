@@ -34,6 +34,22 @@ interface Held {
   by: Spot;
 }
 
+/** Between two kinds in the tray, in dp */
+const TRAY_GAP = 5;
+
+/** A finger that came down on the tray */
+interface Reach {
+  /** Where the board begins on the page, once that is known */
+  origin: Spot | null;
+  finger: Spot;
+}
+
+/** A kind on its way from the tray, and where the finger is on the board */
+interface Carried {
+  kind: number;
+  at: Spot;
+}
+
 export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   state,
   player,
@@ -56,6 +72,8 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   const [team, setTeam] = useState<Team>(chosen);
   const [offer, setOffer] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
+  /** A kind that was chosen before the piece it is to replace */
+  const [wanted, setWanted] = useState<number | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
   const holding = useRef<Held | null>(null);
@@ -63,19 +81,25 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
     holding.current = next;
     setHeld(next);
   };
+  const board = useRef<View>(null);
+  const reach = useRef<Reach | null>(null);
+  const [carried, setCarried] = useState<Carried | null>(null);
 
-  const kindNow = picked === null ? null : team[picked][1];
+  const kindNow = picked === null ? wanted : team[picked][1];
   const hint = isWaiting
     ? '等別人排好'
     : (note ??
       (kindNow === null
         ? '點棋子，換兵種或換位置'
-        : `${UNITS[kindNow].word}：${UNITS[kindNow].skill}`));
+        : wanted !== null
+          ? `點要換成${UNITS[wanted].word}的棋子`
+          : `${UNITS[kindNow].word}：${UNITS[kindNow].skill}`));
   useEffect(() => onHint(hint), [hint, onHint]);
 
   const bring = (next: Team) => {
     setTeam(next);
     setPicked(null);
+    setWanted(null);
     setNote(null);
   };
   // The hint button offers one of the ready-made ones
@@ -103,6 +127,21 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
     return distances[nearest] <= NEAR ? nearest : null;
   };
 
+  const memberAt = (spot: Spot): number => {
+    const at = circleAt(spot, true);
+    return team.findIndex(([place]) => place === at);
+  };
+  const replace = (member: number, kind: number) => {
+    setTeam(team.map(([at, old], i) => [at, i === member ? kind : old] as Team[number]));
+    setNote(null);
+  };
+  /** Says so when no more of that kind can come */
+  const isFull = (kind: number): boolean => {
+    const isMost = countKind(team, kind) >= MOST_OF_A_KIND;
+    if (isMost) setNote(`${UNITS[kind].word}最多帶 ${MOST_OF_A_KIND} 顆`);
+    return isMost;
+  };
+
   const start = ({
     nativeEvent: { locationX, locationY, pageX, pageY },
   }: GestureResponderEvent) => {
@@ -123,7 +162,9 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
     hold(null);
     if (!now) return;
     const { member, by } = now;
+    setWanted(null);
     if (Math.abs(by[0]) + Math.abs(by[1]) < TAP) {
+      if (wanted !== null && wanted !== team[member][1]) return replace(member, wanted);
       setPicked(picked === member ? null : member);
       setNote(null);
       return;
@@ -134,19 +175,57 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
     setPicked(null);
   };
 
-  const swapFor = (kind: number) => {
-    if (picked === null) setNote('先點沙場上的棋子');
-    else if (kind === kindNow) setPicked(null);
-    else if (countKind(team, kind) >= MOST_OF_A_KIND)
-      setNote(`${UNITS[kind].word}最多帶 ${MOST_OF_A_KIND} 顆`);
+  /** Either the kind or the piece can be tapped first */
+  const chooseKind = (kind: number) => {
+    if (kind === kindNow) {
+      setPicked(null);
+      setWanted(null);
+      setNote(null);
+    } else if (isFull(kind)) setWanted(null);
+    else if (picked !== null) replace(picked, kind);
     else {
-      setTeam(team.map(([at, old], i) => [at, i === picked ? kind : old] as Team[number]));
+      setWanted(kind);
       setNote(null);
     }
+  };
+
+  // Or a kind is carried from the tray to the piece it is to replace
+  const trayWidth = Math.min(width, 440);
+  const touchTray = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+    const now: Reach = { origin: null, finger: [pageX, pageY] };
+    reach.current = now;
+    board.current?.measure((_x, _y, _width, _height, left, top) => (now.origin = [left, top]));
+    return false; // It may still be a tap
+  };
+  const isCarrying = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
+    const now = reach.current;
+    if (isWaiting || !now?.origin) return false;
+    return Math.abs(pageX - now.finger[0]) + Math.abs(pageY - now.finger[1]) >= TAP;
+  };
+  const onBoard = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent): Spot => {
+    const [left, top] = reach.current!.origin!;
+    return [pageX - left, pageY - top];
+  };
+  const takeKind = (event: GestureResponderEvent) => {
+    const { origin, finger } = reach.current!;
+    const inTray = finger[0] - origin![0] - (width - trayWidth) / 2;
+    const kind = Math.floor((inTray / (trayWidth + TRAY_GAP)) * UNITS.length);
+    setPicked(null);
+    setWanted(null);
+    if (UNITS[kind] && !isFull(kind)) {
+      setNote(null);
+      setCarried({ kind, at: onBoard(event) });
+    }
+  };
+  const dropKind = (event: GestureResponderEvent) => {
+    setCarried(null);
+    const member = memberAt(onBoard(event));
+    if (carried && member >= 0) replace(member, carried.kind);
   };
   const goOn = () => {
     chosen = team;
     setPicked(null);
+    setWanted(null);
     onAction({ team });
   };
   const offerNext = () => {
@@ -169,10 +248,17 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
     .sort((a, b) => a.spot[1] - b.spot[1])
     .sort((a, b) => Number(a.member === held?.member) - Number(b.member === held?.member));
 
-  const trayWidth = Math.min(width, 440);
+  /** Whether a piece stands out: chosen itself, or one the chosen kind can replace */
+  const isRinged = (member: number, kind: number) =>
+    carried
+      ? member === memberAt(carried.at)
+      : wanted === null
+        ? picked === member
+        : wanted !== kind;
+
   const trayUnit = Math.min((tray - 34) / 345, (trayWidth / SIZE - 8) / 300);
   return (
-    <View style={{ width, height }}>
+    <View ref={board} collapsable={false} style={{ width, height }}>
       <View
         testID="line-up"
         style={[{ width, height: sandHeight }, styles.sand, NO_SCROLLING]}
@@ -213,14 +299,29 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
                 accessibilityLabel={UNITS[kind].word}
                 style={[styles.piece, placeOf([x + dx, y + dy], unit)]}
               >
-                <Below {...look} ring={picked === member ? 'own' : null} />
+                <Below {...look} ring={isRinged(member, kind) ? 'own' : null} />
                 <Piece {...look} />
               </View>
             );
           })}
         </View>
       </View>
-      <View style={[styles.tray, { width: trayWidth, height: tray }, isWaiting && styles.waiting]}>
+      <View
+        testID="tray"
+        style={[
+          styles.tray,
+          { width: trayWidth, height: tray },
+          isWaiting && styles.waiting,
+          NO_SCROLLING,
+        ]}
+        onStartShouldSetResponderCapture={touchTray}
+        onMoveShouldSetResponderCapture={isCarrying}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={takeKind}
+        onResponderMove={event => carried && setCarried({ ...carried, at: onBoard(event) })}
+        onResponderRelease={dropKind}
+        onResponderTerminate={() => setCarried(null)}
+      >
         {UNITS.map(({ word, skill }, kind) => {
           const count = shown.filter(one => one.kind === kind).length;
           const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
@@ -231,10 +332,11 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
               accessibilityRole="button"
               accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
               disabled={isWaiting || undefined}
-              onPress={() => swapFor(kind)}
+              accessibilityState={{ selected: kindNow === kind }}
+              onPress={() => chooseKind(kind)}
               style={({ pressed }) => [
                 styles.kind,
-                kindNow === kind && styles.kindNow,
+                (carried?.kind ?? kindNow) === kind && styles.kindNow,
                 pressed && styles.pressed,
               ]}
             >
@@ -271,6 +373,19 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           style={styles.button}
         />
       </View>
+      {carried && (
+        <View
+          testID="carried"
+          pointerEvents="none"
+          // The figure is under the finger, not its base
+          style={[
+            styles.piece,
+            placeOf([carried.at[0], carried.at[1] + TALLEST * 0.3 * unit], unit),
+          ]}
+        >
+          <Piece kind={carried.kind} color={color} unit={unit} />
+        </View>
+      )}
     </View>
   );
 };
@@ -284,7 +399,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(122, 74, 33, 0.14)',
   },
   free: { borderColor: '#FFC21F' },
-  tray: { flexDirection: 'row', gap: 5, marginTop: GAP, alignSelf: 'center' },
+  tray: { flexDirection: 'row', gap: TRAY_GAP, marginTop: GAP, alignSelf: 'center' },
   waiting: { opacity: 0.4 },
   kind: {
     flex: 1,
