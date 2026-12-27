@@ -31,14 +31,16 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-Verify compliance with Dark Chess App Constitution principles:
+Verify compliance with the TriCrown Constitution principles:
 
 - **Framework**: Confirm React Native with Expo Managed Workflow and TypeScript usage
-- **Architecture**: Verify Clean Architecture separation (Game Core Logic vs UI Components)
-- **Testing**: Ensure Game Core Logic has 100% unit test coverage plan with Jest
-- **UI/UX**: Validate minimalist traditional Chinese aesthetic and 4x8 responsive grid
+- **Architecture**: Verify that rules stay in `src/core/` or `src/games/*/engine.ts`, apart from UI components
+- **Testing**: Ensure 100% unit test coverage of `src/core/`, and a test for every rule of any other game
+- **UI/UX**: Validate minimalist traditional Chinese aesthetic, few words, and a board that fits every screen
 - **Language**: Confirm English code/comments and Traditional Chinese UI text
-- **State Management**: Verify Zustand usage for game board state
+- **State Management**: Verify Zustand usage for game state
+- **Fair play**: Confirm hidden pieces never reach other phones, and no new server without the owner's approval
+- **Releases**: Confirm nothing is published without the owner's approval
 
 Any violations MUST be justified in the Complexity Tracking table below.
 

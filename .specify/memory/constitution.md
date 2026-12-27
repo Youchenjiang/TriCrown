@@ -1,69 +1,101 @@
 <!--
 Sync Impact Report:
-Version change: [TEMPLATE] → 1.0.0
-Modified principles: N/A (initial creation)
-Added sections: Core Principles (6 principles), Development Standards, Governance
-Removed sections: N/A
+Version change: 1.0.0 → 2.0.0 (approved by the project owner on 2026-12-28)
+Why MAJOR: the 4x8 board and tests next to their source files are no longer required; each was
+redefined.
+Modified principles:
+  - I: Android and the website come from the same code
+  - II: also covers src/games/*/engine.ts, which came after the first version
+  - III: 100% coverage stays for src/core/; every rule of the other games needs a test
+  - IV: every game has its own board; pictures before words
+Added principles: VII. Fair Play and Privacy, VIII. Releases
+Added sections: Rules and Documents
+Removed: the fixed 4x8 grid, tests next to their source files, UI/UX Guidelines (now in IV)
+Governance: the project owner approves, in place of a Tech Lead. The ratification date was corrected
+from 2025-01-27, a year before the repository began, to 2026-01-21.
+Impact on code and tests: none needed
 Templates requiring updates:
-  ✅ .specify/templates/plan-template.md - Updated Constitution Check section
-  ✅ .specify/templates/spec-template.md - Verified alignment
-  ✅ .specify/templates/tasks-template.md - Verified alignment
-Follow-up TODOs: None
+  ✅ .specify/templates/plan-template.md - Constitution Check
+  ✅ .specify/templates/spec-template.md - nothing to change
+  ⚠ .specify/templates/tasks-template.md - calls tests optional; for game rules, III says otherwise
+Follow-up TODOs: the note in tasks-template.md
 -->
 
-# Dark Chess App Constitution
+# TriCrown Constitution
 
 ## Core Principles
 
 ### I. React Native with Expo Framework
 
-The project MUST use React Native with Expo Managed Workflow for seamless Android/iOS deployment. TypeScript MUST be used strictly throughout the codebase. This ensures cross-platform compatibility, simplified deployment, and type safety across the entire application.
+The project MUST use React Native with the Expo Managed Workflow, and strict TypeScript throughout.
+Android and the website MUST be built from the same code. Code for one platform only MUST stay in
+files of its own, such as `*.web.ts`.
 
 ### II. Clean Architecture Separation
 
-The Game Core Logic MUST be completely separated from React UI Components. The core logic MUST be implemented as pure TypeScript with zero UI dependencies. This separation enables:
-- Independent testing of game rules without UI complexity
-- Reusability of game logic across different UI implementations
-- Clear boundaries between business logic and presentation layer
+The rules of every game MUST be separated from React UI components. `src/core/` and every
+`src/games/*/engine.ts` MUST be pure TypeScript with zero UI dependencies: from a position and an
+action they make a new position and leave the old one as it was. A new game MUST plug in through
+`src/games/types.ts`.
 
 ### III. Comprehensive Testing (NON-NEGOTIABLE)
 
-The Game Core Logic MUST achieve 100% unit test coverage using Jest. All game rules including piece hierarchy, movement validation, and capturing logic MUST be verified through automated tests. This is critical for a strategy game where rule correctness directly impacts gameplay integrity.
+- `src/core/` MUST keep 100% unit test coverage.
+- Every rule of every other game MUST be verified by an automated test, and whole games MUST be
+  played through by the computers.
+- Nothing is published while any test fails.
+
+Wrong rules spoil a strategy game, so they are what is tested first.
 
 ### IV. Minimalist Traditional Chinese Aesthetic
 
-The UI/UX MUST follow a minimalist aesthetic with traditional Chinese feel. Visual design MUST use wooden textures or simple colors. The game board MUST be responsive and implement a 4x8 grid layout. This ensures cultural authenticity while maintaining modern usability standards.
+The UI MUST be minimalist with a traditional Chinese feel: wooden textures or simple, muted colors.
+Each game has the board its rules ask for, and every board MUST fit the screen it is on. Pictures,
+pieces and marks come first. Words appear only where a player would otherwise be stuck, and as few
+as possible.
 
 ### V. Language Standards
 
-Code comments and git commit messages MUST be written in English. All user-facing application UI text MUST be displayed in Traditional Chinese (繁體中文). This separation ensures code maintainability for international developers while providing localized user experience.
+Code comments and git commit messages MUST be written in English. All text players see MUST be in
+Traditional Chinese (繁體中文).
 
 ### VI. State Management with Zustand
 
-Game board state MUST be managed using Zustand. This lightweight state management solution provides simplicity and performance suitable for mobile game state requirements.
+Game state MUST be managed using Zustand.
+
+### VII. Fair Play and Privacy
+
+- What a player hides MUST NOT be sent to another player's phone before the game has ended.
+- Computers MUST NOT look at hidden pieces, except where cheat mode says so.
+- Games run on the players' own devices. Adding a server or sending data elsewhere MUST be approved
+  by the project owner first.
+
+### VIII. Releases
+
+- The version number MUST be raised with `scripts/raise-version.js`, with what is new for players in
+  `CHANGELOG.md`.
+- Every public release of the Android file and every update of the website MUST be approved by the
+  project owner.
 
 ## Development Standards
 
 ### Code Quality
 
-- TypeScript strict mode MUST be enabled
-- All Game Core Logic functions MUST have corresponding unit tests
+- TypeScript strict mode MUST be enabled, and ESLint MUST pass
 - Code reviews MUST verify architecture separation compliance
-- UI components MUST NOT contain game rule logic
+- UI components MUST NOT contain game rules
 
 ### Testing Requirements
 
-- Game Core Logic: 100% unit test coverage required
-- UI Components: Integration tests for user interactions
-- Test files MUST be co-located with source files
-- Tests MUST run before any commit (pre-commit hooks recommended)
+- Tests live in `tests/`: `unit`, `games`, `integration`, `lan` and `native`
+- User interactions are covered by integration tests, and play between phones by `tests/lan`
+- Tests related to a change MUST run before it is pushed
+- All tests MUST pass before an Android file or the website is published
 
-### UI/UX Guidelines
+### Rules and Documents
 
-- Board layout: 4x8 grid (responsive)
-- Visual style: Minimalist with traditional Chinese elements
-- Color scheme: Wooden textures or simple, muted colors
-- Typography: Traditional Chinese fonts for UI text
+- `docs/RULES.md` holds the full rules of every game. A change to a rule MUST change the code, its
+  tests, the cards in the app and that document together
 
 ## Governance
 
@@ -71,8 +103,12 @@ This constitution supersedes all other development practices and guidelines. Ame
 - Documentation of the proposed change
 - Justification for the modification
 - Impact assessment on existing code and tests
-- Approval from Tech Lead
+- Approval from the project owner
 
-All pull requests and code reviews MUST verify compliance with these principles. Any violation MUST be addressed before merge. Complexity additions MUST be justified against simpler alternatives.
+Versions follow semantic versioning: MAJOR when a principle is removed or redefined, MINOR when one
+is added or widened, PATCH for wording.
 
-**Version**: 1.0.0 | **Ratified**: 2025-01-27 | **Last Amended**: 2025-01-27
+All pull requests and code reviews MUST verify compliance with these principles. Any violation MUST
+be addressed before merge. Complexity additions MUST be justified against simpler alternatives.
+
+**Version**: 2.0.0 | **Ratified**: 2026-01-21 | **Last Amended**: 2026-12-28
