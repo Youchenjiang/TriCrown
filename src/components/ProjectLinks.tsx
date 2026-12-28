@@ -43,5 +43,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: -14 },
   link: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12 },
   pressed: { backgroundColor: COLORS.pressed },
-  text: { fontSize: 14, textDecorationLine: 'underline', color: COLORS.textMuted },
+  text: { fontSize: 14, lineHeight: 20, textDecorationLine: 'underline', color: COLORS.textMuted },
 });

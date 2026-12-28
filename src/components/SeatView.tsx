@@ -24,8 +24,9 @@ export const BOT_ICONS: Record<ComputerLevel, IconName> = {
   normal: 'botNormal',
   hard: 'botHard',
 };
+const OTHER_ICONS = { you: 'person', friend: 'person', guest: 'phone', empty: 'plus' } as const;
 export const seatIcon = (seat: Seat): IconName =>
-  isComputer(seat) ? BOT_ICONS[seat] : seat === 'empty' ? 'plus' : 'person';
+  isComputer(seat) ? BOT_ICONS[seat] : OTHER_ICONS[seat];
 
 interface SeatViewProps {
   seat: Seat;
