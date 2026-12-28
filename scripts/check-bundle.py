@@ -49,9 +49,15 @@ def check(bundle, manifest, allowed, version):
 
     with zipfile.ZipFile(bundle) as files:
         libraries = [n for n in files.namelist() if n.endswith('.so')]
-        kinds = {n.split('/')[2] for n in libraries}
+        kinds = {}
+        for name in libraries:
+            kinds.setdefault(name.split('/')[2], set()).add(name.split('/')[-1])
         if 'arm64-v8a' not in kinds:
             problems.append('Has no code for 64-bit phones')
+        # Packages can bring more kinds than the app is built for, and it would not start on those
+        for kind, names in sorted(kinds.items()):
+            for name in sorted(kinds.get('arm64-v8a', names) - names):
+                problems.append(f'Would not start on {kind}: {name} is missing')
         for name in libraries:
             if name.split('/')[2] in ('arm64-v8a', 'x86_64') and page_size(files.read(name)) < PAGE:
                 problems.append(f'Does not fit memory pages of 16 KB: {name}')
