@@ -22,6 +22,8 @@ interface HomeScreenProps {
   onJoin: () => void;
   onPastGames: () => void;
   onSettings: () => void;
+  /** Make a computer of one's own; left out where that is not possible */
+  onOwnComputer?: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -31,6 +33,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onJoin,
   onPastGames,
   onSettings,
+  onOwnComputer,
 }) => {
   const { match } = useGameStore();
   const { width, height } = useWindowDimensions();
@@ -56,6 +59,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           >
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.joinText}>
               加入
+            </Text>
+          </Pressable>
+        )}
+        {onOwnComputer && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOwnComputer}
+            style={({ pressed }) => [styles.join, pressed && styles.pressed]}
+          >
+            <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.joinText}>
+              自訂電腦
             </Text>
           </Pressable>
         )}

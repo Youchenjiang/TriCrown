@@ -21,6 +21,7 @@ import { Play, seatsAtTable } from './src/store/play';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { JoinScreen } from './src/screens/JoinScreen';
+import { OwnComputerScreen } from './src/screens/OwnComputerScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { PlayTableScreen } from './src/screens/PlayTableScreen';
@@ -33,7 +34,16 @@ import { DARK_CHESS } from './src/ui/games';
 import { useIsLow } from './src/ui/gameLayout';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'replay' | 'settings';
+type Screen =
+  | 'home'
+  | 'table'
+  | 'waiting'
+  | 'join'
+  | 'game'
+  | 'past-games'
+  | 'replay'
+  | 'settings'
+  | 'own-computer';
 
 /** Where the way back leads, unless it is home */
 const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: 'table' };
@@ -160,6 +170,8 @@ export default function App() {
           )
         ) : screen === 'settings' ? (
           <SettingsScreen onHome={goHome} />
+        ) : screen === 'own-computer' && OwnComputerScreen ? (
+          <OwnComputerScreen onHome={goHome} />
         ) : (
           <HomeScreen
             onContinue={play}
@@ -170,6 +182,7 @@ export default function App() {
             onJoin={() => setScreen('join')}
             onPastGames={() => setScreen('past-games')}
             onSettings={() => setScreen('settings')}
+            onOwnComputer={OwnComputerScreen ? () => setScreen('own-computer') : undefined}
           />
         )}
       </SafeAreaView>

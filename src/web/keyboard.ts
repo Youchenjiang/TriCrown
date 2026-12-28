@@ -44,7 +44,9 @@ export function installKeyboard(): void {
     const step = STEPS[event.key];
     if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
     if (document.querySelector('[aria-modal="true"]')) return;
-    const cells = [...document.querySelectorAll(CELL)];
+    if (document.activeElement?.matches('input, textarea, select')) return;
+    // A board that is only looked at has nothing to walk to
+    const cells = [...document.querySelectorAll(CELL)].filter(cell => !cell.closest('[inert]'));
     if (cells.length === 0) return;
     const from = document.activeElement?.closest(CELL);
     const next = from
