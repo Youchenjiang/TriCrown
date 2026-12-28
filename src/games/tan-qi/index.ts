@@ -36,6 +36,7 @@ const game: GameDefinition<State, Action> = {
   // 2: everybody chooses which pieces to bring
   version: 2,
   hasSecrets: false,
+  turns: true,
 
   engine,
   chooseAction,

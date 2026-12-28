@@ -15,7 +15,15 @@ import { Aim } from './Aim';
 import { Arena, Fence } from './Arena';
 import { LEAST_PULL, State, isFenced, playerCountOf, radiusIn } from './engine';
 import { WIND_UP_MS, filmOf, leadOf } from './film';
-import { NO_SCROLLING, TALLEST, TILT, isFacingLeft, layoutFor, zoomToOwnPart } from './layout';
+import {
+  GRIP,
+  NO_SCROLLING,
+  TALLEST,
+  TILT,
+  isFacingLeft,
+  layoutFor,
+  zoomToOwnPart,
+} from './layout';
 import { Clouds, Moving, Rings, Showing } from './Moving';
 import { FULL_PULL, Shot, Spot } from './physics';
 import { Below, Piece, placeOf } from './Piece';
@@ -47,6 +55,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   suggestion,
   width,
   height,
+  isSideways = false,
   onAction,
   onHint,
   opens = false,
@@ -79,7 +88,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
     return () => animation.stop();
   }, [isOpen, isCalm, opening]);
   const zoom = useMemo(() => {
-    const { scale, translateX, translateY } = zoomToOwnPart(width, height, layout);
+    const { scale, translateX, translateY } = zoomToOwnPart(width, height, isSideways, layout);
     const from = (outputRange: [number, number]) =>
       opening.interpolate({ inputRange: [0, 1], outputRange });
     return [
@@ -87,7 +96,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
       { translateY: from([translateY, 0]) },
       { scale: from([scale, 1]) },
     ];
-  }, [opening, width, height, layout]);
+  }, [opening, width, height, isSideways, layout]);
 
   // Only what was just played is shown, not what an undo or a review brings back
   const seenCount = useRef(count);
@@ -141,6 +150,8 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   useEffect(() => {
     if (!canPull) hold(null);
   }, [canPull, count]);
+  // Whoever turns the phone while pulling did not aim at what is there now
+  useEffect(() => hold(null), [layout]);
 
   const strengthOf = (way: Spot) => {
     const part = Math.sqrt(way[0] ** 2 + way[1] ** 2) / fullPull;
@@ -164,7 +175,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
       if (!spot || ownerOf(piece) !== player) return;
       const [x, foot] = toScreen(spot);
       // People touch the figure rather than its base
-      const y = foot - TALLEST * 0.35 * unit;
+      const y = foot - TALLEST * GRIP * unit;
       const distance = Math.sqrt((x - locationX) ** 2 + (y - locationY) ** 2);
       if (distance <= NEAR && (!nearest || distance < nearest.distance)) {
         nearest = { piece, distance };
@@ -306,7 +317,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
           {film && <Rings showing={film} unit={unit} toScreen={toScreen} />}
           {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear />}
         </Animated.View>
-        <Text allowFontScaling={false} style={styles.round}>
+        <Text allowFontScaling={false} style={[styles.round, isSideways && styles.corner]}>
           {`第 ${round} 輪`}
         </Text>
       </View>
@@ -327,4 +338,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.text,
   },
+  // Out of the way of whoever stands at the far edge
+  corner: { left: 14, textAlign: 'left' },
 });

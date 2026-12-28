@@ -11,7 +11,15 @@ import type { BoardProps } from '../types';
 import { Arena } from './Arena';
 import { ARENA, Action, State, isLiningUp, playerCountOf } from './engine';
 import { Ground, circle } from './Ground';
-import { BUTTONS, GAP, NO_SCROLLING, TALLEST, layoutOfOwnPart, splitForChoosing } from './layout';
+import {
+  COLUMN_EDGE,
+  GAP,
+  NO_SCROLLING,
+  TALLEST,
+  TRAY_GAP,
+  layoutOfOwnPart,
+  splitForChoosing,
+} from './layout';
 import { Below, Piece, boxOf, placeOf } from './Piece';
 import type { Spot } from './physics';
 import { CIRCLES, TEAMS, Team, countKind, turnToSeat } from './places';
@@ -34,9 +42,6 @@ interface Held {
   by: Spot;
 }
 
-/** Between two kinds in the tray, in dp */
-const TRAY_GAP = 5;
-
 /** A finger that came down on the tray */
 interface Reach {
   /** Where the board begins on the page, once that is known */
@@ -57,6 +62,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   suggestion,
   width,
   height,
+  isSideways = false,
   onAction,
   onHint,
 }) => {
@@ -64,9 +70,10 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   const shownPlayer = player ?? viewer ?? 0;
   const color = sidesOf(playerCount)[shownPlayer];
   // The same while one waits for the others, so that nothing moves
-  const { tray, sandHeight } = splitForChoosing(height);
+  const split = splitForChoosing(width, height, isSideways);
+  const { sandWidth, sandHeight, trayWidth, trayHeight, kindHeight } = split;
   const isWaiting = player === null;
-  const layout = useMemo(() => layoutOfOwnPart(width, sandHeight), [width, sandHeight]);
+  const layout = useMemo(() => layoutOfOwnPart(sandWidth, sandHeight), [sandWidth, sandHeight]);
   const { unit, middle, toScreen } = layout;
 
   const [team, setTeam] = useState<Team>(chosen);
@@ -84,6 +91,11 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   const board = useRef<View>(null);
   const reach = useRef<Reach | null>(null);
   const [carried, setCarried] = useState<Carried | null>(null);
+  // Turning the phone moves everything away from under the finger
+  useEffect(() => {
+    hold(null);
+    setCarried(null);
+  }, [layout]);
 
   const kindNow = picked === null ? wanted : team[picked][1];
   const hint = isWaiting
@@ -190,7 +202,6 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   };
 
   // Or a kind is carried from the tray to the piece it is to replace
-  const trayWidth = Math.min(width, 440);
   const touchTray = ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
     const now: Reach = { origin: null, finger: [pageX, pageY] };
     reach.current = now;
@@ -208,8 +219,10 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   };
   const takeKind = (event: GestureResponderEvent) => {
     const { origin, finger } = reach.current!;
-    const inTray = finger[0] - origin![0] - (width - trayWidth) / 2;
-    const kind = Math.floor((inTray / (trayWidth + TRAY_GAP)) * UNITS.length);
+    const part = isSideways
+      ? (finger[1] - origin![1] - COLUMN_EDGE) / (trayHeight + TRAY_GAP)
+      : (finger[0] - origin![0] - (width - trayWidth) / 2) / (trayWidth + TRAY_GAP);
+    const kind = Math.floor(part * UNITS.length);
     setPicked(null);
     setWanted(null);
     if (UNITS[kind] && !isFull(kind)) {
@@ -256,12 +269,22 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
         ? picked === member
         : wanted !== kind;
 
-  const trayUnit = Math.min((tray - 34) / 345, (trayWidth / SIZE - 8) / 300);
+  // Turned, the words stand beside the figures instead of below
+  const [wordsBelow, wordsBeside] = isSideways ? [6, 50] : [32, 0];
+  const kindWidth = isSideways ? trayWidth : trayWidth / SIZE;
+  const trayUnit = Math.min(
+    (kindHeight - wordsBelow - 2) / 345,
+    (kindWidth - wordsBeside - 8) / 300
+  );
   return (
-    <View ref={board} collapsable={false} style={{ width, height }}>
+    <View
+      ref={board}
+      collapsable={false}
+      style={[{ width, height }, isSideways && styles.sideways]}
+    >
       <View
         testID="line-up"
-        style={[{ width, height: sandHeight }, styles.sand, NO_SCROLLING]}
+        style={[{ width: sandWidth, height: sandHeight }, styles.sand, NO_SCROLLING]}
         onStartShouldSetResponder={() => player !== null}
         onResponderTerminationRequest={() => false}
         onResponderGrant={start}
@@ -271,7 +294,8 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
       >
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Arena
-            {...{ width, middle, unit }}
+            {...{ middle, unit }}
+            width={sandWidth}
             height={sandHeight}
             radius={ARENA}
             nextRadius={null}
@@ -306,72 +330,82 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           })}
         </View>
       </View>
-      <View
-        testID="tray"
-        style={[
-          styles.tray,
-          { width: trayWidth, height: tray },
-          isWaiting && styles.waiting,
-          NO_SCROLLING,
-        ]}
-        onStartShouldSetResponderCapture={touchTray}
-        onMoveShouldSetResponderCapture={isCarrying}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={takeKind}
-        onResponderMove={event => carried && setCarried({ ...carried, at: onBoard(event) })}
-        onResponderRelease={dropKind}
-        onResponderTerminate={() => setCarried(null)}
-      >
-        {UNITS.map(({ word, skill }, kind) => {
-          const count = shown.filter(one => one.kind === kind).length;
-          const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
-          return (
-            <Pressable
-              key={kind}
-              testID={`kind-${kind}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
-              disabled={isWaiting || undefined}
-              accessibilityState={{ selected: kindNow === kind }}
-              onPress={() => chooseKind(kind)}
-              style={({ pressed }) => [
-                styles.kind,
-                (carried?.kind ?? kindNow) === kind && styles.kindNow,
-                pressed && styles.pressed,
-              ]}
-            >
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  left: '50%',
-                  top: tray - 32 - 50 * trayUnit - boxHeight / 2,
-                  marginLeft: -boxWidth / 2,
-                }}
+      <View style={isSideways && styles.choice}>
+        <View
+          testID="tray"
+          style={[
+            styles.tray,
+            { width: trayWidth, height: trayHeight },
+            isSideways && styles.column,
+            isWaiting && styles.waiting,
+            NO_SCROLLING,
+          ]}
+          onStartShouldSetResponderCapture={touchTray}
+          onMoveShouldSetResponderCapture={isCarrying}
+          onResponderTerminationRequest={() => false}
+          onResponderGrant={takeKind}
+          onResponderMove={event => carried && setCarried({ ...carried, at: onBoard(event) })}
+          onResponderRelease={dropKind}
+          onResponderTerminate={() => setCarried(null)}
+        >
+          {UNITS.map(({ word, skill }, kind) => {
+            const count = shown.filter(one => one.kind === kind).length;
+            const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
+            return (
+              <Pressable
+                key={kind}
+                testID={`kind-${kind}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
+                disabled={isWaiting || undefined}
+                accessibilityState={{ selected: kindNow === kind }}
+                onPress={() => chooseKind(kind)}
+                style={({ pressed }) => [
+                  styles.kind,
+                  (carried?.kind ?? kindNow) === kind && styles.kindNow,
+                  pressed && styles.pressed,
+                ]}
               >
-                <Piece kind={kind} color={color} unit={trayUnit} />
-              </View>
-              <View style={styles.label}>
-                <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.word}>
-                  {word}
-                </Text>
-                {Array.from({ length: MOST_OF_A_KIND }, (_, i) => (
-                  <View key={i} style={[styles.dot, i < count && styles.used]} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.buttons}>
-        <Button label="換一組" onPress={offerNext} disabled={isWaiting} style={styles.button} />
-        <Button
-          label="開戰"
-          kind="primary"
-          onPress={goOn}
-          disabled={isWaiting}
-          style={styles.button}
-        />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    left: isSideways ? (kindWidth - wordsBeside) / 2 : '50%',
+                    top: kindHeight - wordsBelow - 50 * trayUnit - boxHeight / 2,
+                    marginLeft: -boxWidth / 2,
+                  }}
+                >
+                  <Piece kind={kind} color={color} unit={trayUnit} />
+                </View>
+                <View style={[styles.label, isSideways && styles.beside]}>
+                  <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.word}>
+                    {word}
+                  </Text>
+                  {Array.from({ length: MOST_OF_A_KIND }, (_, i) => (
+                    <View key={i} style={[styles.dot, i < count && styles.used]} />
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View
+          style={[styles.buttons, isSideways ? styles.lowButtons : { height: split.buttonHeight }]}
+        >
+          <Button
+            label="換一組"
+            onPress={offerNext}
+            disabled={isWaiting}
+            style={[styles.button, isSideways && styles.wide, { minHeight: split.buttonHeight }]}
+          />
+          <Button
+            label="開戰"
+            kind="primary"
+            onPress={goOn}
+            disabled={isWaiting}
+            style={[styles.button, isSideways && styles.wide, { minHeight: split.buttonHeight }]}
+          />
+        </View>
       </View>
       {carried && (
         <View
@@ -432,8 +466,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 10,
-    height: BUTTONS,
     marginTop: GAP,
   },
   button: { width: 130, paddingHorizontal: 6 },
+  // With the phone turned
+  sideways: { flexDirection: 'row' },
+  choice: { marginLeft: GAP, paddingVertical: COLUMN_EDGE },
+  column: { flexDirection: 'column', marginTop: 0 },
+  lowButtons: { flexDirection: 'column', gap: GAP },
+  beside: { position: 'absolute', right: 6, top: 0, bottom: 0, height: 'auto' },
+  wide: { width: '100%' },
 });

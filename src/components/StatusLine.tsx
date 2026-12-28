@@ -15,9 +15,16 @@ interface StatusLineProps {
   text: string;
   /** What is read out as it changes; only what is shown if left out */
   spoken?: string;
+  /** Beside the board, where a line is short and there is room for several */
+  isInColumn?: boolean;
 }
 
-export const StatusLine: React.FC<StatusLineProps> = ({ lead, text, spoken }) => {
+export const StatusLine: React.FC<StatusLineProps> = ({
+  lead,
+  text,
+  spoken,
+  isInColumn = false,
+}) => {
   const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
 
   return (
@@ -26,10 +33,10 @@ export const StatusLine: React.FC<StatusLineProps> = ({ lead, text, spoken }) =>
       accessibilityLiveRegion="polite"
       accessibilityLabel={spoken}
       // Always the same height, so the board stays put whatever is written here
-      style={[styles.line, { height: Math.round(LINE_HEIGHT * scale) }]}
+      style={[styles.line, !isInColumn && { height: Math.round(LINE_HEIGHT * scale) }]}
     >
       <Text
-        {...ONE_LINE}
+        {...(isInColumn ? { numberOfLines: 4 } : ONE_LINE)}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="hint-text"
         style={styles.text}

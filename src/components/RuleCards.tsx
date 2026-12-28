@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type { GameRules } from '../games/types';
+import { useIsLow } from '../ui/gameLayout';
 import { useCalmScreen } from '../ui/useCalmScreen';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
@@ -31,6 +32,9 @@ const MARGINS = 40;
 const OTHER_HEIGHT = 315;
 /** How much of that grows with the text size */
 const TEXT_HEIGHT = 110;
+/** The same on a phone that lies on its side, where the buttons stand beside the picture */
+const LOW_OTHER_HEIGHT = 125;
+const LOW_EDGES = 270;
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 236;
 
@@ -70,9 +74,11 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   const pages = useRef<ScrollView>(null);
   const isCalm = useCalmScreen();
   const screen = useWindowDimensions();
-  const width = Math.min(screen.width - EDGES, MAX_WIDTH);
+  const isLow = useIsLow();
+  const width = Math.min(screen.width - (isLow ? LOW_EDGES : EDGES), MAX_WIDTH);
   const larger = Math.min(screen.fontScale, MAX_READING_SCALE) - 1;
-  const room = (screen.height - MARGINS) * DIALOG_PART - OTHER_HEIGHT - TEXT_HEIGHT * larger;
+  const other = isLow ? LOW_OTHER_HEIGHT : OTHER_HEIGHT;
+  const room = (screen.height - MARGINS) * DIALOG_PART - other - TEXT_HEIGHT * larger;
   const height = Math.max(MIN_HEIGHT, Math.min(room, MAX_HEIGHT));
 
   const goTo = (next: number) => {
