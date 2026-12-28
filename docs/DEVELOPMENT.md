@@ -92,6 +92,18 @@ npm run build:web   # 產生 dist/
 
 ## 版本和發布
 
+### 版本號
+
+看「玩家多了什麼」：
+
+- **第一碼（2.0.0）**：整個 App 大改，像換一套玩法架構，由專案的擁有者決定才升。
+- **中間（1.8.0）**：多一種棋，或多一種玩的方式，像遠端聯機。一起玩的手機都要更新才能連時，也升這碼。
+- **最後（1.7.2）**：其他都算，像畫面、顏色、操作、電腦強弱和修正。
+
+一次只升一碼，後面歸零，公開過的號碼不重複用。像彈棋橫放只是換個看法，所以算最後一碼。
+
+### 發布
+
 - App 的版本號在 `version.json`，用 `node scripts/raise-version.js` 升，更新內容寫在 [CHANGELOG.md](../CHANGELOG.md)。
 - 打包 APK、試編和放到 Releases 的方法在 [android-build/README.md](../android-build/README.md)。每次公開都要由專案的擁有者同意。
 - 接下來的規劃在 [specs/ROADMAP.md](../specs/ROADMAP.md)。

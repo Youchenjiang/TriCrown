@@ -4,15 +4,15 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSideMarks } from '../../ui/sideMarks';
-import { PIECE_PAINT } from '../../ui/theme';
+import { usePiecePaint, useSideMarks } from '../../ui/sideMarks';
 import type { SideColor } from '../types';
 
 const round = (size: number) => ({ width: size, height: size, borderRadius: size / 2 });
 
 export const Stone: React.FC<{ color: SideColor; size: number }> = ({ color, size }) => {
   const isMarked = useSideMarks();
-  const { rim, face } = PIECE_PAINT[color];
+  const paint = usePiecePaint();
+  const { rim, face } = paint[color];
   const inner = size * 0.86;
   const hole = size * 0.3;
   return (

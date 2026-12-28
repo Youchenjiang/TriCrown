@@ -18,12 +18,14 @@ I-accept-the-Android-SDK-License-Agreement
 ## 出新版本
 
 ```
-node scripts/raise-version.js middle
+node scripts/raise-version.js last
 ```
 
-- `middle`：多會做一件事，中間的數字加一
-- `last`：修好或做得更順，最後的數字加一
-- `first`：整個 App 大改
+- `middle`：多一種棋或多一種玩的方式，或一起玩的手機都要更新才能連，中間的數字加一
+- `last`：其他都算，像畫面、顏色、操作、電腦強弱和修正，最後的數字加一
+- `first`：整個 App 大改，由專案的擁有者決定才升
+
+完整的規則在 [開發說明](../docs/DEVELOPMENT.md#版本號)。
 
 先在 `CHANGELOG.md` 的 Unreleased 最上面寫一到四行這版更新，每行最多 30 個字，會出現在設定頁和 Release。這個指令會一起改 `version.json`、`package.json`、`package-lock.json` 和更新紀錄，
 提交後就會自動編譯 `tricrown-(版本).apk`。

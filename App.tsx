@@ -13,6 +13,7 @@ import { useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
 import { useScores } from './src/store/scoreStore';
 import { playersAt } from './src/store/seats';
+import { FreeToTurn } from './src/components/FreeToTurn';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
@@ -29,6 +30,7 @@ import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { SideMarksContext } from './src/ui/sideMarks';
 import { DARK_CHESS } from './src/ui/games';
+import { useIsLow } from './src/ui/gameLayout';
 import { COLORS } from './src/ui/theme';
 
 type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'replay' | 'settings';
@@ -84,6 +86,12 @@ export default function App() {
   };
   const replayedGame = replayed && 'gameId' in replayed ? findGame(replayed.gameId) : undefined;
 
+  /** Whether what is shown may be turned; the rest of the app stays upright */
+  const turns = !!(screen === 'game' ? game : screen === 'replay' ? replayedGame : undefined)
+    ?.turns;
+  const isLow = useIsLow();
+  const isSideways = turns && isLow;
+
   // Everybody is there: from the room to the board
   const isPlayingOnline = useOnlineStore(state => state.stage === 'playing');
   const onlineGameId = useOnlineStore(state => state.gameId);
@@ -118,8 +126,9 @@ export default function App() {
 
   return (
     <SideMarksContext.Provider value={marksSides}>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, isSideways && styles.whole]}>
         <StatusBar style="dark" />
+        {turns && <FreeToTurn isSideways={isSideways} />}
         {!isReady ? null : screen === 'game' ? (
           game ? (
             <PlayScreen game={game} onHome={goHome} />
@@ -175,4 +184,6 @@ const styles = StyleSheet.create({
     // SafeAreaView only covers iOS; Android draws the app under its status bar
     paddingTop: Platform.OS === 'android' ? NativeStatusBar.currentHeight : 0,
   },
+  // The bars are hidden then
+  whole: { paddingTop: 0 },
 });

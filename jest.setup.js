@@ -35,6 +35,15 @@ jest.mock('react-native-tcp-socket', () => require('net'));
 jest.mock('expo-network', () => ({
   getIpAddressAsync: jest.fn(() => Promise.resolve('127.0.0.1')),
 }));
+jest.mock('expo-screen-orientation', () => ({
+  OrientationLock: { PORTRAIT_UP: 3 },
+  lockAsync: jest.fn(() => Promise.resolve()),
+  unlockAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('expo-navigation-bar', () => ({
+  setBehaviorAsync: jest.fn(() => Promise.resolve()),
+  setVisibilityAsync: jest.fn(() => Promise.resolve()),
+}));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 
 // React Native's own mock answers this with nothing at all
