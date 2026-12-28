@@ -82,8 +82,10 @@ it('should play whole games with a phone and learn nothing that is hidden', asyn
   const end = await playToTheEnd(call, host);
   await until(() => hasEnded(host));
   const { match } = host.last!.game;
-  const isOurs = match!.winner === match!.playerFactionMap[1];
-  expect(end).toContain(isOurs ? '你贏了' : '0 號贏了');
+  const { winner, playerFactionMap } = match!;
+  // Chance decides how it ends, also without a winner
+  const isOurs = winner === playerFactionMap[1];
+  expect(end).toContain(!winner ? '和棋' : isOurs ? '你贏了' : '0 號贏了');
   const games = [await host.everything()];
 
   await host.tell({ do: 'again' });
