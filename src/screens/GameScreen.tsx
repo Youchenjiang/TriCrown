@@ -86,6 +86,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   const tableId = useGameStore(darkChessTable);
   const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
+  const isScoreExpected = useScores(({ expected }) => !isApart && expected > 0);
 
   const isEnded = match?.status === 'ended';
   const { startTallies, onTold } = useStartScore({
@@ -93,6 +94,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     isAtStart: !!match && !match.turnCount,
     isEnded,
     tallies,
+    isExpected: isScoreExpected,
   });
   const isComputerTurn = !!match && !isEnded && isComputer(seats[match.currentPlayerIndex]);
   const isOthersTurn = !!match && !isEnded && !playsHere(seats[match.currentPlayerIndex]);

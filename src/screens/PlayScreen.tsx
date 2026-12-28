@@ -151,6 +151,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const tallies = useScores(({ own, room: shared }) =>
     isApart ? shared : ownScore(own, tableOf(play))
   );
+  const isScoreExpected = useScores(({ expected }) => !isApart && expected > 0);
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
@@ -159,6 +160,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isAtStart: play.steps.length === 0,
     isEnded,
     tallies,
+    isExpected: isScoreExpected,
   });
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;

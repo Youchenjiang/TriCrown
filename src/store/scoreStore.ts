@@ -65,6 +65,9 @@ interface ScoreState {
   own: Score | null;
   /** Of the room this phone is in, as the phone that opened it counts */
   room: Tally[] | null;
+  /** Games still being played out whose results are to come */
+  expected: number;
+  expect: (change: 1 | -1) => void;
   count: (key: string, outcomes: Outcome[]) => void;
   setRoom: (tallies: Tally[] | null) => void;
   restore: () => Promise<void>;
@@ -79,7 +82,9 @@ export const ownScore = (own: Score | null, key: string): Tally[] | null =>
 export const useScores = create<ScoreState>((set, get) => ({
   own: null,
   room: null,
+  expected: 0,
 
+  expect: change => set({ expected: get().expected + change }),
   count: (key, outcomes) => {
     const own = { key, tallies: addOutcomes(ownScore(get().own, key), outcomes), at: Date.now() };
     set({ own });
