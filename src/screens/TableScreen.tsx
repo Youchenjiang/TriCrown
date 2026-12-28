@@ -51,6 +51,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
           <StartButtons
             isUnfinished={isUnfinished({ match })}
             isChanged={hasNewChoices(game)}
+            isWatching={own !== 'you'}
             onStart={() => {
               newMatch();
               onPlay();

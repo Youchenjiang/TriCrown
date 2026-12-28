@@ -111,6 +111,49 @@ describe('A seat for a computer in place of the person', () => {
   });
 });
 
+describe('The button at the table', () => {
+  const buttons = () =>
+    screen.getAllByText(/^(開始|繼續|新的一局|看電腦下)$/).map(({ props }) => props.children);
+
+  it.each(['暗棋', ...BOARD_GAMES.map(({ name }) => name)])(
+    'should say in %s that nobody here is going to play',
+    async name => {
+      await openTable(name);
+      expect(buttons()).toEqual(['開始']);
+      sit('這邊', '你', '電腦簡單');
+      expect(buttons()).toEqual(['看電腦下']);
+      expect(screen.getByRole('button', { name: '看電腦下' })).toBeTruthy();
+      sit('這邊', '電腦簡單', '你');
+      expect(buttons()).toEqual(['開始']);
+    }
+  );
+
+  it.each(['暗棋', '跳棋'])('should offer both beside an unfinished game in %s', async name => {
+    await openTable(name);
+    press('開始');
+    if (name === '暗棋') act(() => useGameStore.getState().flipPiece(0));
+    else {
+      const { plays, act: play } = useBoardGames.getState();
+      const { engine, id } = findGame('three-checkers')!;
+      const { state } = plays[id];
+      const [player] = engine.playersToAct(state);
+      act(() => play(id, player, engine.legalActions(state, player)[0]));
+    }
+    pressIcon('選單');
+    press(name);
+    expect(buttons()).toEqual(['繼續', '新的一局']);
+    sit('這邊', '你', '電腦簡單');
+    expect(buttons()).toEqual(['看電腦下', '繼續']);
+    press('看電腦下');
+    press('重新開始');
+    wait(10_000);
+    pressIcon('選單');
+    press(name);
+    // Both would be watching now, so the new one says that it is new
+    expect(buttons()).toEqual(['繼續', '新的一局']);
+  });
+});
+
 describe('Watching', () => {
   it.each(GAMES)('should go on by itself in %s (%s) with %i', async (name, id, count) => {
     // Easy computers can be mated within a few moves, and then there is nothing to count
@@ -121,7 +164,7 @@ describe('Watching', () => {
     await openTable(name);
     if (id) act(() => useBoardGames.setState({ others: { [id]: [...others] } }));
     sit('這邊', '你', '電腦簡單');
-    press('開始');
+    press('看電腦下');
     const seats = Array(count).fill('easy');
     expect(playOf(id).seats).toEqual(seats);
     expect(screen.queryByLabelText('悔棋')).toBeNull();
@@ -154,7 +197,7 @@ describe('Watching', () => {
       await openTable(name);
       act(() => useBoardGames.setState({ others: { [id]: ['easy', 'hard'] } }));
       sit('這邊', '你', '電腦普通');
-      press('開始');
+      press('看電腦下');
       const play = useBoardGames.getState().plays[id];
       const { state, player, action } = playThrough(id, play.state);
       const steps = [{ player, action, before: state }];
@@ -188,7 +231,7 @@ describe('Watching', () => {
     useGameStore.setState({ others: ['easy', 'empty'], cheats: true, teamsUp: true });
     await openTable('暗棋');
     sit('這邊', '你', '電腦普通');
-    press('開始');
+    press('看電腦下');
     expect(useGameStore.getState()).toMatchObject({ matchCheat: null, matchTeamsUp: false });
     act(() => useGameStore.setState({ match: lastCapture() }));
     act(() => useGameStore.getState().capturePiece(0, 1));
@@ -217,7 +260,7 @@ describe('Watching', () => {
     await openTable('軍棋');
     act(() => useBoardGames.setState({ others: { [army.id]: ['easy', 'easy'] } }));
     sit('這邊', '你', '電腦簡單');
-    press('開始');
+    press('看電腦下');
     for (let i = 0; i < 200; i++) wait(50);
     // Nothing but the same sign for unknown on every piece of the others
     expect(views.length).toBeGreaterThan(5);

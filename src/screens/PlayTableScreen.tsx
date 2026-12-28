@@ -12,7 +12,7 @@ import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { NO_RECORD, isPlayUnfinished, playRecordKey, useBoardGames } from '../store/boardGames';
 import { seatsAtTable, variantAtTable } from '../store/play';
-import { isSolo, needsRoom, playersAt } from '../store/seats';
+import { isSolo, isWatched, needsRoom, playersAt } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
@@ -70,6 +70,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
           <StartButtons
             isUnfinished={isPlayUnfinished(play)}
             isChanged={isChanged}
+            isWatching={isWatched(seats)}
             onStart={() => {
               start(game.id);
               onPlay();
