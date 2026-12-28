@@ -416,6 +416,59 @@ describe('Shooting', () => {
     screen.rerender(board({})); // Undo is not shown again
     expect(screen.getByTestId('piece-0')).toBeTruthy();
   });
+
+  it('should wind up again for somebody else’s shot after ours was taken back', () => {
+    const shot: Action = { piece: 1, dx: -110, dy: -165 };
+    const next = engine.apply(ready, 0, shot);
+    const byHand = game.showingOf!(ready, 0, shot, true).ms;
+    /** Whether the pieces are at rest as soon as they are after a pull by hand */
+    const isQuick = () => {
+      screen.rerender(board({ state: next, player: null }));
+      act(() => {
+        jest.advanceTimersByTime(byHand + 100);
+      });
+      return screen.queryByTestId('piece-0') !== null;
+    };
+    render(board({}));
+    drag(OWN, [0, 60])();
+    expect(isQuick()).toBe(true);
+    screen.rerender(board({ player: null }));
+    expect(isQuick()).toBe(false);
+  });
+
+  it('should show every shot again after any number of undos', () => {
+    const shoot = (from: State): State =>
+      engine.apply(from, from.turn, engine.legalActions(from, from.turn)[0]);
+    const isOnItsWay = () => screen.queryAllByTestId(/^piece-/).length === 0;
+    const after = [ready];
+    while (after.length < 6) after.push(shoot(after[after.length - 1]));
+    expect(engine.result(after[5])).toBeNull();
+    const show = (step: number) => screen.rerender(board({ state: after[step], player: null }));
+    /** From the shot after so many to the last one, each seen from its beginning to its end */
+    const playFrom = (first: number, to: number) => {
+      for (let step = first; step <= to; step++) {
+        show(step);
+        expect([step, isOnItsWay()]).toEqual([step, true]);
+        act(() => {
+          jest.advanceTimersByTime(8000);
+        });
+        expect([step, isOnItsWay()]).toEqual([step, false]);
+      }
+    };
+    const undoTo = (step: number) => {
+      show(step);
+      expect(isOnItsWay()).toBe(false);
+    };
+    render(board({ player: null }));
+    playFrom(1, 1);
+    undoTo(0); // Ours alone, with a friend or before the computers have answered
+    playFrom(1, 3);
+    undoTo(0); // Along with what two computers answered
+    playFrom(1, 5);
+    undoTo(3); // One after the other
+    undoTo(1);
+    playFrom(2, 5);
+  });
 });
 
 describe('How an action is told', () => {
