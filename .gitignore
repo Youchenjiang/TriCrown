@@ -157,3 +157,8 @@ public/sandbox.html
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+# Signing keys never belong in here
+*.p12
+*.pfx
+*.keystore
+!android-build/public-test-key.keystore

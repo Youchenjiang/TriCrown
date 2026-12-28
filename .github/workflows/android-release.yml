@@ -58,6 +58,15 @@ jobs:
           echo "${digest#sha256:}  $file" | sha256sum --check
           unzip -l "$file" AndroidManifest.xml
 
+      # The fingerprint of the owner's key. Nothing signed with another one gets published.
+      - name: Check that the owner's key signed it
+        run: |
+          if [ ! -s android-build/signing-key.sha256 ]; then
+            echo '::error::android-build/signing-key.sha256 is missing. See android-build/SIGNING.md.'
+            exit 1
+          fi
+          scripts/check-signature.sh "$file" "$(tr -d '[:space:]' < android-build/signing-key.sha256)"
+
       - name: Publish the pre-release
         run: |
           gh release create "$tag" "$file" --target "$commit" --title "$title" \

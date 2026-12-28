@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The page may load nothing and send nothing. The key stays on the phone. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>三人成棋：產生金鑰</title>
+    <style>
+      body {
+        margin: 0 auto;
+        padding: 20px 16px 64px;
+        max-width: 560px;
+        background: #f3e7d3;
+        color: #3b2417;
+        font:
+          17px/1.6 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 0 0 6px;
+      }
+      section {
+        background: #fffaf0;
+        border-radius: 14px;
+        padding: 16px;
+        margin: 16px 0;
+      }
+      p {
+        margin: 6px 0;
+      }
+      button {
+        display: block;
+        width: 100%;
+        min-height: 50px;
+        margin: 10px 0;
+        padding: 8px 12px;
+        border: 2px solid #8a4b1f;
+        border-radius: 12px;
+        background: #8a4b1f;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+      }
+      button.second {
+        background: transparent;
+        color: #8a4b1f;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      input,
+      textarea {
+        box-sizing: border-box;
+        width: 100%;
+        margin: 6px 0;
+        padding: 10px;
+        border: 1px solid #b08b66;
+        border-radius: 10px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+      code {
+        display: block;
+        padding: 10px;
+        border-radius: 10px;
+        background: #f3e7d3;
+        font:
+          600 19px/1.5 ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .small {
+        font-size: 15px;
+      }
+      [role='alert'] {
+        font-weight: 600;
+        color: #a3211b;
+      }
+      [role='status'] {
+        font-weight: 600;
+        color: #1d6b33;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>三人成棋：產生金鑰</h1>
+    <p>
+      金鑰在這支手機上產生，這個網頁不會上網，也不會把任何東西傳出去。想更放心，可以先開飛航模式。
+    </p>
+    <p id="trouble" role="alert"></p>
+
+    <section id="start">
+      <button id="make">產生新的金鑰</button>
+      <button id="have" class="second">我已經有金鑰檔</button>
+      <p id="making" role="status"></p>
+    </section>
+
+    <section id="save" hidden>
+      <h2>1. 抄下密碼</h2>
+      <code id="password"></code>
+      <p>抄在紙上，或存進密碼管理程式。關掉這一頁就再也看不到。</p>
+      <button id="copy-new-password" class="second">複製密碼</button>
+      <h2>2. 存金鑰檔</h2>
+      <button id="download">存金鑰檔</button>
+      <p>
+        檔名是
+        tricrown-key.txt，在手機的「下載」資料夾。放兩個地方，例如雲端硬碟和另一個帳號或裝置。不要和密碼放在一起。
+      </p>
+      <button id="copy-new-file" class="second">存不了檔？改成複製內容</button>
+      <button id="to-check">兩樣都存好了，檢查備份</button>
+    </section>
+
+    <section id="check" hidden>
+      <h2>3. 檢查備份</h2>
+      <p>選你存好的金鑰檔，再照你抄的打密碼。</p>
+      <input id="file" type="file" aria-label="金鑰檔" />
+      <details class="small">
+        <summary>沒有檔案，只有複製的內容</summary>
+        <textarea id="text" rows="3" aria-label="金鑰檔的內容" autocomplete="off"></textarea>
+      </details>
+      <input
+        id="typed"
+        type="text"
+        placeholder="密碼，包含中間的橫線"
+        aria-label="密碼"
+        autocomplete="off"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+      />
+      <button id="open">檢查</button>
+      <p id="wrong" role="alert"></p>
+    </section>
+
+    <section id="use" hidden>
+      <p role="status">備份是好的，檔案和密碼對得起來。</p>
+      <h2>4. 放進 GitHub</h2>
+      <p>在 GitHub 專案的 android-signing 環境加兩個 Environment secret：</p>
+      <p>名字 <b>ANDROID_KEYSTORE_BASE64</b>，內容是：</p>
+      <button id="copy-file">複製金鑰</button>
+      <p>名字 <b>ANDROID_KEYSTORE_PASSWORD</b>，內容是：</p>
+      <button id="copy-password">複製密碼</button>
+      <h2>5. 回報指紋</h2>
+      <p>指紋是公開的，可以貼給 Claude。金鑰和密碼不要貼。</p>
+      <code id="print" class="small"></code>
+      <button id="copy-print">複製指紋</button>
+      <p class="small">都放好後，到鍵盤的剪貼簿把金鑰和密碼刪掉。</p>
+    </section>
+
+    <script>
+      /**
+       * Makes a key for signing the Android app, as the keystore file (PKCS #12) that Java reads,
+       * written as text (base64). The browser makes the key and does all the encryption. What is
+       * written out here only puts the pieces in the order the file format wants (RFC 5280, 7292
+       * and 8018).
+       */
+      const core = (() => {
+        const subtle = crypto.subtle;
+        const ALIAS = 'tricrown';
+        const DAYS = 10000;
+        const ROUNDS = 600000;
+        const MAC_ROUNDS = 10000;
+        const RSA = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+
+        // ---- DER, the way certificates and keystores are written down
+        const join = parts => {
+          const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+          let at = 0;
+          for (const part of parts) {
+            all.set(part, at);
+            at += part.length;
+          }
+          return all;
+        };
+        const der = (tag, ...parts) => {
+          const body = join(parts);
+          const size = [];
+          for (let n = body.length; n > 0; n = Math.floor(n / 256)) size.unshift(n % 256);
+          const length = body.length < 128 ? [body.length] : [128 + size.length, ...size];
+          return join([Uint8Array.from([tag, ...length]), body]);
+        };
+        const seq = (...parts) => der(0x30, ...parts);
+        const set = (...parts) => der(0x31, ...parts);
+        const octets = bytes => der(0x04, bytes);
+        const bits = bytes => der(0x03, Uint8Array.of(0), bytes);
+        const nothing = der(0x05);
+        const number = value => {
+          const bytes = [];
+          for (let n = value; n > 0; n = Math.floor(n / 256)) bytes.unshift(n % 256);
+          if (!bytes.length || bytes[0] > 127) bytes.unshift(0);
+          return der(0x02, Uint8Array.from(bytes));
+        };
+        const oid = name => {
+          const [first, second, ...rest] = name.split('.').map(Number);
+          const bytes = [first * 40 + second];
+          for (const part of rest) {
+            const digits = [part % 128];
+            for (let n = Math.floor(part / 128); n > 0; n = Math.floor(n / 128)) {
+              digits.unshift((n % 128) + 128);
+            }
+            bytes.push(...digits);
+          }
+          return der(0x06, Uint8Array.from(bytes));
+        };
+        const ascii = text => new TextEncoder().encode(text);
+        const utf16 = text => Uint8Array.from([...text].flatMap(c => [0, c.charCodeAt(0)]));
+
+        /** The value at a place in the file, with what is inside it */
+        const read = (bytes, at = 0) => {
+          const tag = bytes[at];
+          let length = bytes[at + 1];
+          let start = at + 2;
+          if (length > 127) {
+            const digits = length - 128;
+            length = 0;
+            for (let i = 0; i < digits; i += 1) length = length * 256 + bytes[start + i];
+            start += digits;
+          }
+          const end = start + length;
+          if (!(end <= bytes.length)) throw new Error('not complete');
+          const body = bytes.subarray(start, end);
+          return {
+            tag,
+            body,
+            end,
+            whole: bytes.subarray(at, end),
+            get inside() {
+              const list = [];
+              for (let i = 0; i < body.length;) {
+                const next = read(body, i);
+                list.push(next);
+                i = next.end;
+              }
+              return list;
+            },
+          };
+        };
+
+        const ID = {
+          data: oid('1.2.840.113549.1.7.1'),
+          commonName: oid('2.5.4.3'),
+          rsaSha256: oid('1.2.840.113549.1.1.11'),
+          keyBag: oid('1.2.840.113549.1.12.10.1.2'),
+          certBag: oid('1.2.840.113549.1.12.10.1.3'),
+          x509: oid('1.2.840.113549.1.9.22.1'),
+          friendlyName: oid('1.2.840.113549.1.9.20'),
+          localKeyId: oid('1.2.840.113549.1.9.21'),
+          pbes2: oid('1.2.840.113549.1.5.13'),
+          pbkdf2: oid('1.2.840.113549.1.5.12'),
+          hmacSha256: oid('1.2.840.113549.2.9'),
+          aes256: oid('2.16.840.1.101.3.4.1.42'),
+          sha256: oid('2.16.840.1.101.3.4.2.1'),
+        };
+
+        const random = size => crypto.getRandomValues(new Uint8Array(size));
+        const digest = async bytes => new Uint8Array(await subtle.digest('SHA-256', bytes));
+        const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+
+        /** Twenty letters and digits that cannot be mistaken for one another: 99 bits */
+        const newPassword = () => {
+          const signs = 'abcdefghjkmnpqrstuvwxyz23456789'; // 31 of them
+          const chosen = [];
+          while (chosen.length < 20) {
+            const [byte] = random(1);
+            if (byte < 248) chosen.push(signs[byte % 31]);
+          }
+          return chosen.join('').replace(/.{5}(?=.)/g, '$&-');
+        };
+
+        // ---- The certificate: the public half of the key, with a name and dates, signed by itself
+        const time = date => {
+          const text = date.toISOString().replace(/[-:T]|\.\d+/g, '');
+          return date.getUTCFullYear() < 2050
+            ? der(0x17, ascii(text.slice(2)))
+            : der(0x18, ascii(text));
+        };
+        const certificate = async (keys, now) => {
+          const serial = random(16);
+          serial[0] = (serial[0] & 0x3f) | 0x40; // positive, and of full length
+          const name = seq(set(seq(ID.commonName, der(0x0c, ascii('TriCrown')))));
+          const until = new Date(now.getTime() + DAYS * 24 * 60 * 60 * 1000);
+          const how = seq(ID.rsaSha256, nothing);
+          const content = seq(
+            der(0xa0, number(2)),
+            der(0x02, serial),
+            how,
+            name,
+            seq(time(now), time(until)),
+            name,
+            new Uint8Array(await subtle.exportKey('spki', keys.publicKey))
+          );
+          const signature = await subtle.sign(RSA, keys.privateKey, content);
+          return seq(content, how, bits(new Uint8Array(signature)));
+        };
+
+        // ---- Encryption with the password
+        const cipher = async (password, salt, rounds) =>
+          subtle.deriveKey(
+            { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds },
+            await subtle.importKey('raw', ascii(password), 'PBKDF2', false, ['deriveKey']),
+            { name: 'AES-CBC', length: 256 },
+            false,
+            ['encrypt', 'decrypt']
+          );
+
+        /** The checksum over the file. Its key is made the way RFC 7292, appendix B, says. */
+        const checksum = async (password, salt, rounds, content) => {
+          const fill = bytes => {
+            const full = new Uint8Array(Math.ceil(bytes.length / 64) * 64);
+            return full.map((_, i) => bytes[i % bytes.length]);
+          };
+          let hash = join([
+            new Uint8Array(64).fill(3),
+            fill(salt),
+            fill(join([utf16(password), Uint8Array.of(0, 0)])),
+          ]);
+          for (let i = 0; i < rounds; i += 1) hash = await digest(hash);
+          const key = await subtle.importKey(
+            'raw',
+            hash,
+            { name: 'HMAC', hash: 'SHA-256' },
+            false,
+            ['sign']
+          );
+          return new Uint8Array(await subtle.sign('HMAC', key, content));
+        };
+
+        const keystore = async (privateKey, cert, password) => {
+          const salt = random(16);
+          const iv = random(16);
+          const locked = await subtle.encrypt(
+            { name: 'AES-CBC', iv },
+            await cipher(password, salt, ROUNDS),
+            privateKey
+          );
+          const how = seq(
+            ID.pbes2,
+            seq(
+              seq(
+                ID.pbkdf2,
+                seq(octets(salt), number(ROUNDS), number(32), seq(ID.hmacSha256, nothing))
+              ),
+              seq(ID.aes256, octets(iv))
+            )
+          );
+          const labels = set(
+            seq(ID.friendlyName, set(der(0x1e, utf16(ALIAS)))),
+            seq(ID.localKeyId, set(octets((await digest(cert)).subarray(0, 20))))
+          );
+          const bag = (kind, value) => seq(seq(kind, der(0xa0, value), labels));
+          const plain = bytes => seq(ID.data, der(0xa0, octets(bytes)));
+          const content = seq(
+            plain(bag(ID.keyBag, seq(how, octets(new Uint8Array(locked))))),
+            plain(bag(ID.certBag, seq(ID.x509, der(0xa0, octets(cert)))))
+          );
+          const macSalt = random(16);
+          const mac = await checksum(password, macSalt, MAC_ROUNDS, content);
+          return seq(
+            number(3),
+            plain(content),
+            seq(seq(seq(ID.sha256, nothing), octets(mac)), octets(macSalt), number(MAC_ROUNDS))
+          );
+        };
+
+        const toText = bytes => {
+          let text = '';
+          for (const byte of bytes) text += String.fromCharCode(byte);
+          return btoa(text);
+        };
+        const fromText = text =>
+          Uint8Array.from(atob(text.replace(/\s+/g, '')), c => c.charCodeAt(0));
+
+        const make = async () => {
+          const keys = await subtle.generateKey(
+            { ...RSA, modulusLength: 4096, publicExponent: Uint8Array.of(1, 0, 1) },
+            true,
+            ['sign', 'verify']
+          );
+          const password = newPassword();
+          const cert = await certificate(keys, new Date());
+          const privateKey = new Uint8Array(await subtle.exportKey('pkcs8', keys.privateKey));
+          return { text: toText(await keystore(privateKey, cert, password)), password };
+        };
+
+        /** Opens a file made above and tries the key. Gives the fingerprint, or throws. */
+        const open = async (text, password) => {
+          const [, safe, mac] = read(fromText(text)).inside;
+          const content = safe.inside[1].inside[0].body;
+          const [kept, salt, rounds] = mac.inside;
+          const value = part => part.body.reduce((sum, byte) => sum * 256 + byte, 0);
+          const found = await checksum(password, salt.body, value(rounds), content);
+          if (!same(found, kept.inside[1].body)) throw new Error('wrong password');
+
+          const bags = read(content).inside.map(
+            part => read(part.inside[1].inside[0].body).inside[0].inside[1].inside[0]
+          );
+          const [how, locked] = bags[0].inside;
+          const [derive, aes] = how.inside[1].inside;
+          const [keySalt, keyRounds] = derive.inside[1].inside;
+          const pkcs8 = await subtle.decrypt(
+            { name: 'AES-CBC', iv: aes.inside[1].body },
+            await cipher(password, keySalt.body, value(keyRounds)),
+            locked.body
+          );
+          const cert = bags[1].inside[1].inside[0].body;
+          const spki = read(cert).inside[0].inside[6].whole;
+          const test = random(32);
+          const signature = await subtle.sign(
+            RSA,
+            await subtle.importKey('pkcs8', pkcs8, RSA, false, ['sign']),
+            test
+          );
+          const publicKey = await subtle.importKey('spki', spki, RSA, false, ['verify']);
+          if (!(await subtle.verify(RSA, publicKey, signature, test))) throw new Error('other key');
+          return [...(await digest(cert))].map(b => b.toString(16).padStart(2, '0')).join('');
+        };
+
+        return { make, open };
+      })();
+    </script>
+    <script>
+      const $ = id => document.getElementById(id);
+      const show = id => {
+        $(id).hidden = false;
+        $(id).scrollIntoView({ behavior: 'smooth' });
+      };
+      let fresh = null; // the new key, until its backup was checked
+      let checked = null;
+
+      async function copy(button, text) {
+        const words = button.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const field = document.body.appendChild(document.createElement('textarea'));
+          field.value = text;
+          field.select();
+          const done = document.execCommand('copy');
+          field.remove();
+          if (!done) {
+            $('trouble').textContent = '這個瀏覽器不能複製，請改用 Chrome 打開。';
+            return;
+          }
+        }
+        button.textContent = '複製好了';
+        setTimeout(() => (button.textContent = words), 2000);
+      }
+
+      $('make').onclick = async () => {
+        $('make').disabled = $('have').disabled = true;
+        $('making').textContent = '產生中，手機可能要等一下，不要離開這一頁。';
+        try {
+          fresh = await core.make();
+          $('password').textContent = fresh.password;
+          $('start').hidden = true;
+          show('save');
+        } catch {
+          $('making').textContent = '';
+          $('trouble').textContent = '產生不出來，請改用 Chrome 打開這一頁。';
+          $('make').disabled = $('have').disabled = false;
+        }
+      };
+      $('have').onclick = () => {
+        $('start').hidden = true;
+        show('check');
+      };
+      $('download').onclick = () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([fresh.text], { type: 'text/plain' }));
+        link.download = 'tricrown-key.txt';
+        link.click();
+      };
+      $('copy-new-password').onclick = event => copy(event.target, fresh.password);
+      $('copy-new-file').onclick = event => copy(event.target, fresh.text);
+      $('to-check').onclick = () => show('check');
+
+      $('open').onclick = async () => {
+        $('wrong').textContent = '';
+        $('use').hidden = true;
+        const [file] = $('file').files;
+        const text = file ? await file.text() : $('text').value;
+        const password = $('typed').value.trim().toLowerCase();
+        if (!text || !password) {
+          $('wrong').textContent = '先選金鑰檔，再打密碼。';
+          return;
+        }
+        $('open').disabled = true;
+        try {
+          const print = await core.open(text, password);
+          checked = { text: text.trim(), password };
+          fresh = null;
+          $('print').textContent = print;
+          $('save').hidden = true;
+          show('use');
+        } catch {
+          $('wrong').textContent = '打不開。看看是不是選對檔案，密碼有沒有打錯。';
+        }
+        $('open').disabled = false;
+      };
+      $('copy-file').onclick = event => copy(event.target, checked.text);
+      $('copy-password').onclick = event => copy(event.target, checked.password);
+      $('copy-print').onclick = event => copy(event.target, $('print').textContent);
+
+      addEventListener('beforeunload', event => {
+        if (fresh) event.preventDefault();
+      });
+      if (!window.isSecureContext || !crypto.subtle) {
+        $('start').hidden = true;
+        $('trouble').textContent = '這個瀏覽器不能產生金鑰，請改用 Chrome 打開這個檔案。';
+      }
+    </script>
+  </body>
+</html>
