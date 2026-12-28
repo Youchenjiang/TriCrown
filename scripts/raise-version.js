@@ -1,11 +1,13 @@
 /**
  * Raises the version everywhere at once, with what is new in it for the people who play:
  *
- *   node scripts/raise-version.js middle
+ *   node scripts/raise-version.js last
  *
- *   first   the app becomes something else
- *   middle  the app can do something it could not do before
- *   last    something it could do works better, or works again
+ *   first   the whole app changes; only when its owner says so
+ *   middle  one more game, or one more way to play, or phones that play together all have to update
+ *   last    everything else: looks, colours, controls, how strong the computers are, and fixes
+ *
+ * The rule is in docs/DEVELOPMENT.md. A number that has been published is never used again.
  *
  * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to four lines. It is
  * shown in the settings and on the release page.
