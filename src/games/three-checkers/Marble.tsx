@@ -4,12 +4,12 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useSideMarks } from '../../ui/sideMarks';
-import { PIECE_PAINT } from '../../ui/theme';
+import { usePiecePaint, useSideMarks } from '../../ui/sideMarks';
 import type { SideColor } from '../types';
 
 export const Marble: React.FC<{ color: SideColor; size: number }> = ({ color, size }) => {
   const isMarked = useSideMarks();
+  const paint = usePiecePaint();
   const oval = (width: number, height: number) => ({
     width: width * size,
     height: height * size,
@@ -21,7 +21,7 @@ export const Marble: React.FC<{ color: SideColor; size: number }> = ({ color, si
       style={[
         styles.marble,
         oval(1, 1),
-        { backgroundColor: PIECE_PAINT[color].face, borderWidth: Math.max(1, size * 0.05) },
+        { backgroundColor: paint[color].face, borderWidth: Math.max(1, size * 0.05) },
       ]}
     >
       {isMarked && color === 'green' && (

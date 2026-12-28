@@ -4,13 +4,15 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { COLORS, PIECE_PAINT } from '../../ui/theme';
+import { usePiecePaint } from '../../ui/sideMarks';
+import { COLORS } from '../../ui/theme';
 import { getDrawing } from './drawing';
 import { SIDE_COLORS } from './sides';
 import { Size, getStar } from './star';
 
 export const SizePicture: React.FC<{ board: Size; size: number }> = ({ board, size }) => {
   const star = getStar(board);
+  const paint = usePiecePaint();
   const { width, height, places } = getDrawing(star);
   const unit = size / height;
   return (
@@ -30,7 +32,7 @@ export const SizePicture: React.FC<{ board: Size; size: number }> = ({ board, si
                 left: places[index].x * unit - round / 2,
                 top: places[index].y * unit - round / 2,
               },
-              owner >= 0 && { backgroundColor: PIECE_PAINT[SIDE_COLORS[3][owner]].face },
+              owner >= 0 && { backgroundColor: paint[SIDE_COLORS[3][owner]].face },
             ]}
           />
         );

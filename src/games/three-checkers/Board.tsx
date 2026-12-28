@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
   },
   woodPicture: { width: '100%', height: '100%' },
   line: { position: 'absolute', backgroundColor: COLORS.boardLine, opacity: 0.45 },
-  hole: { position: 'absolute', backgroundColor: '#A9743F' },
+  hole: { position: 'absolute', backgroundColor: '#C6945C' },
   lastFrom: { backgroundColor: 'rgba(255, 246, 214, 0.6)' },
   lastTo: { backgroundColor: 'rgba(255, 246, 214, 0.95)' },
   selected: { backgroundColor: COLORS.select },
