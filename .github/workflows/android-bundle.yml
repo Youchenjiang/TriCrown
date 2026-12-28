@@ -1,0 +1,92 @@
+# Builds the app bundle (AAB) that Google Play asks for, and checks it against Google's rules for
+# new apps. Publishes nothing and uploads nothing to Google.
+#
+# Starts only when android-build/play-request.md changes. See android-build/README.md.
+#
+# The bundle still carries the public test key, so Google Play turns it away as it is. Signing it
+# with the owner's key is a job of its own, away from the packages that take part in the build.
+name: Android bundle
+
+on:
+  push:
+    branches:
+      - claude/google-play
+      - claude/improve-three-kingdoms
+    paths:
+      - android-build/play-request.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the Android SDK terms were accepted
+        run: grep -qs 'I-accept-the-Android-SDK-License-Agreement' android-build/sdk-terms.md
+
+      - uses: ./.github/actions/packages
+        id: packages
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # A name of its own, so that it never takes the place of what the APK keeps
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.ccache
+          key: bundle-${{ steps.packages.outputs.key }}-${{ hashFiles('.github/workflows/android-bundle.yml') }}
+          restore-keys: |
+            bundle-${{ steps.packages.outputs.key }}-
+            bundle-
+
+      - name: Install ccache
+        run: command -v ccache || sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+
+      - name: Create the Android project from app.json
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the bundle
+        working-directory: android
+        run: |
+          ./gradlew :app:bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon \
+            --parallel --build-cache '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
+
+      - name: Check it against Google's rules
+        id: check
+        run: |
+          manifest=$(find android/app/build/intermediates/merged_manifest*/release -name AndroidManifest.xml | head -n 1)
+          python3 scripts/check-bundle.py android/app/build/outputs/bundle/release/app-release.aab \
+            "$manifest" android-build/permissions.txt version.json | tee checked.txt
+          echo "::notice title=Bundle::$(head -n 1 checked.txt)"
+          grep -q '::error::' checked.txt && exit 1
+          version=$(jq -er .version version.json)
+          mv android/app/build/outputs/bundle/release/app-release.aab "test-key-$version-${GITHUB_SHA::7}.aab"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: test-key-*.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

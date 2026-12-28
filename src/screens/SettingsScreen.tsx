@@ -8,6 +8,7 @@ import { version } from '../../version.json';
 import { Button } from '../components/Button';
 import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
 import { NewsDialog } from '../components/NewsDialog';
+import { PrivacyDialog } from '../components/PrivacyDialog';
 import { Stone } from '../games/three-reversi/Stone';
 import { useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
@@ -19,6 +20,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
   const { sounds, setSounds, vibrates, setVibrates, pace, setPace } = useGameStore();
   const { marksSides, setMarksSides } = useGameStore();
   const [showNews, setShowNews] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
@@ -70,17 +72,29 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
         ))}
       </View>
       <Button kind="primary" label="完成" onPress={onHome} style={styles.back} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="看這版更新了什麼"
-        onPress={() => setShowNews(true)}
-        style={({ pressed }) => [styles.version, pressed && styles.pressed]}
-      >
-        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.versionText}>
-          {`三人成棋 ${version}`}
-        </Text>
-      </Pressable>
+      <View style={styles.about}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="看這版更新了什麼"
+          onPress={() => setShowNews(true)}
+          style={({ pressed }) => [styles.small, pressed && styles.pressed]}
+        >
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.smallText}>
+            {`三人成棋 ${version}`}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowPrivacy(true)}
+          style={({ pressed }) => [styles.small, pressed && styles.pressed]}
+        >
+          <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.smallText}>
+            隱私權政策
+          </Text>
+        </Pressable>
+      </View>
       {showNews && <NewsDialog onClose={() => setShowNews(false)} />}
+      {showPrivacy && <PrivacyDialog onClose={() => setShowPrivacy(false)} />}
     </ScrollView>
   );
 };
@@ -105,7 +119,8 @@ const styles = StyleSheet.create({
   /** Under the switch, in line with it */
   sample: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginLeft: 84 },
   back: { marginTop: 10 },
-  version: { alignSelf: 'center', padding: 12, borderRadius: 12 },
+  about: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  small: { padding: 12, borderRadius: 12 },
   pressed: { backgroundColor: COLORS.pressed },
-  versionText: { fontSize: 14, color: COLORS.textMuted },
+  smallText: { fontSize: 14, color: COLORS.textMuted },
 });

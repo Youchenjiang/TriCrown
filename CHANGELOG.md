@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Moved to Expo 54 and React Native 0.81, which Google Play needs for Android 16. The app now needs
+Android 7 or newer. The settings have a privacy policy.
+
 ## 1.7.0 - 2026-12-27
 
 - 出局後自動看電腦下到最後，隨時能再來一局

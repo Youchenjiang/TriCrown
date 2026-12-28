@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { BackHandler, StyleSheet } from 'react-native';
 import {
-  BackHandler,
-  Platform,
+  SafeAreaProvider,
   SafeAreaView,
-  StatusBar as NativeStatusBar,
-  StyleSheet,
-} from 'react-native';
+  initialWindowMetrics,
+} from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
@@ -117,62 +116,60 @@ export default function App() {
   }, [screen]);
 
   return (
-    <SideMarksContext.Provider value={marksSides}>
-      <SafeAreaView style={styles.container}>
-        <StatusBar style="dark" />
-        {!isReady ? null : screen === 'game' ? (
-          game ? (
-            <PlayScreen game={game} onHome={goHome} />
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <SideMarksContext.Provider value={marksSides}>
+        <SafeAreaView style={styles.container}>
+          <StatusBar style="dark" />
+          {!isReady ? null : screen === 'game' ? (
+            game ? (
+              <PlayScreen game={game} onHome={goHome} />
+            ) : (
+              <GameScreen onHome={goHome} />
+            )
+          ) : screen === 'table' ? (
+            game ? (
+              <PlayTableScreen
+                game={game}
+                onHome={goHome}
+                onPlay={() => play(gameId)}
+                onWait={openRoom}
+              />
+            ) : (
+              <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
+            )
+          ) : screen === 'waiting' ? (
+            <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
+          ) : screen === 'join' ? (
+            <JoinScreen onBack={() => leaveRoom('home')} />
+          ) : screen === 'past-games' ? (
+            <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
+          ) : screen === 'replay' && replayed ? (
+            'gameId' in replayed ? (
+              replayedGame && <PlayReplay game={replayedGame} play={replayed} {...replay} />
+            ) : (
+              <Replay game={replayed} {...replay} />
+            )
+          ) : screen === 'settings' ? (
+            <SettingsScreen onHome={goHome} />
           ) : (
-            <GameScreen onHome={goHome} />
-          )
-        ) : screen === 'table' ? (
-          game ? (
-            <PlayTableScreen
-              game={game}
-              onHome={goHome}
-              onPlay={() => play(gameId)}
-              onWait={openRoom}
+            <HomeScreen
+              onContinue={play}
+              onOpen={id => {
+                setGameId(id);
+                setScreen('table');
+              }}
+              onJoin={() => setScreen('join')}
+              onPastGames={() => setScreen('past-games')}
+              onSettings={() => setScreen('settings')}
             />
-          ) : (
-            <TableScreen onHome={goHome} onPlay={() => play(gameId)} onWait={openRoom} />
-          )
-        ) : screen === 'waiting' ? (
-          <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
-        ) : screen === 'join' ? (
-          <JoinScreen onBack={() => leaveRoom('home')} />
-        ) : screen === 'past-games' ? (
-          <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
-        ) : screen === 'replay' && replayed ? (
-          'gameId' in replayed ? (
-            replayedGame && <PlayReplay game={replayedGame} play={replayed} {...replay} />
-          ) : (
-            <Replay game={replayed} {...replay} />
-          )
-        ) : screen === 'settings' ? (
-          <SettingsScreen onHome={goHome} />
-        ) : (
-          <HomeScreen
-            onContinue={play}
-            onOpen={id => {
-              setGameId(id);
-              setScreen('table');
-            }}
-            onJoin={() => setScreen('join')}
-            onPastGames={() => setScreen('past-games')}
-            onSettings={() => setScreen('settings')}
-          />
-        )}
-      </SafeAreaView>
-    </SideMarksContext.Provider>
+          )}
+        </SafeAreaView>
+      </SideMarksContext.Provider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    // SafeAreaView only covers iOS; Android draws the app under its status bar
-    paddingTop: Platform.OS === 'android' ? NativeStatusBar.currentHeight : 0,
-  },
+  // Android draws the app under its bars at both ends, and this keeps everything clear of them
+  container: { flex: 1, backgroundColor: COLORS.background },
 });

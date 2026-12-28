@@ -56,6 +56,16 @@ npx jest --findRelatedTests (改過的檔案)
 - `version`：例如 `1.1.0`
 - `runId`：哪一次編譯
 
+## Google Play 用的檔案（AAB）
+
+改 `play-request.md` 就會編一次，設定在 `.github/workflows/android-bundle.yml`。編好會用 `scripts/check-bundle.py` 檢查 Google Play 對新上架 App 的要求：
+
+- 對應 Android 16（API 36）以上
+- 64 位元的程式能用 16 KB 記憶體分頁
+- 版本號、權限都正確，不是開發用的版本
+
+這個檔案還是測試金鑰簽的，要換成專案擁有者的金鑰才能上傳。編號（versionCode）從 `version.json` 算出來，Google Play 不收用過的編號，所以每次上傳都要先升版本。
+
 ## 權限
 
 App 可以要求的權限列在 `permissions.txt`，一行一個。編好的檔案多要了別的，編譯就會失敗。套件自己帶進來、遊戲用不到的，寫進 `app.json` 的 `blockedPermissions` 拿掉。

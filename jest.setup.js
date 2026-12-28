@@ -41,3 +41,13 @@ jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 jest
   .spyOn(require('react-native').AccessibilityInfo, 'isReduceMotionEnabled')
   .mockImplementation(() => Promise.resolve(false));
+
+// The phone moves things by itself, which no test could see. Here JavaScript does it.
+require('react-native/src/private/animated/NativeAnimatedHelper').default.shouldUseNativeDriver =
+  () => false;
+
+// A phone without bars at its ends
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default
+);

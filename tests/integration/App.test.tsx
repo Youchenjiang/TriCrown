@@ -628,6 +628,16 @@ describe('Cheat mode', () => {
 });
 
 describe('Settings', () => {
+  it('should say in the settings what becomes of the data, also without internet', async () => {
+    render(<App />);
+    await act(async () => {});
+    fireEvent.press(screen.getByLabelText('設定'));
+    fireEvent.press(screen.getByText('隱私權政策'));
+    expect(screen.getByText(/^三人成棋不收集你的資料/)).toBeTruthy();
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByText(/^三人成棋不收集你的資料/)).toBeNull();
+  });
+
   it('should say which version this is, and what is new in it', async () => {
     render(<App />);
     await act(async () => {});

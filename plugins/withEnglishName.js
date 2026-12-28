@@ -1,8 +1,8 @@
 /**
  * Config plugin: a second app name for Android phones set to English
  *
- * Expo SDK 51 translates the name on iOS only. Android looks in values-en first when the phone
- * is in English, and shows `name` from app.json in every other language.
+ * Android looks in values-en first when the phone is in English, and shows `name` from
+ * app.json in every other language.
  */
 
 const fs = require('fs');

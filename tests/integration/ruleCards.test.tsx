@@ -106,6 +106,7 @@ describe('the scenes', () => {
       rerender(<Picture {...SIZE} isPlaying={false} />);
       expect(frame()).toBe(still);
       unmount();
+      jest.runAllTicks(); // React Native tidies up right after
       expect(jest.getTimerCount()).toBe(0);
     });
   });

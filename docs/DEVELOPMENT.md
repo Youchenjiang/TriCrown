@@ -1,6 +1,6 @@
 # 開發說明
 
-三人成棋用 React Native 0.74、Expo 51 和 TypeScript（strict）寫成，狀態用 Zustand 管理，測試用 Jest。手機版和網頁版是同一份程式。
+三人成棋用 React Native 0.81、Expo 54 和 TypeScript（strict）寫成，狀態用 Zustand 管理，測試用 Jest。手機版和網頁版是同一份程式。
 
 - [開始](#開始)
 - [專案結構](#專案結構)
