@@ -229,6 +229,27 @@ describe('Playing on the board', () => {
       screen.unmount();
     }
   });
+
+  it('should show a clash when it is fought, again after an undo, but not when an undo ends there', () => {
+    const before = placed({ ...POSITION, '0:0,4': '3' });
+    const clash = engine.apply(before, 0, { type: 'move', from, to: rival });
+    const next = engine.legalActions(clash, clash.turn).find(action => {
+      const { clashes } = engine.apply(clash, clash.turn, action);
+      return clashes.length === clash.clashes.length;
+    })!;
+    const quiet = engine.apply(clash, clash.turn, next);
+    const { update } = show(before);
+    const fallen = () => screen.queryAllByTestId(/^fallen-/).length;
+    update(clash);
+    expect(fallen()).toBeGreaterThan(0);
+    update(quiet);
+    expect(fallen()).toBe(0);
+    update(clash);
+    expect(fallen()).toBe(0);
+    update(before);
+    update(clash);
+    expect(fallen()).toBeGreaterThan(0);
+  });
 });
 
 describe('Pictures and words', () => {

@@ -103,6 +103,8 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   const letGoAt = useRef(-1);
   const showing = useMemo((): Showing | null => {
     const isNew = last !== null && count === seenCount.current + 1;
+    // After an undo the same count comes again, with a shot that may be somebody else's
+    if (count < seenCount.current) letGoAt.current = -1;
     seenCount.current = count;
     if (!isNew) return null;
     return {
@@ -113,8 +115,9 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
-  const [doneCount, setDoneCount] = useState(count);
-  const isOver = showing === null || doneCount === count;
+  /** The film that ran to its end, told by itself: counts come again after an undo */
+  const [done, setDone] = useState<Showing | null>(null);
+  const isOver = showing === null || done === showing;
   const speed = usePlaybackSpeed();
   /** How far the film has run, so that it goes on from there at another speed */
   const run = useRef({ showing, ms: 0 });
@@ -132,13 +135,13 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
       useNativeDriver: true,
     });
     animation.start(({ finished }) => {
-      if (finished) setDoneCount(count);
+      if (finished) setDone(showing);
     });
     return () => {
       animation.stop();
       run.current.ms += (Date.now() - begin) * speed;
     };
-  }, [showing, count, speed]);
+  }, [showing, speed]);
 
   const [pull, setPull] = useState<Pull | null>(null);
   const held = useRef<Pull | null>(null);
