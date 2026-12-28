@@ -72,6 +72,8 @@ interface OnlineState {
   seats: SeatState[];
   /** The seat of this phone in the room */
   phone: number;
+  /** For each player: the seat of their phone in the room. Empty before the first game. */
+  phones: number[];
   /** Somebody with another version of the app tried to come in */
   metOtherVersion: boolean;
   /** This phone lost the room and is looking for it */
@@ -105,6 +107,7 @@ const LOBBY: Situation = {
   problemCode: null,
   seats: [],
   phone: 0,
+  phones: [],
   metOtherVersion: false,
   isCut: false,
   isOver: false,
@@ -155,14 +158,22 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       played = roomGame;
 
       const count = table.length;
+      /**
+       * Two others change sides by chance. A friend stays where they sit beside this phone, which
+       * leaves the third one only the other side.
+       */
+      const isDrawn = count === 3 && !table.includes('friend');
       let guestCount = 0;
       /** For each place at the table, the seat in the room of whoever plays there */
       const phonesAtTable = table.map(seat => (seat === 'guest' ? ++guestCount : 0));
-      /** The same for each player of the game being played; a computer plays on this phone */
+      /** Of each player of the game being played: their place at the table, drawn or not */
+      let places = table.map((_, place) => place);
+      /** And the seat in the room; a computer plays on this phone */
       let phones = phonesAtTable;
       /** Who is there, by their seat in the room */
       let present: SeatState[] = [];
       let game = 0;
+      /** The place at the table of whoever begins, one after the other */
       let beginner = Math.floor(Math.random() * count);
       const wantAgain = new Set<number>();
       /** When each phone came in, by its seat in the room */
@@ -174,20 +185,17 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       let room: HostedRoom | null = null;
 
       const showSeats = () =>
-        set({ seats: game === 0 ? present : phones.map(phone => present[phone]) });
-      /** The place at the table of a player of the present game */
-      const placeOf = (player: number) => {
-        const you = roomGame.look()!.players.indexOf('you');
-        return (player - you + count) % count;
-      };
-      /** Players change places from game to game, so it is put in their present order */
-      const scoreNow = () => score && score.map((_, player) => score![placeOf(player)]);
+        set(
+          game === 0 ? { seats: present } : { seats: phones.map(phone => present[phone]), phones }
+        );
+      /** In the order of the present game */
+      const scoreNow = () => score && places.map(place => score![place]);
       const countGame = () => {
         const look = roomGame.look();
         if (look?.isEnded && countedGame !== game) {
           countedGame = game;
           const byPlace = [...look.outcomes];
-          look.outcomes.forEach((outcome, player) => (byPlace[placeOf(player)] = outcome));
+          look.outcomes.forEach((outcome, player) => (byPlace[places[player]] = outcome));
           score = addOutcomes(score, byPlace);
         }
         useScores.getState().setRoom(scoreNow());
@@ -212,23 +220,29 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const sendAll = (isWhole: boolean) => phones.forEach((_, player) => send(player, isWhole));
 
       const startGame = () => {
-        const turned = roomGame.startsWithFirst ? beginner : 0;
-        const turn = <T>(seats: T[]) => seats.map((_, i) => seats[(i + turned) % count]);
+        const around = isDrawn && Math.random() < 0.5 ? [0, 2, 1] : table.map((_, place) => place);
+        const first = around.indexOf(beginner);
+        places = roomGame.startsWithFirst
+          ? around.map((_, i) => around[(i + first) % count])
+          : around;
         // Nobody waits for whoever left after the last game
         const isMissing = (phone: number) => present[phone] !== 'here';
         const seatsNow = table.map((seat, i) =>
           isMissing(phonesAtTable[i]) ? ('normal' as const) : seat
         );
-        phones = turn(phonesAtTable.map(phone => (isMissing(phone) ? 0 : phone)));
+        phones = places.map(i => (isMissing(phonesAtTable[i]) ? 0 : phonesAtTable[i]));
         game++;
         wantAgain.clear();
         // A computer in somebody's place is another opponent
         if (scoredSeats !== seatsNow.join()) score = null;
         scoredSeats = seatsNow.join();
-        roomGame.start(turn(seatsNow), beginner);
+        showSeats(); // Before the game, whose first screen already names everybody
+        roomGame.start(
+          places.map(place => seatsNow[place]),
+          first
+        );
         beginner = (beginner + 1) % count;
         set({ stage: 'playing', wantsAgain: false });
-        showSeats();
       };
       const startAgainIfWanted = () => {
         const isWanted = present.every((state, phone) => state !== 'here' || wantAgain.has(phone));
@@ -280,8 +294,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
             }
             if (!phones.includes(phone)) {
               // A computer went on for them
-              const place = phonesAtTable.indexOf(phone);
-              const player = phones.findIndex((_, i) => placeOf(i) === place);
+              const player = places.indexOf(phonesAtTable.indexOf(phone));
               phones = phones.map((old, i) => (i === player ? phone : old));
               showSeats();
               roomGame.returnToGuest(player);
@@ -344,7 +357,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const askHost = (action: unknown, turn: number) =>
         send({ kind: 'action', game, turn, action });
       const showSeats = () =>
-        set({ seats: phones ? phones.map(phone => present[phone] ?? 'here') : present });
+        set(
+          phones
+            ? { seats: phones.map(phone => present[phone] ?? 'here'), phones }
+            : { seats: present }
+        );
       const outdated = () => {
         goTo({ problem: 'version' });
         roomGame?.leave();
@@ -359,15 +376,21 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         if (!isReadable || typeof turn !== 'number' || !Array.isArray(message.phones)) return;
 
         const isNew = message.game !== game;
+        const showRoom = () => {
+          // The same list while nobody moves, so that nothing is drawn anew for it
+          if (phones?.join() !== message.phones!.join()) phones = message.phones!;
+          useScores.getState().setRoom(readTallies(message.score, players!.length));
+          showSeats();
+        };
+        // Before a new game, whose first screen already names everybody and tells the score
+        if (isNew) showRoom();
         if (!roomGame!.follow({ text, isWhole, turn, isNew, players, askHost })) {
           if (isWhole) outdated();
           else send({ kind: 'sync' });
           return;
         }
         game = message.game!;
-        phones = message.phones;
-        useScores.getState().setRoom(readTallies(message.score, players!.length));
-        showSeats();
+        if (!isNew) showRoom();
         set(isNew ? { stage: 'playing', wantsAgain: false } : { stage: 'playing' });
       };
 

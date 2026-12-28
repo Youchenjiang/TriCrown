@@ -43,6 +43,26 @@ it('should begin anew with other players, and after a long break', () => {
   expect(countGames(store().own!.tallies)).toBe(1);
 });
 
+it('should follow everybody who changes places', () => {
+  store().count('a|you|easy|hard|team', ['win', 'loss', 'loss']);
+  store().count('a|you|hard|easy|team', ['loss', 'win', 'loss']);
+  const [you, easy, hard] = [tally(1, 1, 0), tally(0, 2, 0), tally(1, 1, 0)];
+  expect(ownScore(store().own, 'a|you|hard|easy|team')).toEqual([you, hard, easy]);
+  expect(ownScore(store().own, 'a|you|easy|hard|team')).toEqual([you, easy, hard]);
+  // Another opponent, another game, or other rules
+  ['a|you|hard|hard|team', 'a|you|hard|team', 'b|you|hard|easy|team', 'a|you|hard|easy'].forEach(
+    key => expect(ownScore(store().own, key)).toBeNull()
+  );
+
+  // Two of one kind go by the order they sit in
+  store().count('a|hard|easy|hard', ['win', 'draw', 'loss']);
+  expect(ownScore(store().own, 'a|hard|hard|easy')).toEqual([
+    tally(1, 0, 0),
+    tally(0, 1, 0),
+    tally(0, 0, 1),
+  ]);
+});
+
 it('should read only what is a score', () => {
   expect(readTallies([tally(1, 2, 0), tally(2, 1, 0)], 2)).toHaveLength(2);
   expect(readTallies([tally(1, 2, 0)], 2)).toBeNull();

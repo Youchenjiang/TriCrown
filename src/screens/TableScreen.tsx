@@ -19,7 +19,7 @@ interface TableScreenProps {
 
 export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait }) => {
   const game = useGameStore();
-  const { own, setOwn, others, setOther, teamsUp, cheats, match, newMatch } = game;
+  const { own, setOwn, others, setOther, swapOthers, teamsUp, cheats, match, newMatch } = game;
   const [showMore, setShowMore] = useState(false);
   // What is on takes the place of the word, so nobody plays with it unknowingly
   const extras = [teamsUp && canTeamUp(others) && '聯手', cheats && '作弊'].filter(Boolean);
@@ -33,6 +33,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
         others={others}
         canBeEmpty
         onChange={setOther}
+        onSwap={swapOthers}
         onHome={onHome}
         corner={
           own === 'you' && others.some(isComputer) && !needsRoom(others)

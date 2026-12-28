@@ -91,6 +91,7 @@ interface BoardGamesState {
   /** The seats to the left and right of the person, by game */
   others: Record<string, Seat[]>;
   setOther: (gameId: string, index: number, seat: Seat) => void;
+  swapOthers: (gameId: string) => void;
   /** Id of the chosen board, by game; left out until somebody chooses */
   variants: Record<string, string>;
   setVariant: (gameId: string, variant: string) => void;
@@ -316,6 +317,14 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
         owns: { ...get().owns, [gameId]: own },
         others: { ...get().others, [gameId]: others },
       });
+      saveShared();
+    },
+
+    swapOthers: gameId => {
+      const game = findGame(gameId);
+      if (!game) return;
+      const others = [...seatsAtTable(game, get().others[gameId])].reverse();
+      set({ others: { ...get().others, [gameId]: others } });
       saveShared();
     },
 

@@ -52,7 +52,7 @@ export function readTallies(data: unknown, playerCount?: number): Tally[] | null
 }
 
 interface Score {
-  /** The game and who plays it */
+  /** The game, who plays it in the order of play, and what else sets it apart, between bars */
   key: string;
   /** In the order of the players */
   tallies: Tally[];
@@ -75,9 +75,27 @@ interface ScoreState {
 
 const isRecent = (score: Score) => Date.now() - score.at < BREAK_MS;
 
-/** The score at a table on this phone, or null before its first game has ended */
-export const ownScore = (own: Score | null, key: string): Tally[] | null =>
-  own?.key === key && isRecent(own) ? own.tallies : null;
+/**
+ * The score at a table on this phone, or null before its first game has ended. The same players
+ * keep it when they change places; two of one kind go by the order they sit in.
+ */
+export function ownScore(own: Score | null, key: string): Tally[] | null {
+  if (!own || !isRecent(own)) return null;
+  if (own.key === key) return own.tallies;
+  const count = own.tallies.length;
+  const [then, now] = [own.key, key].map(text => {
+    const [game, ...rest] = text.split('|');
+    return { table: [game, ...rest.slice(count)].join('|'), players: rest.slice(0, count) };
+  });
+  if (then.table !== now.table) return null;
+  const left: (string | null)[] = [...then.players];
+  const places = now.players.map(player => {
+    const place = left.indexOf(player);
+    if (place >= 0) left[place] = null;
+    return place;
+  });
+  return places.includes(-1) ? null : places.map(place => own.tallies[place]);
+}
 
 export const useScores = create<ScoreState>((set, get) => ({
   own: null,

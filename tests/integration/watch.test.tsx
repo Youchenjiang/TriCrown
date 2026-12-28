@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import App from '../../App';
 import { BOARD_GAMES, findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
@@ -108,6 +108,51 @@ describe('A seat for a computer in place of the person', () => {
     pressIcon('選單');
     press('黑白棋');
     expect(screen.getByRole('button', { name: '這邊：你' })).toBeTruthy();
+  });
+});
+
+describe('Changing sides', () => {
+  const swap = () => screen.queryByRole('button', { name: '左右對調' });
+  const sides = () =>
+    ['左邊', '右邊']
+      .map(side => screen.getByLabelText(new RegExp(`^${side}：`)).props)
+      .map(({ accessibilityLabel }) => accessibilityLabel.slice(3));
+
+  it.each(['暗棋', ...BOARD_GAMES.map(({ name }) => name)])(
+    'should take one press in %s, and only where it makes a difference',
+    async name => {
+      await openTable(name);
+      const [level] = sides();
+      expect(swap()).toBeNull(); // Two of the same
+      sit('右邊', level, '朋友');
+      fireEvent.press(swap()!);
+      expect(sides()).toEqual(['朋友', level]);
+      fireEvent.press(swap()!);
+      expect(sides()).toEqual([level, '朋友']);
+      sit('左邊', level, '不坐人');
+      expect(swap()).toBeNull();
+    }
+  );
+
+  it('should be left to chance with another phone', async () => {
+    useGameStore.setState({ others: ['guest', 'easy'] });
+    await openTable('暗棋');
+    expect(swap()).toBeNull();
+  });
+
+  it('should bring the score along', async () => {
+    useGameStore.setState({ others: ['easy', 'hard'] });
+    useScores.getState().count('three-kingdoms|you|easy|hard', ['loss', 'loss', 'win']);
+    await openTable('暗棋');
+    fireEvent.press(swap()!);
+    press('開始');
+    const banner = within(screen.getByTestId('round-banner'));
+    expect(banner.getByText('第 2 局')).toBeTruthy();
+    expect(banner.getAllByText(/勝/).map(({ props }) => props.children)).toEqual([
+      '0 勝 1 敗',
+      '1 勝 0 敗',
+      '0 勝 1 敗',
+    ]);
   });
 });
 

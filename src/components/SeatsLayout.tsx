@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { canPlayOnline } from '../store/onlineStore';
-import { LEVELS, OwnSeat, Seat } from '../store/seats';
+import { LEVELS, OwnSeat, Seat, needsRoom } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 import { ICON_BUTTON_SIZE, IconButton } from './IconButton';
 import { SeatDialog } from './SeatDialog';
@@ -22,6 +22,10 @@ const otherChoices = (canBeEmpty: boolean): Seat[] => [
   ...(canBeEmpty ? (['empty'] as const) : []),
 ];
 
+/** Other phones change sides by chance, with every game */
+const canSwap = (others: Seat[]) =>
+  others[0] !== others[1] && !others.includes('empty') && !needsRoom(others);
+
 interface SeatsLayoutProps {
   title: string;
   own: OwnSeat;
@@ -31,6 +35,7 @@ interface SeatsLayoutProps {
   /** Whether two can play it */
   canBeEmpty: boolean;
   onChange: (index: number, seat: Seat) => void;
+  onSwap: () => void;
   onHome: () => void;
   /** A word in the corner, for what few people need */
   corner?: { text: string; spoken: string; onPress: () => void };
@@ -45,6 +50,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   others,
   canBeEmpty,
   onChange,
+  onSwap,
   onHome,
   corner,
   children,
@@ -97,6 +103,11 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
               <SeatView seat={seat} place={PLACES[index]} onPress={() => setOpenSeat(index)} />
             </View>
           ))}
+          {canSwap(others) && (
+            <View style={styles.swap}>
+              <IconButton icon="swap" label="左右對調" onPress={onSwap} />
+            </View>
+          )}
           <View testID="seat-own" style={styles.near}>
             <SeatView seat={own} place="這邊：" onPress={() => setOpenSeat('own')} />
           </View>
@@ -178,6 +189,8 @@ const styles = StyleSheet.create({
   },
   left: { position: 'absolute', left: 0, top: 0 },
   right: { position: 'absolute', right: 0, top: 0 },
+  /** On the far side of the table, between the two */
+  swap: { position: 'absolute', left: (WIDTH - ICON_BUTTON_SIZE) / 2, top: 8 },
   near: { position: 'absolute', left: (WIDTH - SEAT_WIDTH) / 2, top: 200 },
   buttons: { alignSelf: 'stretch', marginHorizontal: 28, gap: 10 },
 });

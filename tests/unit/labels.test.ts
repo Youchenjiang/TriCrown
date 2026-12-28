@@ -77,6 +77,22 @@ describe('Names', () => {
     expect(getPlayerNames(['you', 'guest'])).toEqual(['你', '對手']);
     expect(getPlayerNames(['guest', 'you'])).toEqual(['對手', '你']);
     expect(getPlayerNames(['guest', 'you', 'guest'])).toEqual(['對手二', '你', '對手一']);
+    // In a room each one is the same person in every game, however they sit
+    expect(getPlayerNames(['you', 'guest', 'guest'], [0, 2, 1])).toEqual([
+      '你',
+      '對手二',
+      '對手一',
+    ]);
+    expect(getPlayerNames(['guest', 'you', 'guest'], [2, 1, 0])).toEqual([
+      '對手二',
+      '你',
+      '對手一',
+    ]);
+    expect(getPlayerNames(['guest', 'you', 'guest'], [0, 1, 0])).toEqual([
+      '對手二',
+      '你',
+      '對手一',
+    ]);
     expect(getPlayerNames(['you', 'guest', 'easy'])).toEqual(['你', '對手', '電腦']);
     expect(getPlayerNames(['you', 'friend'])).toEqual(['玩家一', '玩家二']);
     expect(getPlayerNames(['you', 'hard', 'easy'])).toEqual(['你', '電腦一', '電腦二']);

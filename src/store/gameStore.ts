@@ -145,6 +145,7 @@ interface GameState {
   /** The seats to the left and right of the person, who play second and third */
   others: Seat[];
   setOther: (index: number, seat: Seat) => void;
+  swapOthers: () => void;
   /** Two computers go for the person first; only used where `canTeamUp` */
   teamsUp: boolean;
   setTeamsUp: (teamsUp: boolean) => void;
@@ -531,6 +532,10 @@ export const useGameStore = create<GameState>((set, get) => {
       const others = get().others.map((other, i) => (i === index ? seat : other));
       if (others.every(other => other === 'empty')) return; // Nobody to play with
       set({ own: ownBeside(get().own, seat), others });
+      saveSettings();
+    },
+    swapOthers: () => {
+      set({ others: [...get().others].reverse() });
       saveSettings();
     },
     setTeamsUp: teamsUp => {

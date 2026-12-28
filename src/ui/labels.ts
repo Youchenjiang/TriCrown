@@ -30,15 +30,18 @@ export function factionName(color: FactionColor): string {
 
 /**
  * What to call each player. A person alone with this phone is 你; people who share it get
- * numbers, because 你 would mean whoever holds it.
+ * numbers, because 你 would mean whoever holds it. In a room `phones` has the number of each one's
+ * phone in it, so that 對手一 is the same person in every game, wherever they sit.
  */
-export function getPlayerNames(seats: Player[]): string[] {
+export function getPlayerNames(seats: Player[], phones: number[] = []): string[] {
   const numbers = ['一', '二', '三'];
   const own = ownPlayer(seats);
   const kindOf = (seat: Player) =>
     isComputer(seat) ? '電腦' : seat === 'guest' ? '對手' : own === null ? '玩家' : '你';
   // Counted in the order of play, starting from the person
-  const order = seats.map((_, i) => ((own ?? 0) + i) % seats.length);
+  const order = seats
+    .map((_, i) => ((own ?? 0) + i) % seats.length)
+    .sort((a, b) => (phones[a] ?? 0) - (phones[b] ?? 0));
   return seats.map((seat, player) => {
     const kind = kindOf(seat);
     const same = order.filter(other => kindOf(seats[other]) === kind);
@@ -202,11 +205,11 @@ export function describeCheat(
 export function describeEvent(
   match: Match,
   before: Match | undefined,
-  seats: Player[]
+  seats: Player[],
+  names: string[]
 ): string | null {
   const action = match.lastAction;
   if (!action || match.status === 'ended') return null;
-  const names = getPlayerNames(seats);
   const nameSide = (factionId: string) =>
     factionName(match.factions.find(f => f.id === factionId)!.color);
 

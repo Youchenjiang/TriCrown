@@ -28,6 +28,7 @@ export const ICONS = {
   phone: require('../../assets/icons/phone.png'),
   plus: require('../../assets/icons/plus.png'),
   minus: require('../../assets/icons/minus.png'),
+  swap: require('../../assets/icons/swap.png'),
   down: require('../../assets/icons/down.png'),
 };
 export type IconName = keyof typeof ICONS;

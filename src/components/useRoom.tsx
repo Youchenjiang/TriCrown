@@ -7,9 +7,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useOnlineStore } from '../store/onlineStore';
 import type { Player } from '../store/seats';
-import { getPlayerNames } from '../ui/labels';
 import { KeepAwake } from './KeepAwake';
 import { LeaveDialog } from './LeaveDialog';
+import { usePlayerNames } from './usePlayerNames';
 
 /** Long enough for a phone to find the way back by itself */
 const PATIENCE_MS = 20_000;
@@ -55,7 +55,7 @@ export function useRoom({ players, isApart, isEnded, onHome }: RoomOptions): Roo
   const isLeft = isInRoom && (isOver || seats.includes('open'));
 
   // With two others, which of them; whoever goes on without the host has nobody left
-  const names = getPlayerNames(players).filter((_, i) => seats[i] !== 'here');
+  const names = usePlayerNames(players, isInRoom).filter((_, i) => seats[i] !== 'here');
   const missing = names.length === 1 && !isOver ? names[0] : '對手';
   const heldUp =
     !isInRoom || isEnded

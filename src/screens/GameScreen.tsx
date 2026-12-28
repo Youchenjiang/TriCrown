@@ -23,6 +23,7 @@ import { RulesDialog } from '../components/RulesDialog';
 import { SidePiecesDialog } from '../components/SidePiecesDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
+import { usePlayerNames } from '../components/usePlayerNames';
 import { useRoom } from '../components/useRoom';
 import { useStartScore } from '../components/useStartScore';
 import { useOutNews, useWatch } from '../components/useWatch';
@@ -39,7 +40,6 @@ import {
   factionName,
   findPlayerByFaction,
   getPlayerFaction,
-  getPlayerNames,
   isCountNear,
 } from '../ui/labels';
 import { endingOf } from '../ui/endings';
@@ -85,8 +85,10 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const [isReviewing, setIsReviewing] = useState(false);
 
   const tableId = useGameStore(darkChessTable);
-  const tallies = useScores(({ own, room }) => (isApart ? room : ownScore(own, tableId)));
-  const isScoreExpected = useScores(({ expected }) => !isApart && expected > 0);
+  const scores = useScores();
+  const tallies = isApart ? scores.room : ownScore(scores.own, tableId);
+  const isScoreExpected = !isApart && scores.expected > 0;
+  const playerNames = usePlayerNames(seats, isApart);
 
   const isEnded = match?.status === 'ended';
   const { startTallies, onTold } = useStartScore({
@@ -149,12 +151,12 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
     }
 
     // Say who got which side, or who is out
-    const event = describeEvent(match, history[history.length - 1], seats);
+    const event = describeEvent(match, history[history.length - 1], seats, playerNames);
     if (event) setNotice(event);
 
     // A short buzz when a piece is taken; the end has its own
     if (vibrates && match.lastAction?.captured) Vibration.vibrate(25);
-  }, [match, history, seats, vibrates]);
+  }, [match, history, seats, playerNames, vibrates]);
 
   // Heard as the piece lands
   const heardTurn = useRef(match?.turnCount ?? 0);
@@ -190,7 +192,6 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   /** Left out when there is nobody to play again with */
   const again = isApart ? room.again : rematch;
-  const playerNames = getPlayerNames(seats);
   const outTitle = playerNames[0] === '你' ? '你出局了' : '玩家都出局了';
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
   // Nothing else blocks undo while the person is still in and has played
@@ -393,6 +394,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           match={match}
           ending={endingOf(
             seats,
+            playerNames,
             match.winner === null ? null : findPlayerByFaction(match, match.winner),
             seats.map((_, player) => getPlayerFaction(match, player)?.color)
           )}
