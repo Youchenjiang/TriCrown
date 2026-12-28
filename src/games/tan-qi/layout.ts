@@ -6,7 +6,7 @@
 import { Platform, ViewStyle } from 'react-native';
 import { ARENA } from './engine';
 import type { Spot } from './physics';
-import { SIZE, ownerOf } from './units';
+import { SIZE, UNITS, ownerOf } from './units';
 
 /** In a browser a pull would otherwise scroll or reload the page */
 export const NO_SCROLLING = Platform.OS === 'web' ? ({ touchAction: 'none' } as ViewStyle) : null;
@@ -19,9 +19,16 @@ export const BANK = 66;
 export const TALLEST = 275;
 /** As far as a piece can be pulled, in dp: about as far as a thumb goes */
 const LONGEST_PULL = 118;
+/**
+ * What is left of that on a low board, so that the arena can be larger. The room for it also keeps
+ * the arena from lying at the very bottom.
+ */
+const SHORTEST_PULL = 95;
 const LARGEST_ARENA = 300;
 /** Part of the free height above the arena; below there has to be room to pull */
 const ABOVE = 0.42;
+/** Where a finger holds a figure, as a part of the largest one's height */
+export const GRIP = 0.35;
 
 export interface Layout {
   /** dp for one unit */
@@ -62,29 +69,69 @@ export function layoutFor(
 ): Layout {
   // Room for whoever breaks on the bank
   const whole = ARENA + BANK + 24;
-  // Room for whoever stands at the far edge
+  // Room for the largest figure at the far edge, and for a full pull from the near one
+  const above = ARENA * TILT + TALLEST;
+  const below = ARENA * TILT - TALLEST * GRIP;
   const radius = Math.min(
     width / 2,
-    (height * whole) / (whole * 2 * TILT + TALLEST),
+    ((height - SHORTEST_PULL * TILT) * whole) / (above + below),
     LARGEST_ARENA
   );
   const unit = radius / whole;
   const free = height - radius * 2 * TILT;
+  const middle = Math.max(above * unit, radius * TILT + free * ABOVE);
+  const room = (height - middle - below * unit) / TILT;
   return layoutOf(
     unit,
-    [width / 2, radius * TILT + Math.max(TALLEST * unit * 0.75, free * ABOVE)],
-    Math.min(LONGEST_PULL, radius * 0.7),
+    [width / 2, middle],
+    Math.min(LONGEST_PULL, radius * 0.7, room),
     (-2 * Math.PI * viewer) / playerCount
   );
 }
 
 /** Below the sand while the pieces are chosen: a row with the kinds, and one with buttons */
-export const BUTTONS = 50;
+const BUTTONS = 50;
 export const GAP = 8;
 const MOST_TRAY = 104;
-export function splitForChoosing(height: number): { tray: number; sandHeight: number } {
+const WIDEST_TRAY = 440;
+/** Beside it when the phone is turned: the kinds and the buttons in one column */
+const COLUMN = 116;
+const LOW_BUTTONS = 42;
+export const COLUMN_EDGE = 6;
+/** Between two kinds, in dp */
+export const TRAY_GAP = 5;
+
+export interface Split {
+  sandWidth: number;
+  sandHeight: number;
+  /** All the kinds together */
+  trayWidth: number;
+  trayHeight: number;
+  /** One kind */
+  kindHeight: number;
+  buttonHeight: number;
+}
+export function splitForChoosing(width: number, height: number, isSideways: boolean): Split {
+  if (isSideways) {
+    const trayHeight = height - (COLUMN_EDGE + LOW_BUTTONS + GAP) * 2;
+    return {
+      sandWidth: width - COLUMN - GAP,
+      sandHeight: height,
+      trayWidth: COLUMN,
+      trayHeight,
+      kindHeight: (trayHeight - TRAY_GAP * (UNITS.length - 1)) / UNITS.length,
+      buttonHeight: LOW_BUTTONS,
+    };
+  }
   const tray = Math.min(MOST_TRAY, height * 0.24);
-  return { tray, sandHeight: height - tray - BUTTONS - GAP * 2 };
+  return {
+    sandWidth: width,
+    sandHeight: height - tray - BUTTONS - GAP * 2,
+    trayWidth: Math.min(width, WIDEST_TRAY),
+    trayHeight: tray,
+    kindHeight: tray,
+    buttonHeight: BUTTONS,
+  };
 }
 
 /** Closer to the own part of it, for putting pieces in place */
@@ -95,8 +142,14 @@ export function layoutOfOwnPart(width: number, height: number): Layout {
 }
 
 /** What to do with the whole arena, around the middle of the board, to see only the own part */
-export function zoomToOwnPart(width: number, height: number, { unit, middle }: Layout) {
-  const own = layoutOfOwnPart(width, splitForChoosing(height).sandHeight);
+export function zoomToOwnPart(
+  width: number,
+  height: number,
+  isSideways: boolean,
+  { unit, middle }: Layout
+) {
+  const { sandWidth, sandHeight } = splitForChoosing(width, height, isSideways);
+  const own = layoutOfOwnPart(sandWidth, sandHeight);
   const scale = own.unit / unit;
   return {
     scale,

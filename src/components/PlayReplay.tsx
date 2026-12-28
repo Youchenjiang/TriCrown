@@ -32,12 +32,13 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
     <Playback
       {...playback}
       last={last}
+      turns={game.turns}
       msOf={step => {
         if (!game.showingOf || step === 0) return 0;
         const { before, player, action } = play.steps[step - 1];
         return game.showingOf(before, player, action, false).ms;
       }}
-      renderTop={step => {
+      renderTop={(step, isSideways) => {
         const { state, steps } = at(step);
         const played = steps[step - 1];
         const note =
@@ -45,12 +46,14 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
         return (
           <>
             <PlayerCards
+              isColumn={isSideways}
               seats={play.seats}
               players={cardsOf(game, state, names, game.engine.playersToAct(state), setShownPlayer)}
             />
             <StatusLine
               lead={`${step}／${last} 步`}
               text={played ? `${names[played.player]}${note}` : '開局'}
+              isInColumn={isSideways}
             />
             {shownPlayer !== null && (
               <PlayDetail

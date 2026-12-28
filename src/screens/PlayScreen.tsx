@@ -35,7 +35,7 @@ import {
 } from '../store/play';
 import { ownScore, useScores } from '../store/scoreStore';
 import { isWatched as isWatchedBy, playsHere } from '../store/seats';
-import { gameStyles, useBoardArea } from '../ui/gameLayout';
+import { gameStyles, sidewaysStyles, useBoardArea, useIsLow } from '../ui/gameLayout';
 import { factionName, getPlayerNames } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
@@ -129,7 +129,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     ? { ...play, state: lastStep.before, steps: play.steps.slice(0, -1) }
     : play;
   const { seats, state, steps } = shown;
-  const { area, isMeasured, onLayout } = useBoardArea();
+  const isLow = useIsLow();
+  const isSideways = isLow && !!game.turns;
+  const { area, isMeasured, onLayout } = useBoardArea(isSideways);
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
@@ -331,10 +333,10 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     .join('。');
 
   return (
-    <View style={gameStyles.screen}>
-      <View style={gameStyles.header}>
+    <View style={[gameStyles.screen, isSideways && sidewaysStyles.screen]}>
+      <View style={[gameStyles.header, isSideways && sidewaysStyles.header]}>
         <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
-        {isLeftToComputers && !isEnded && <SmallAgainButton onPress={again} />}
+        {isLeftToComputers && !isEnded && !isSideways && <SmallAgainButton onPress={again} />}
         {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
@@ -384,20 +386,29 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         />
       ) : (
         <>
-          <PlayerCards
-            seats={seats}
-            players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
-              ...card,
-              tally: knownTallies.current?.[player],
-            }))}
-          />
-          <StatusLine
-            lead={
-              isLeftToComputers && !isEnded ? outTitle : hasRoomForTurn ? `輪到${turn}` : undefined
-            }
-            text={hint}
-            spoken={spoken}
-          />
+          <View style={[gameStyles.side, isSideways && sidewaysStyles.side]}>
+            <PlayerCards
+              isColumn={isSideways}
+              seats={seats}
+              players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
+                ...card,
+                tally: knownTallies.current?.[player],
+              }))}
+            />
+            <StatusLine
+              lead={
+                isLeftToComputers && !isEnded
+                  ? outTitle
+                  : hasRoomForTurn
+                    ? `輪到${turn}`
+                    : undefined
+              }
+              text={hint}
+              spoken={spoken}
+              isInColumn={isSideways}
+            />
+            {isLeftToComputers && !isEnded && isSideways && <SmallAgainButton onPress={again} />}
+          </View>
           <View
             testID="board-area"
             style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
@@ -406,6 +417,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             <PlaybackSpeedContext.Provider value={speed}>
               <game.Board
                 {...area}
+                isSideways={isSideways}
                 state={isShowing ? viewOf(play.state) : view}
                 player={canAct ? person : null}
                 viewer={isPassed ? holder : (people[0] ?? 0)}

@@ -212,7 +212,7 @@ export const EndingScene: React.FC<EndingSceneProps> = ({ ending, onDone }) => {
   }, []);
 
   // Everything grows with it, up to a tablet
-  const scale = Math.max(0.85, Math.min(width / 400, 1.7));
+  const scale = Math.max(0.85, Math.min(width / 400, height / 420, 1.7));
   const size = Math.min(width * 0.46, height * 0.27, 300);
   const rays = size * 2.6;
   return (

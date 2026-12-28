@@ -5,6 +5,7 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
+import { useIsLow } from '../ui/gameLayout';
 import { IconButton } from './IconButton';
 
 interface DialogProps {
@@ -28,35 +29,40 @@ export const Dialog: React.FC<DialogProps> = ({
   footer,
   cover,
   children,
-}) => (
-  <Modal
-    transparent
-    visible
-    animationType="fade"
-    onRequestClose={onBack ?? onClose}
-    statusBarTranslucent
-  >
-    <View style={styles.backdrop}>
-      {cover ?? (
-        <View style={styles.card} accessibilityViewIsModal>
-          <View style={(!!onBack || !!aside) && styles.top}>
-            {onBack && <IconButton icon="previous" label="上一頁" onPress={onBack} />}
-            <Text
-              maxFontSizeMultiplier={MAX_READING_SCALE}
-              accessibilityRole="header"
-              style={[styles.title, (!!onBack || !!aside) && styles.topTitle]}
-            >
-              {title}
-            </Text>
-            {aside}
+}) => {
+  const isLow = useIsLow();
+  return (
+    <Modal
+      transparent
+      visible
+      animationType="fade"
+      onRequestClose={onBack ?? onClose}
+      statusBarTranslucent
+    >
+      <View style={styles.backdrop}>
+        {cover ?? (
+          <View style={[styles.card, isLow && styles.lowCard]} accessibilityViewIsModal>
+            <View style={[styles.main, isLow && styles.lowMain]}>
+              <View style={(!!onBack || !!aside) && styles.top}>
+                {onBack && <IconButton icon="previous" label="上一頁" onPress={onBack} />}
+                <Text
+                  maxFontSizeMultiplier={MAX_READING_SCALE}
+                  accessibilityRole="header"
+                  style={[styles.title, (!!onBack || !!aside) && styles.topTitle]}
+                >
+                  {title}
+                </Text>
+                {aside}
+              </View>
+              {children && <ScrollView style={styles.body}>{children}</ScrollView>}
+            </View>
+            <View style={[styles.footer, isLow && styles.lowFooter]}>{footer}</View>
           </View>
-          {children && <ScrollView style={styles.body}>{children}</ScrollView>}
-          <View style={styles.footer}>{footer}</View>
-        </View>
-      )}
-    </View>
-  </Modal>
-);
+        )}
+      </View>
+    </Modal>
+  );
+};
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -79,5 +85,10 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', marginVertical: -6, marginLeft: -12 },
   topTitle: { flex: 1, textAlign: 'left' },
   body: { flexGrow: 0, flexShrink: 1, marginTop: 12 },
+  main: { flexShrink: 1 },
   footer: { marginTop: 16, gap: 10 },
+  // On a phone that lies on its side, the buttons stand beside the words
+  lowCard: { flexDirection: 'row', maxWidth: 640, maxHeight: '92%', gap: 20 },
+  lowMain: { flex: 1 },
+  lowFooter: { width: 170, marginTop: 0, justifyContent: 'center' },
 });

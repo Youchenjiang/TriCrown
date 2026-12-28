@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useGameStore } from '../store/gameStore';
-import { gameStyles, useBoardArea } from '../ui/gameLayout';
+import { gameStyles, sidewaysStyles, useBoardArea, useIsLow } from '../ui/gameLayout';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { AgainButton } from './AgainButton';
 import { IconButton, IconName } from './IconButton';
@@ -29,9 +29,14 @@ interface Props extends PlaybackProps {
   last: number;
   /** For boards that take a while to show how a position came about */
   msOf?: (step: number) => number;
-  /** Cards and status line above the board */
-  renderTop: (step: number) => React.ReactNode;
-  renderBoard: (step: number, area: { width: number; height: number }) => React.ReactNode;
+  /** For a game that can be played with the phone turned */
+  turns?: boolean;
+  /** Cards and status line above the board, or beside it */
+  renderTop: (step: number, isSideways: boolean) => React.ReactNode;
+  renderBoard: (
+    step: number,
+    area: { width: number; height: number; isSideways: boolean }
+  ) => React.ReactNode;
 }
 
 export const Playback: React.FC<Props> = ({
@@ -41,13 +46,16 @@ export const Playback: React.FC<Props> = ({
   autoPlays = false,
   buttons,
   again,
+  turns = false,
   renderTop,
   renderBoard,
 }) => {
   const speed = useGameStore(state => state.playbackSpeed);
   const [step, setStep] = useState(firstStep);
   const [isPlaying, setIsPlaying] = useState(autoPlays);
-  const { area, isMeasured, onLayout } = useBoardArea();
+  const isLow = useIsLow();
+  const isSideways = isLow && turns;
+  const { area, isMeasured, onLayout } = useBoardArea(isSideways);
 
   /** How much of the wait after a step is over, as it would be at the usual speed */
   const waited = useRef({ step: -1, ms: 0 });
@@ -82,8 +90,8 @@ export const Playback: React.FC<Props> = ({
   };
 
   return (
-    <View style={gameStyles.screen}>
-      <View style={gameStyles.header}>
+    <View style={[gameStyles.screen, isSideways && sidewaysStyles.screen]}>
+      <View style={[gameStyles.header, isSideways && sidewaysStyles.header]}>
         {buttons.map(button => (
           <IconButton key={button.icon} {...button} />
         ))}
@@ -109,7 +117,10 @@ export const Playback: React.FC<Props> = ({
         <SpeedButton />
       </View>
 
-      {renderTop(step)}
+      <View style={[gameStyles.side, isSideways && sidewaysStyles.side]}>
+        {renderTop(step, isSideways)}
+        {again && isSideways && <AgainButton {...again} />}
+      </View>
 
       <View
         testID="board-area"
@@ -117,10 +128,10 @@ export const Playback: React.FC<Props> = ({
         onLayout={onLayout}
       >
         <PlaybackSpeedContext.Provider value={speed}>
-          {renderBoard(step, area)}
+          {renderBoard(step, { ...area, isSideways })}
         </PlaybackSpeedContext.Provider>
       </View>
-      {again && <AgainButton {...again} />}
+      {again && !isSideways && <AgainButton {...again} />}
     </View>
   );
 };
