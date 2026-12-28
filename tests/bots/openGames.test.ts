@@ -7,7 +7,7 @@ import type { OpenGame } from '../../src/bots/openGame';
 import type { OpenTurn } from '../../src/bots/format';
 import { Foul, Referee, createLookingTurn } from '../../src/bots/referee';
 import { guideFor } from '../../src/bots/guide';
-import daMa from '../../src/games/da-ma';
+import tanQi from '../../src/games/tan-qi';
 import threeCheckers from '../../src/games/three-checkers';
 import threeLuzhanqi from '../../src/games/three-luzhanqi';
 import threeReversi from '../../src/games/three-reversi';
@@ -57,8 +57,8 @@ describe.each(TABLES)('%s with %i players', (_id, players, game) => {
         turn.moves.forEach((move, i) => {
           expect(move.id).toBe(i);
           expect(move.text).not.toContain('undefined');
-          const ways = [move.flip, move.place, move.layout, move.from].filter(v => v !== undefined);
-          expect(ways).toHaveLength(1);
+          const ways = [move.flip, move.place, move.layout, move.from, move.piece];
+          expect(ways.filter(way => way !== undefined)).toHaveLength(1);
           expect(move.to === undefined).toBe(move.from === undefined);
           if (move.takes) expect(turn.cells[move.to!]).toEqual(move.takes);
         });
@@ -73,16 +73,15 @@ describe.each(TABLES)('%s with %i players', (_id, players, game) => {
     const start = () => new Referee(game, players, createRandom(5));
     const you = start().toAct!;
     const [, move] = start().turnFor(you).moves;
-    const rest = { from: move.from, to: move.to, die: move.die, flip: move.flip };
-    const results = [1, { id: 1 }, move, { ...rest, place: move.place, layout: move.layout }].map(
-      answer => {
-        const referee = start();
-        const before = referee.step;
-        referee.answer(you, answer);
-        expect(referee.step).toBeGreaterThan(before);
-        return referee.viewFor(you);
-      }
-    );
+    const { from, to, flip, place, layout, piece, dx, dy } = move;
+    const part = { from, to, flip, place, layout, piece, dx, dy };
+    const results = [1, { id: 1 }, move, part].map(answer => {
+      const referee = start();
+      const before = referee.step;
+      referee.answer(you, answer);
+      expect(referee.step).toBeGreaterThan(before);
+      return referee.viewFor(you);
+    });
     results.forEach(view => expect(view).toEqual(results[0]));
   });
 
@@ -104,8 +103,8 @@ describe.each(TABLES)('%s with %i players', (_id, players, game) => {
     for (const level of ['easy', 'normal', 'hard'] as const) {
       const referee = new Referee(game, players, createRandom(2));
       for (let i = 0; i < 9; i++) referee.playComputer(referee.toAct!, level, 5);
-      expect(referee.step).toBeGreaterThanOrEqual(9); // Dice are thrown in between
-      expect(referee.marks.length).toBeGreaterThan(0);
+      expect(referee.step).toBe(9);
+      expect(referee.last).not.toBeNull();
     }
   });
 
@@ -137,14 +136,9 @@ describe('looking ahead', () => {
         compared++;
       }
       const move = real.moves[Math.floor(random() * real.moves.length)];
-      if (move.flip === undefined) {
+      if (move.flip === undefined && move.layout === undefined) {
         const next = turn.after(move);
-        // Dice are thrown in between, and nobody can tell how they fall
-        const isKnown = !next.moves.some(reply => reply.throw);
-        if (!isKnown) expect(() => next.after(0)).toThrow('不能先試走');
-        turnBefore = isKnown
-          ? { expected: JSON.parse(JSON.stringify({ ...next, last: 0 })) }
-          : null;
+        turnBefore = { expected: JSON.parse(JSON.stringify({ ...next, last: 0 })) };
         expect(next.last).toHaveLength(1);
       } else {
         expect(() => turn.after(move)).toThrow('不能先試走');
@@ -157,31 +151,70 @@ describe('looking ahead', () => {
   });
 });
 
-describe('dice', () => {
-  const game = findOpenGame('da-ma')!;
+describe('彈棋', () => {
+  const game = findOpenGame('tan-qi')!;
+  const LAYOUT = '0S 2R 5E 8G 11C';
+  const open = () => {
+    const referee = new Referee(game, 3, createRandom(3));
+    [LAYOUT, LAYOUT, LAYOUT].forEach(layout => referee.answer(referee.toAct!, { layout }));
+    return referee;
+  };
 
-  it('should be thrown without asking, and told to the others', () => {
-    playRandomly(game, 3, 3, turn => {
-      expect(turn.dice!.length).toBeGreaterThan(0);
-      expect(turn.moves.every(({ throw: isThrow }) => isThrow === undefined)).toBe(true);
-      turn.moves.forEach(({ die, from, to, nearer }) => {
-        expect(turn.dice).toContain(die);
-        expect(turn.counts![turn.you][from!]).toBeGreaterThan(0);
-        expect(to! - from!).toBe(nearer);
-      });
-      // Whoever played in between threw first
-      turn.last.forEach((event, i) => {
-        if (event.die === undefined) expect(event.dice).toHaveLength(3);
-        else
-          expect(turn.last.slice(0, i).some(({ dice }) => dice?.includes(event.die!))).toBe(true);
-      });
+  it('should let everybody bring what they like, unseen until all are ready', () => {
+    const referee = new Referee(game, 3, createRandom(3));
+    referee.answer(0, { layout: LAYOUT });
+    const { pieces, last } = referee.turnFor(1);
+    expect(pieces).toEqual(Array(15).fill(null));
+    expect(JSON.stringify(last)).not.toContain('S');
+    expect(() => referee.answer(1, { layout: '0S 0R 5E 8G 11C' })).toThrow(Foul);
+    expect(() => referee.answer(1, { layout: '0S 2S 5S 8G 11C' })).toThrow(Foul);
+    const { circles } = game.map(3).sides![1] as { circles: number[][] };
+    const [x, y] = circles[11];
+    expect(open().turnFor(0).pieces![9]).toEqual({
+      owner: 1,
+      color: 'green',
+      kind: 'Catapult',
+      x,
+      y,
     });
   });
 
-  it('should not be foretold: the view keeps quiet about where they come from', () => {
-    const referee = new Referee(game, 3, createRandom(4));
-    expect(referee.viewFor(0)).toMatchObject({ seed: 0 });
-    expect(JSON.stringify(referee.turnFor(0))).not.toContain('seed');
+  it('should take any shot, not only those in the list, and foretell what it does', () => {
+    const referee = open();
+    const you = referee.toAct!;
+    const shot = { piece: you * 5 + 1, dx: 31, dy: -77 };
+    const turn = createLookingTurn(game, 3, referee.viewFor(you), you, referee.step, []);
+    expect(turn.moves).not.toContainEqual(expect.objectContaining(shot));
+    const { pieces } = turn.after(shot);
+    referee.answer(you, shot);
+    expect(referee.turnFor(you).pieces).toEqual(pieces);
+  });
+
+  it('should refuse what no finger could do', () => {
+    const referee = open();
+    const you = referee.toAct!;
+    const own = you * 5;
+    for (const [piece, dx, dy] of [
+      [own, 200, 200],
+      [own, 1, 1],
+      [own, 50.5, 0],
+      [(own + 5) % 15, 50, 0],
+    ]) {
+      expect(() => referee.answer(you, { piece, dx, dy })).toThrow('不能這樣走');
+    }
+  });
+
+  it('should say who is pushed off', () => {
+    let isSeen = false;
+    playRandomly(game, 3, 2, (turn, referee) => {
+      const { knocks, falls, id } = turn.moves.find(move => move.knocks || move.falls) ?? {};
+      if (isSeen || id === undefined || turn.countdown! < 20) return;
+      isSeen = true;
+      const next = createLookingTurn(game, 3, referee.viewFor(turn.you), turn.you, 9, []).after(id);
+      const count = (all: OpenTurn) => all.sides.reduce((sum, side) => sum + side.pieces, 0);
+      expect(count(next)).toBe(count(turn) - knocks! - falls!);
+    });
+    expect(isSeen).toBe(true);
   });
 });
 
@@ -253,7 +286,7 @@ describe('what stays hidden', () => {
 });
 
 it('should use the colours that the boards use', () => {
-  for (const definition of [daMa, threeCheckers, threeLuzhanqi, threeReversi, threeXiangqi]) {
+  for (const definition of [tanQi, threeCheckers, threeLuzhanqi, threeReversi, threeXiangqi]) {
     const game = findOpenGame(definition.id)!;
     expect(game.name).toBe(definition.name);
     expect(game.playerCounts).toEqual(definition.playerCounts);

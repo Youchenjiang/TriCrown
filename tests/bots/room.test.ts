@@ -96,6 +96,7 @@ it('should say what is going on while the person thinks', async () => {
   const { host, wirePort } = await openRoom({ SEED: '1' });
   const call = connect(wirePort, 200);
   let { text } = await call('join_room', AT_HOME);
+  while (text.includes('還沒開始')) ({ text } = await call('wait'));
   // The phone chooses who begins; see to it that it is the phone's turn
   if (text.includes('能走的')) ({ text } = await call('play', { move: 0 }));
   expect(text).toContain('別人還在想');
@@ -143,7 +144,7 @@ it('should leave politely, and notice when the phone does', async () => {
 
 it('should get its seat back from a computer', async () => {
   const table = ['you', 'normal', 'guest'];
-  const { host, wire, wirePort } = await openRoom({ SEED: '4' }, 'da-ma', table);
+  const { host, wire, wirePort } = await openRoom({ SEED: '4' }, 'three-checkers', table);
   const seat = await RoomSeat.join('127.0.0.1', { network, port: wirePort, patienceMs: 500 });
   await until(() => host.isPlaying);
   await seat.wait();
@@ -207,7 +208,7 @@ async function openOldRoom(version: 1 | 2) {
   const port = await freePort();
   const room = await hostRoom({
     network: old,
-    port,
+    ports: [port],
     seatCount: 2,
     about: { modeId: 'classic' },
     onSeats: () => {},
@@ -242,7 +243,12 @@ it.each([1, 2] as const)('should still join a phone with room version %d', async
 it('should know the positions of every game in the app', () => {
   const versions = OPEN_GAMES.map(game => [game.id, game.stateVersion]);
   const inApp = BOARD_GAMES.map(game => [game.id, game.version]);
-  const dark = findRoomGame('dark-chess')!.version;
+  const dark = findRoomGame('dark-chess')!.versionFor(3);
+  for (const { id, stateVersion, roomVersions = [stateVersion] } of OPEN_GAMES) {
+    const inRoom = findRoomGame(id);
+    roomVersions.forEach(version => expect(inRoom?.knows(version) ?? true).toBe(true));
+    [2, 3].forEach(n => inRoom && expect(roomVersions).toContain(inRoom.versionFor(n)));
+  }
   expect(new Map(versions as [string, number][])).toEqual(
     new Map([['three-kingdoms', dark], ['classic', dark], ...inApp] as [string, number][])
   );

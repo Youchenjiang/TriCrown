@@ -19,6 +19,8 @@ export interface OpenGame<S = any, A = any> {
   playerCounts: number[];
   /** Of the positions, which phones send as they are; the `version` of the game in the app */
   stateVersion: number;
+  /** What phones say in a room instead, where that is not the same; the `rulesVersion` there */
+  roomVersions?: number[];
 
   /** Boards to choose from, the usual one first. A game goes on one of them. */
   boards?: { id: string; name: string }[];
@@ -40,13 +42,10 @@ export interface OpenGame<S = any, A = any> {
   viewFor(state: S, player: number): S;
   chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
 
-  /** What happens by itself, without asking the player whose turn it is */
-  automatic?(state: S): A | null;
-
   map(players: number): OpenMap;
   read(view: S): Pick<
     OpenTurn,
-    'cells' | 'countdown' | 'unseen' | 'counts' | 'dice' | 'attacks'
+    'cells' | 'countdown' | 'unseen' | 'attacks' | 'pieces' | 'arena'
   > & {
     sides: OpenSide[];
   };
@@ -55,6 +54,8 @@ export interface OpenGame<S = any, A = any> {
   describeEvent(before: S, after: S, player: number, action: A): Seen;
   /** An action that is legal without being listed, such as a setup of one's own */
   readAnswer?(answer: Partial<OpenMove>): A | null;
+  /** In games with countless actions, where the list holds only some: may this be done? */
+  isAllowed?(view: S, player: number, action: A): boolean;
   /** Every capture that anybody could make if it were their turn, in games of capturing */
   threats?(view: S): { from: number; to: number }[];
   /** The board in letters */

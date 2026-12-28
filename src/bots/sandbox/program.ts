@@ -54,9 +54,9 @@ scope.__seat = play => {
     };
 
     const createProgramTurn = (turn: OpenTurn, view: unknown) => {
-      const { gameId, players, map } = begun!;
+      const { gameId, board, players, map } = begun!;
       const { you, step, last } = turn;
-      const game = findOpenGame(gameId)!;
+      const game = findOpenGame(gameId, board)!;
       const after = game.canLookAhead
         ? createLookingTurn(game, players, view, you, step, last).after
         : () => {
@@ -72,6 +72,6 @@ scope.__seat = play => {
 function simplify(answer: unknown): unknown {
   if (typeof answer === 'number') return answer;
   if (typeof answer !== 'object' || answer === null) return null;
-  const { id, from, to, die, flip, place, layout } = answer as Record<string, unknown>;
-  return { id, from, to, die, flip, place, layout };
+  const { id, from, to, flip, place, layout, piece, dx, dy } = answer as Record<string, unknown>;
+  return { id, from, to, flip, place, layout, piece, dx, dy };
 }

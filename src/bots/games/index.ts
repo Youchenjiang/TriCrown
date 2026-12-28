@@ -1,20 +1,20 @@
 import type { OpenGame } from '../openGame';
 import { armyChess } from './armyChess';
 import { checkers } from './checkers';
-import { daMa } from './daMa';
 import { classic, threeKingdoms } from './darkChess';
 import { reversi } from './reversi';
+import { tanQi } from './tanQi';
 import { xiangqi } from './xiangqi';
 
 /** Every game that players from outside the app can join */
 export const OPEN_GAMES: OpenGame[] = [
   threeKingdoms,
   classic,
+  xiangqi,
+  armyChess,
   checkers,
   reversi,
-  armyChess,
-  xiangqi,
-  daMa,
+  tanQi,
 ];
 
 /** Without a board it is on the usual one */

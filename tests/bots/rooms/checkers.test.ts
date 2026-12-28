@@ -17,6 +17,7 @@ describe('three-checkers in a room', () => {
     await until(() => host.last?.online.stage === 'waiting');
     const network = createNetwork(net, async () => null);
     const seat = await RoomSeat.join('127.0.0.1', { network, port, patienceMs: 500 });
+    await until(() => host.isPlaying);
     await host.tell({ do: 'playOn', isOn: true });
     const said = await seat.wait();
     const { cells } = findOpenGame('three-checkers', variant)!.map(2);

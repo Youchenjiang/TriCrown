@@ -36,16 +36,18 @@ src/
 │   ├── three-checkers/   # 跳棋
 │   ├── three-reversi/    # 黑白棋
 │   └── tan-qi/           # 彈棋
+├── bots/          # 讓外面的程式和 AI 下棋：共用格式、沙盒、MCP
 ├── net/           # 同一個 Wi-Fi 的房間和連線
 ├── store/         # Zustand：對局、座位、連線、悔棋、存檔、戰績
 ├── screens/       # 首頁、座位、對局、等人、加入、歷史對局、設定
 ├── components/    # 共用的元件
 ├── ui/            # 顏色、文字、音效、暗棋的玩法圖卡
-└── web/           # 只有網頁版用的鍵盤和上一頁
+└── web/           # 只有網頁版用的鍵盤、上一頁和自訂電腦
 
 tests/
 ├── unit/          # 暗棋規則、狀態、連線房間、腳本
 ├── games/         # 其他五種棋的規則、電腦和棋盤
+├── bots/          # 外面的程式和 AI 看到什麼、能做什麼
 ├── integration/   # 從畫面操作整個 App
 ├── lan/           # 模擬兩三支手機連線下棋
 └── native/        # Android 連線套件的修補
@@ -66,7 +68,7 @@ scripts/           # 升版本號、修補連線套件
 
 ## 加一種新棋
 
-照 `src/games/types.ts` 做一個資料夾，再加進 `src/games/index.ts`。選單、座位、電腦停頓、悔棋、存檔、歷史對局和連線都由 App 處理。
+照 `src/games/types.ts` 做一個資料夾，再加進 `src/games/index.ts`。要讓外面的程式和 AI 也能下，再照 `src/bots/openGame.ts` 加一個檔。選單、座位、電腦停頓、悔棋、存檔、歷史對局和連線都由 App 處理。
 
 ## 測試
 
@@ -87,6 +89,7 @@ npm run build:web   # 產生 dist/
 合併到 `main` 後，`.github/workflows/deploy-web.yml` 會同時跑測試和產生網頁，兩邊都過了才更新 GitHub Pages。自己複製一份專案時，要先在 Settings > Pages 把 Source 改成 GitHub Actions。
 
 - 只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`。
+- 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。
 - 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方。
 - 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框。
 

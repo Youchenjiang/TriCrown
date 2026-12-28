@@ -16,12 +16,15 @@ export class Foul extends Error {}
 /** Positions the app's own computers get to see again, so they do not walk back and forth */
 const RECENT_VIEWS = 12;
 
-const MOVE_KEYS = ['from', 'to', 'die', 'flip', 'place', 'layout', 'throw'] as const;
+const MOVE_KEYS = ['from', 'to', 'flip', 'place', 'layout', 'piece', 'dx', 'dy'] as const;
 
 const listMoves = (game: OpenGame, view: unknown, player: number): OpenMove[] =>
   game
     .legalActions(view, player)
     .map((action, id) => ({ id, ...game.describeMove(view, player, action) }));
+
+const isMove = (answer: unknown): answer is Partial<OpenMove> =>
+  typeof answer === 'object' && answer !== null;
 
 /** What a player answered, as an action; throws a Foul when it is not one they may play */
 export function readAnswer(
@@ -30,16 +33,19 @@ export function readAnswer(
   player: number,
   answer: unknown
 ): unknown {
+  // Where anything goes, there is no need to go through a list
+  const free = game.isAllowed && isMove(answer) ? (game.readAnswer?.(answer) ?? null) : null;
+  if (free !== null && game.isAllowed!(view, player, free)) return free;
   const actions = game.legalActions(view, player);
   if (typeof answer === 'number') {
     if (answer in actions) return actions[answer];
     throw new Foul(`沒有第 ${answer} 個走法，這一步只有 0 到 ${actions.length - 1}`);
   }
-  if (typeof answer !== 'object' || answer === null) {
+  if (!isMove(answer)) {
     throw new Foul('沒有回答要走哪一步，請回傳 moves 裡的一個走法');
   }
 
-  const wanted = answer as Partial<OpenMove>;
+  const wanted = answer;
   const keys = MOVE_KEYS.filter(key => wanted[key] !== undefined);
   if (keys.length === 0) {
     if (typeof wanted.id === 'number') return readAnswer(game, view, player, wanted.id);
@@ -100,11 +106,11 @@ function createTurn(
     get unseen() {
       return parts().unseen;
     },
-    get counts() {
-      return parts().counts;
+    get pieces() {
+      return parts().pieces;
     },
-    get dice() {
-      return parts().dice;
+    get arena() {
+      return parts().arena;
     },
     get attacks() {
       return parts().attacks;
@@ -138,7 +144,7 @@ export function createLookingTurn(
     const action = readAnswer(game, view, you, answer);
     const move = game.describeMove(view, you, action);
     if (move.flip !== undefined) throw new Foul('蓋著的棋翻開前不知道是什麼，不能先試走');
-    if (move.throw) throw new Foul('擲骰子前不知道會是多少，不能先試走');
+    if (move.layout !== undefined) throw new Foul('大家都擺好前，不能先試走');
     const next = game.apply(view, you, action);
     const event = { player: you, ...game.describeEvent(view, next, you, action) };
     const [player = you] = game.playersToAct(next);
@@ -149,8 +155,8 @@ export function createLookingTurn(
 
 export class Referee {
   step = 0;
-  /** Cells the latest move touched, for drawing */
-  marks: number[] = [];
+  /** The latest action, for drawing */
+  last: { player: number; action: unknown } | null = null;
   private state: unknown;
   private readonly news: OpenEvent[][];
   private readonly history: unknown[] = [];
@@ -162,7 +168,6 @@ export class Referee {
   ) {
     this.state = game.start(players, random);
     this.news = Array.from({ length: players }, () => []);
-    this.playAutomatic();
   }
 
   get result(): GameResult | null {
@@ -213,25 +218,9 @@ export class Referee {
 
   private play(player: number, action: unknown): void {
     this.news[player] = [];
-    this.carryOut(player, action);
-    this.playAutomatic();
-  }
-
-  /** Such as throwing dice, once or more often when a throw leads nowhere */
-  private playAutomatic(): void {
-    for (let player = this.toAct; player !== null; player = this.toAct) {
-      const action = this.game.automatic?.(this.state) ?? null;
-      if (action === null) return;
-      this.carryOut(player, action);
-    }
-  }
-
-  private carryOut(player: number, action: unknown): void {
     const { game, state: before } = this;
     const after = game.apply(before, player, action);
-    const { from, to, flip, place } = game.describeMove(before, player, action);
-    const marks = [from, to, flip, place].filter((cell): cell is number => cell !== undefined);
-    if (marks.length > 0) this.marks = marks;
+    this.last = { player, action };
     for (let viewer = 0; viewer < this.players; viewer++) {
       if (viewer === player) continue;
       const seen = game.describeEvent(

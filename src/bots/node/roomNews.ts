@@ -95,7 +95,10 @@ const PRESENT: Dialect = {
   isKnown: ({ gameId, gameVersion }) =>
     gameId === DARK_CHESS
       ? gameVersion === classic.stateVersion
-      : PLUG_INS.some(({ id, stateVersion }) => id === gameId && stateVersion === gameVersion),
+      : PLUG_INS.some(
+          ({ id, stateVersion, roomVersions = [stateVersion] }) =>
+            id === gameId && roomVersions.includes(gameVersion as number)
+        ),
   read({ game: number, turn, phones, players, text }, { gameId }) {
     const seats = readPlayers(players, null);
     if (typeof number !== 'number' || typeof turn !== 'number' || typeof text !== 'string') {

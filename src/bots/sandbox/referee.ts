@@ -16,8 +16,8 @@ const scope = globalThis as unknown as {
 
 /** Starting a worker takes a moment that is not the program's fault */
 const START_LIMIT_MS = 3000;
-/** A game is shown move by move, but no faster than anybody can look */
-const SNAPSHOT_MS = 120;
+/** Only some positions are shown: no faster than anybody can look, or the board can follow */
+const SNAPSHOT_MS = 450;
 const LONGEST_MESSAGE = 300;
 
 let breakOff: ((foul: Foul, line: number | null) => void) | null = null;
@@ -31,8 +31,8 @@ scope.onmessage = async ({ data }) => {
   }
 
   const { request, gameNumber, shows, port } = data;
-  const { players, level } = request;
-  const game = findOpenGame(request.gameId)!;
+  const { board, players, level } = request;
+  const game = findOpenGame(request.gameId, board)!;
   const seat = seatOf(gameNumber, players);
   isBroken = null;
   const latest: { mistake: Mistake } = { mistake: { message: '', line: null, turn: null } };
@@ -76,7 +76,7 @@ scope.onmessage = async ({ data }) => {
   const challenger: Challenger = {
     begin: async () => {
       const map = game.map(players);
-      await ask({ type: 'begin', gameId: game.id, players, map }, null, START_LIMIT_MS);
+      await ask({ type: 'begin', gameId: game.id, board, players, map }, null, START_LIMIT_MS);
     },
     answer(turn, view) {
       number++;
@@ -87,12 +87,14 @@ scope.onmessage = async ({ data }) => {
 
   const onStep = (referee: Referee) => {
     const isOver = referee.result !== null;
-    if (!shows || (!isOver && Date.now() - shownAt < SNAPSHOT_MS)) return;
+    // Nobody has anything to show for it while everybody prepares
+    if (!shows || referee.step <= players) return;
+    if (!isOver && Date.now() - shownAt < SNAPSHOT_MS) return;
     shownAt = Date.now();
-    const { cells, counts, sides } = referee.turnFor(seat);
+    const { last } = referee;
     scope.postMessage({
       type: 'snapshot',
-      snapshot: { gameId: game.id, players, seat, cells, counts, sides, marks: referee.marks },
+      snapshot: { gameId: game.id, players, seat, gameNumber, view: referee.viewFor(seat), last },
     });
   };
 

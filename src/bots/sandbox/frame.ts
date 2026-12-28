@@ -5,7 +5,7 @@
 import { cleanCode, countLinesBefore, toOwnLine, toWorkerText } from './lines';
 import type { FromFrame, FromReferee, SeriesRequest, ToFrame, ToReferee } from './messages';
 
-/** Put there by whoever made the frame */
+/** Put there by scripts/build-sandbox.js */
 declare const __PROGRAM__: string;
 declare const __REFEREE__: string;
 
@@ -13,6 +13,7 @@ declare const __REFEREE__: string;
 const MOST_FOULS = 3;
 
 const scope = globalThis as unknown as {
+  origin: string;
   parent: { postMessage(message: FromFrame, origin: string): void };
   onmessage: (event: MessageEvent<ToFrame>) => void;
 };
@@ -107,10 +108,14 @@ function start(request: SeriesRequest): void {
   for (let lane = 0; lane < Math.min(request.lanes, request.games); lane++) openLane(lane);
 }
 
-scope.onmessage = ({ data }) => {
-  stop?.();
-  stop = null;
-  if (data.type === 'start') start(data.request);
-  else tell({ type: 'done' });
-};
-tell({ type: 'ready' });
+// Opened in any other way than by host.ts it would have the origin of the app: run nothing then
+if (scope.origin === 'null') {
+  scope.onmessage = ({ data, source }) => {
+    if (source !== (scope.parent as unknown)) return;
+    stop?.();
+    stop = null;
+    if (data.type === 'start') start(data.request);
+    else tell({ type: 'done' });
+  };
+  tell({ type: 'ready' });
+}

@@ -95,9 +95,19 @@ describe('MCP server', () => {
     expect((await call('new_game', { game: 'three-checkers', board: 'huge' })).text).toContain(
       'six'
     );
-    expect((await call('new_game', { game: 'da-ma', board: 'six' })).isError).toBe(true);
+    expect((await call('new_game', { game: 'three-reversi', board: 'six' })).isError).toBe(true);
     const { text } = await call('rules', { game: 'three-checkers', board: 'six' });
     expect(text).toContain('每人 6 顆');
+  });
+
+  it('should let an AI aim for itself in 彈棋', async () => {
+    const { call } = connect();
+    await call('new_game', { game: 'tan-qi', level: 'easy' });
+    expect((await call('play', { layout: '0S 2R 5E 8G 11C' })).isError).toBe(false);
+    const { moves } = JSON.parse((await call('look', { json: true })).text);
+    const { piece } = moves[0];
+    expect((await call('play', { piece, dx: 3, dy: -120 })).isError).toBe(false);
+    expect((await call('play', { piece, dx: 900, dy: 0 })).text).toContain('不能這樣走');
   });
 
   it('should play a whole game', async () => {

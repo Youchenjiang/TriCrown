@@ -19,14 +19,11 @@ import {
   CENTRE,
   COLS,
   GROUND,
-  NODES,
-  RAIL_RUNS,
-  ROAD_STEPS,
   ROWS,
-  SIDES,
   SLOT_SPOTS,
   isBase,
   isCamp,
+  mapFor,
   placeOf,
 } from '../../games/three-luzhanqi/map';
 import {
@@ -49,12 +46,12 @@ const nameAt = (cell: number) => {
   return cell >= CENTRE ? `m${side}` : `${side}${COL_LETTERS[col]}${row + 1}`;
 };
 
-/** Each ground lies outside its side of a triangle in the middle */
-function drawnAt(cell: number): { x: number; y: number } {
+/** Two sides face each other; three lie around a triangle in the middle */
+function drawnAt(sides: number, cell: number): { x: number; y: number } {
   const { side, row, col } = placeOf(cell);
-  const turn = (side * 2 * Math.PI) / SIDES;
+  const turn = (side * 2 * Math.PI) / sides;
   const across = col - (COLS - 1) / 2;
-  const out = row + 2.6;
+  const out = row + (sides === 2 ? 0.5 : 2.6);
   const [x, y] = [
     across * Math.cos(turn) - out * Math.sin(turn),
     across * Math.sin(turn) + out * Math.cos(turn),
@@ -62,27 +59,31 @@ function drawnAt(cell: number): { x: number; y: number } {
   return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
 }
 
-const MAP: OpenMap = {
-  cells: Array.from({ length: NODES }, (_, cell) => {
-    const { side, row, col } = placeOf(cell);
-    return {
-      name: nameAt(cell),
-      ...drawnAt(cell),
-      near: ROAD_STEPS[cell],
-      // Railways: every way out, nearest cell first
-      rails: RAIL_RUNS[cell],
-      side,
-      row,
-      col,
-      isCamp: isCamp(cell),
-      isBase: isBase(cell),
-    };
-  }),
-  sides: Array.from({ length: SIDES }, (_, side) => ({
-    // Where the 25 letters of a layout go, in this order
-    layout: SLOT_SPOTS.map(spot => side * GROUND + spot),
-  })),
-};
+function createMap(sides: number): OpenMap {
+  const { nodes, roadSteps, railRuns } = mapFor(sides);
+  return {
+    cells: Array.from({ length: nodes }, (_, cell) => {
+      const { side, row, col } = placeOf(cell);
+      return {
+        name: nameAt(cell),
+        ...drawnAt(sides, cell),
+        near: roadSteps[cell],
+        // Railways: every way out, nearest cell first
+        rails: railRuns[cell],
+        side,
+        row,
+        col,
+        isCamp: isCamp(cell),
+        isBase: isBase(cell),
+      };
+    }),
+    sides: Array.from({ length: sides }, (_, side) => ({
+      // Where the 25 letters of a layout go, in this order
+      layout: SLOT_SPOTS.map(spot => side * GROUND + spot),
+    })),
+  };
+}
+const MAPS = [2, 3].map(createMap);
 
 const show = (view: ArmyState, piece: number): OpenPiece => ({
   owner: sideOf(piece),
@@ -101,8 +102,9 @@ const LEFT_WORDS = { attacker: '攻方留下', defender: '守方留下', none: '
 export const armyChess: OpenGame<ArmyState, ArmyAction> = {
   id: 'three-luzhanqi',
   name: '軍棋',
-  playerCounts: [3],
+  playerCounts: [3, 2],
   stateVersion: 1,
+  roomVersions: [2, 3],
   // What an attack leads to hangs on pieces nobody can see
   canLookAhead: false,
   mostSteps: 5000,
@@ -114,7 +116,7 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
   viewFor: engine.viewFor,
   chooseAction,
 
-  map: () => MAP,
+  map: players => MAPS[players - 2],
 
   read: view => ({
     cells: view.board.map(piece => (piece === NOBODY ? null : show(view, piece))),
@@ -124,8 +126,8 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
       defender: homeOf(defender),
       left,
     })),
-    sides: SIDE_COLORS.map((color, side) => ({
-      color,
+    sides: view.armies.map((_, side) => ({
+      color: SIDE_COLORS[side],
       isOut: view.out[side],
       score: view.taken[side],
       pieces: view.board.filter(piece => piece !== NOBODY && sideOf(piece) === side).length,
@@ -166,7 +168,8 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
       return isCamp(cell) ? '()' : isBase(cell) ? '[]' : ' .';
     };
     const pad = (text: string) => (/[^\x20-\x7e]/.test(text) ? text : `${text} `);
-    const grounds = Array.from({ length: SIDES }, (_, i) => (player + i) % SIDES).map(side => {
+    const sides = view.armies.length;
+    const grounds = Array.from({ length: sides }, (_, i) => (player + i) % sides).map(side => {
       const rows = Array.from({ length: ROWS }, (__, row) =>
         [
           `${row + 1} `,
@@ -183,12 +186,13 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
         ...rows,
       ].join('\n');
     });
-    const centre = Array.from({ length: SIDES }, (_, i) => `m${i}:${mark(CENTRE + i).trim()}`);
+    if (sides === 2) return grounds.join('\n');
+    const centre = Array.from({ length: sides }, (_, i) => `m${i}:${mark(CENTRE + i).trim()}`);
     return [...grounds, `中間三個路口 ${centre.join('  ')}`].join('\n');
   },
 
   fields: [
-    `每方 ${GROUND} 格，編號 = 玩家 * ${GROUND} + 排 * ${COLS} + 欄，排 0 在前線；${CENTRE} 到 ${NODES - 1} 是中間的路口。`,
+    `每方 ${GROUND} 格，編號 = 玩家 * ${GROUND} + 排 * ${COLS} + 欄，排 0 在前線。三個人玩時，${CENTRE} 到 ${CENTRE + 2} 是中間的路口。`,
     'map.cells[i] 有 near（走一步能到的格子）、rails（鐵路的每個方向，由近到遠）、isCamp、isBase。',
     'kind 是棋子代號，別人的棋是 ?；home 是它一開始擺的格子，整局不變，可以用來記住它。',
     '走法有 from、to；打人時 takes 是被打的棋。開局的走法是 layout。',
@@ -196,13 +200,15 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
     'sides[i].score 是吃了幾顆，pieces 是還剩幾顆。',
   ],
 
-  rules: () => [
-    '三方各 25 顆棋，你看不到別人的棋是什麼（kind 是 ?）。奪下別人的軍旗，那一方就出局，最後留下的贏。',
+  rules: players => [
+    players === 3
+      ? '三方各 25 顆棋，你看不到別人的棋是什麼（kind 是 ?）。奪下別人的軍旗，那一方就出局，最後留下的贏。'
+      : '兩方各 25 顆棋，你看不到對手的棋是什麼（kind 是 ?）。奪下對手的軍旗就贏。',
     `代號從大到小：${[...KINDS].map((kind, i) => `${kind}=${KIND_NAMES[kind]}x${KIND_COUNTS[i]}`).join('、')}。`,
     '1 到 9 是大吃小，一樣大就同歸於盡。B 炸彈碰到誰都同歸於盡。M 地雷和 F 軍旗不會動。',
     '只有 9 工兵能挖掉地雷，別的棋撞上地雷就沒了（炸彈會同歸於盡）。',
     '每一步走一顆：走 near 的一格，或沿著鐵路 rails 直走不限步，不能越過棋子。工兵在鐵路上可以轉彎。',
-    '行營 isCamp：在裡面的棋不能被打。大本營 isBase：進去就不能再走。',
+    '行營 isCamp：在裡面的棋不能被打。大本營 isBase：進去就不能再走，那一方出局後才能進出。',
     '打完只看得到誰留下，看不到是什麼棋。attacks 記著每一次交戰，用棋子一開始擺的格子 home 來認。',
     '司令陣亡後，那一方的軍旗會亮出來。',
     '開局先擺棋：從 moves 選一種，或回答 {"layout":"25 個代號"} 自己擺，順序見 map.sides[你].layout。',

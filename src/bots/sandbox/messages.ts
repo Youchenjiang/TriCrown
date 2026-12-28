@@ -17,6 +17,8 @@ export interface SeriesRequest {
   /** Habits to play by instead of the program */
   character?: Character;
   gameId: string;
+  /** One of the boards of a game that has several */
+  board?: string;
   players: number;
   level: Level;
   games: number;
@@ -33,16 +35,14 @@ export interface Mistake {
   turn: OpenTurn | null;
 }
 
-/** A position to draw, as the person watching may see it */
+/** A position to draw, as the player from outside sees it */
 export interface Snapshot {
   gameId: string;
   players: number;
   seat: number;
-  cells: OpenTurn['cells'];
-  counts?: OpenTurn['counts'];
-  sides: OpenTurn['sides'];
-  /** Cells the latest move touched */
-  marks: number[];
+  gameNumber: number;
+  view: unknown;
+  last: { player: number; action: unknown } | null;
 }
 
 export type FromFrame =
@@ -63,7 +63,7 @@ export type FromReferee =
   | { type: 'snapshot'; snapshot: Snapshot };
 
 export type ToProgram =
-  | { type: 'begin'; gameId: string; players: number; map: OpenMap }
+  | { type: 'begin'; gameId: string; board?: string; players: number; map: OpenMap }
   | { type: 'turn'; number: number; turn: OpenTurn; view: unknown };
 
 /** Anything at all may come from there, whatever this says */

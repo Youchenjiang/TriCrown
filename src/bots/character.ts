@@ -16,7 +16,7 @@ export const USUAL = 5;
 
 /** Where a habit goes by another name */
 const OTHER_NAMES: Record<string, Partial<Record<Trait, string>>> = {
-  'da-ma': { greed: '愛撞人' },
+  'tan-qi': { greed: '愛撞人' },
   'three-reversi': { greed: '愛翻多' },
 };
 export const nameTrait = (gameId: string, trait: Trait): string =>
@@ -38,7 +38,7 @@ const TRAITS: Record<string, Trait[]> = {
   'three-checkers': ['rush', 'together'],
   'three-reversi': ['greed', 'care'],
   'three-luzhanqi': ['greed', 'chase'],
-  'da-ma': ['greed', 'care', 'rush'],
+  'tan-qi': ['greed', 'care', 'chase'],
   'three-xiangqi': ['greed', 'care', 'chase'],
 };
 export const traitsOf = (gameId: string): Trait[] => TRAITS[gameId] ?? ['greed', 'care'];
@@ -81,6 +81,27 @@ function weigh(game: OpenGame, view: unknown, cells: Cells, you: number, leader:
   const sum = (values: number[], first: number, others: number) =>
     values.sort((a, b) => b - a).reduce((all, v, i) => all + v * (i === 0 ? first : others), 0);
   return { risk: sum(Object.values(lost), 1, 0.3), chance: sum(Object.values(won), 0.25, 0.35) };
+}
+
+/** From 0 in the middle of an arena to 1 at its edge, rising fast at the end; 3 once it is gone */
+function dangerTo(piece: { x: number; y: number } | null, radius: number): number {
+  return piece ? ((piece.x ** 2 + piece.y ** 2) / radius ** 2) ** 1.5 : 3;
+}
+
+/** How much better a shot leaves one's own pieces, and how much worse those of the others */
+function weighArena(
+  { pieces: before, you }: OpenTurn,
+  { pieces: after, arena }: OpenTurn,
+  leader: number | null,
+  force: (trait: Trait) => number
+): number {
+  return before!.reduce((sum, piece, i) => {
+    if (!piece) return sum;
+    const change = dangerTo(after![i], arena!.radius) - dangerTo(piece, arena!.radius);
+    if (piece.owner === you) return sum - change * 4 * force('care');
+    const weight = piece.owner === leader ? 0.7 + force('chase') / 2 : 1;
+    return sum + change * 4 * weight * force('greed');
+  }, 0);
 }
 
 const stepsBetween = (map: OpenMap, a: number, b: number) => {
@@ -132,7 +153,11 @@ export function chooseByCharacter(
     }
     if (isArmy) return score;
 
+    if (move.layout !== undefined) return score;
     const next = looking.after(move);
+    if (next.pieces && !next.result) {
+      return score + weighArena(looking, next, leader, force);
+    }
     if (next.result) return next.result.winner === you ? 1000 : score - 1000;
     if (game.threats) {
       const action = game.legalActions(view, you)[move.id];

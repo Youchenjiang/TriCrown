@@ -1,10 +1,11 @@
 /**
- * Writes src/bots/sandbox/parts.web.ts: the texts that a pasted program and its game run from.
- * They cannot come out of the app's own bundle, because they run in workers inside a frame that
- * may not load anything. Run it again after a change to the rules, the computers or src/bots:
+ * Writes public/sandbox.html: the page in which a pasted program plays. The web version opens it
+ * in a frame that the browser treats as a stranger (src/bots/sandbox/host.ts).
  *
- *   node scripts/build-sandbox.js           write the file
- *   node scripts/build-sandbox.js --check   fail when the file is out of date
+ * It is a page of its own because it may run what somebody typed, which the app's page may not,
+ * and because only those who need it load it. Everything it runs is inside: the rules, the
+ * computers and src/bots, put together with nothing but TypeScript. `npm run web` and
+ * `npm run build:web` make it anew each time, so it is not kept in the repository.
  */
 
 const fs = require('fs');
@@ -13,13 +14,23 @@ const ts = require('typescript');
 
 const ROOT = path.join(__dirname, '..');
 const FOLDER = path.join(ROOT, 'src/bots/sandbox');
-const TARGET = path.join(FOLDER, 'parts.web.ts');
+const TARGET = path.join(ROOT, 'public/sandbox.html');
 
 const OPTIONS = {
   module: ts.ModuleKind.CommonJS,
   target: ts.ScriptTarget.ES2020,
   removeComments: true,
 };
+
+/** No connection at all; workers that are started in there inherit it */
+const POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' blob:",
+  'worker-src blob:',
+  "connect-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
 
 function resolve(from, name) {
   if (!name.startsWith('.')) throw new Error(`${from} needs ${name}, which cannot go in here`);
@@ -54,33 +65,28 @@ function bundle(entry) {
   );
 }
 
+/** Text for inside a script tag: a closing tag in it must not close anything */
+const toScriptText = text => JSON.stringify(text).replace(/</g, '\\u003c');
+
 function build() {
   const parts = {
     program: bundle('program.ts'),
     referee: bundle('referee.ts'),
     frame: bundle('frame.ts'),
   };
-  const lines = Object.entries(parts).map(([key, text]) => `  ${key}: ${JSON.stringify(text)},`);
-  return [
-    '/* eslint-disable */',
-    '// Made by scripts/build-sandbox.js. Do not edit.',
-    "import type { SandboxParts } from './host';",
-    '',
-    'export const PARTS: SandboxParts = {',
-    ...lines,
-    '};',
+  const html = [
+    '<!doctype html>',
+    '<meta charset="utf-8" />',
+    `<meta http-equiv="Content-Security-Policy" content="${POLICY}" />`,
+    '<meta name="robots" content="noindex" />',
+    `<script>const __PROGRAM__ = ${toScriptText(parts.program)};`,
+    `const __REFEREE__ = ${toScriptText(parts.referee)};</script>`,
+    `<script>${parts.frame.replace(/<\/script/gi, '<\\/script')}</script>`,
     '',
   ].join('\n');
+  return { parts, html };
 }
 
-module.exports = { build, TARGET };
+module.exports = { build };
 
-if (require.main === module) {
-  const text = build();
-  if (!process.argv.includes('--check')) {
-    fs.writeFileSync(TARGET, text);
-  } else if (!fs.existsSync(TARGET) || fs.readFileSync(TARGET, 'utf8') !== text) {
-    console.error('Out of date: run node scripts/build-sandbox.js');
-    process.exitCode = 1;
-  }
-}
+if (require.main === module) fs.writeFileSync(TARGET, build().html);

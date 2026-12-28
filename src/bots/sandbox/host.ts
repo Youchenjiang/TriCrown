@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * What a web page calls to let a pasted program play
  *
@@ -5,68 +6,45 @@
  * things see to that, each by itself enough for its part:
  * - the frame is sandboxed without an origin of its own, so nothing saved can be reached and the
  *   page around it cannot be touched;
- * - its content policy allows no connection at all, and workers started in it inherit that;
+ * - the page in it allows no connection at all, and workers started there inherit that;
  * - the program runs in a worker, which has no page, and which the frame ends when time is up.
  */
 
 import type { FromFrame, SeriesRequest, ToFrame } from './messages';
 
-export interface SandboxParts {
-  /** The bundled text of program.ts, referee.ts and frame.ts */
-  program: string;
-  referee: string;
-  frame: string;
-}
+/** Made by scripts/build-sandbox.js, next to the page of the app */
+const PAGE = 'sandbox.html';
 
-const POLICY = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline' blob:",
-  'worker-src blob:',
-  "connect-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ');
-
-/** Text for inside a script tag: a closing tag in it must not close anything */
-const toScriptText = (text: string) => JSON.stringify(text).replace(/</g, '\\u003c');
-
-export function toFrameHtml({ program, referee, frame }: SandboxParts): string {
-  return [
-    '<!doctype html><meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
-    `<script>const __PROGRAM__ = ${toScriptText(program)};`,
-    `const __REFEREE__ = ${toScriptText(referee)};</script>`,
-    `<script>${frame.replace(/<\/script/gi, '<\\/script')}</script>`,
-  ].join('\n');
-}
-
+/** By then it has loaded, unless there is no connection */
+const LOADING_LIMIT_MS = 15000;
 const STOP_LIMIT_MS = 1000;
 
 export interface Series {
   stop(): void;
 }
 
-type Heard = Exclude<FromFrame, { type: 'ready' }>;
+type Heard = Exclude<FromFrame, { type: 'ready' }> | { type: 'unreachable' };
 
 /** Starts a series; `onMessage` hears of every game, and of the end unless it was stopped */
-export function startSeries(
-  parts: SandboxParts,
-  request: SeriesRequest,
-  onMessage: (message: Heard) => void
-): Series {
+export function startSeries(request: SeriesRequest, onMessage: (message: Heard) => void): Series {
   const element = document.createElement('iframe');
   // Without allow-same-origin the browser gives it an origin nobody else has
   element.setAttribute('sandbox', 'allow-scripts');
   element.setAttribute('aria-hidden', 'true');
   element.style.display = 'none';
-  element.srcdoc = toFrameHtml(parts);
+  element.src = PAGE;
 
   const close = () => {
     clearTimeout(closing);
+    clearTimeout(loading);
     window.removeEventListener('message', hear);
     element.remove();
   };
   let closing: ReturnType<typeof setTimeout> | undefined;
+  const loading = setTimeout(() => {
+    close();
+    if (!isStopped) onMessage({ type: 'unreachable' });
+  }, LOADING_LIMIT_MS);
   let isStopped = false;
   const hear = (event: MessageEvent<FromFrame>) => {
     if (event.source !== element.contentWindow) return;
@@ -74,6 +52,7 @@ export function startSeries(
     if (data.type === 'done') close();
     if (isStopped) return;
     if (data.type === 'ready') {
+      clearTimeout(loading);
       const message: ToFrame = { type: 'start', request };
       element.contentWindow!.postMessage(message, '*');
       return;

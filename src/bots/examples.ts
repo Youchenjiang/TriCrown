@@ -29,6 +29,8 @@ function play(turn) {
     (move.takes ? 10 : 0) +   // 能吃就吃
     (move.turns || 0) +       // 黑白棋：翻越多越好
     (move.nearer || 0) +      // 跳棋：離目標越近越好
+    (move.knocks || 0) * 10 - // 彈棋：撞出別人好，自己掉下去不好
+    (move.falls || 0) * 10 +
     Math.random();            // 一樣好就隨便挑
   return turn.moves.reduce((a, b) => (score(b) > score(a) ? b : a));
 }
@@ -42,7 +44,8 @@ const WORTH = { King: 9, Rook: 9, Cannon: 7, Horse: 6, Minister: 4, Guard: 4, Pa
 const worth = piece => (piece ? WORTH[piece.kind] || 5 : 0);
 
 function gain(move) {
-  return worth(move.takes) + (move.turns || 0) + (move.nearer || 0);
+  const pushed = (move.knocks || 0) - (move.falls || 0);
+  return worth(move.takes) + (move.turns || 0) + (move.nearer || 0) + pushed * 10;
 }
 
 function play(turn) {
@@ -50,8 +53,9 @@ function play(turn) {
   let bestScore = -Infinity;
   for (const move of turn.moves) {
     let score = gain(move) + Math.random();
-    // 軍棋看不到別人的棋，蓋著的棋也不能先試，其他都可以
-    if (turn.game !== 'three-luzhanqi' && move.flip === undefined) {
+    // 軍棋看不到別人的棋，翻棋和開局的擺法也不能先試，其他都可以
+    const isHidden = move.flip !== undefined || move.layout !== undefined;
+    if (turn.game !== 'three-luzhanqi' && !isHidden) {
       const next = turn.after(move);
       if (next.result) score += next.result.winner === turn.you ? 1000 : -1000;
       const danger = next.moves.map(m =>

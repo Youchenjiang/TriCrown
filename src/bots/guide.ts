@@ -3,7 +3,6 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import type { OpenTurn } from './format';
 import type { OpenGame } from './openGame';
 import { Referee } from './referee';
 
@@ -24,21 +23,24 @@ function createRandom(seed: number): () => number {
 /** A turn from the middle of a game, with the long lists cut short */
 function drawExample(game: OpenGame, players: number): string {
   const referee = new Referee(game, players, createRandom(3));
-  let turn: OpenTurn;
-  let isTelling: boolean;
-  do {
+  let turn = referee.turnFor(referee.toAct!);
+  let isTelling = false;
+  while (referee.step < 24 || (referee.step < 60 && !isTelling)) {
     referee.playComputer(referee.toAct!, 'easy', 50);
-    turn = referee.turnFor(referee.toAct!);
+    if (referee.toAct === null) break; // Some games are short
+    const next = referee.turnFor(referee.toAct);
     // Somewhere in the middle, and with something to take in games where pieces are taken
-    isTelling = !turn.sides.some(side => side.isOut) && turn.moves.some(move => move.takes);
-  } while (referee.step < 24 || (referee.step < 60 && !isTelling));
+    isTelling =
+      !next.sides.some(side => side.isOut) && next.moves.some(move => move.takes || move.knocks);
+    if (isTelling || referee.step < 24) turn = next;
+  }
   const cut = (list: unknown[] | undefined, shown: number, name: string) => {
     if (!list) return [];
     const lines = list.slice(0, shown).map(item => `    ${JSON.stringify(item)}`);
     if (list.length > shown) lines.push(`    …共 ${list.length} 個`);
     return [`  "${name}": [\n${lines.join(',\n')}\n  ]`];
   };
-  const { cells, moves, last, sides, unseen, counts, attacks, ...rest } = turn;
+  const { cells, moves, last, sides, unseen, pieces, attacks, ...rest } = turn;
   const plain = Object.entries(rest).map(([key, value]) => `  "${key}": ${JSON.stringify(value)}`);
   // Different kinds of moves say more than the first few
   const isNew = (move: (typeof moves)[number], i: number) =>
@@ -51,7 +53,7 @@ function drawExample(game: OpenGame, players: number): string {
     ...cut(kinds, 4, 'moves'),
     ...cut(last, 3, 'last'),
     ...cut(unseen, 2, 'unseen'),
-    ...cut(counts, 3, 'counts'),
+    ...cut(pieces, 6, 'pieces'),
     ...cut(attacks, 2, 'attacks'),
   ].join(',\n')}\n}`;
 }
@@ -92,7 +94,7 @@ ${
     ? bullets([
         'turn.after(move) 會回傳走了這一步之後的 turn，輪到下一家：you 是下一家的號碼，moves 是他能走的，還可以再接著 after。',
         '結束時 result 是 { winner, reason }，winner 是贏家的號碼，和棋是 null；還沒結束時 result 是 null。',
-        '它不會改到真正的棋局。蓋著的棋不能試翻，對 flip 的走法用 after 會出錯。',
+        '它不會改到真正的棋局。蓋著的棋不能試翻，開局的擺法也不能試，對 flip 和 layout 的走法用 after 會出錯。',
       ])
     : '- 這種棋看不到別人的棋，所以沒有試走的功能。'
 }

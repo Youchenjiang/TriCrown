@@ -76,7 +76,10 @@ export const TOOLS = [
       type: 'object',
       properties: {
         move: { type: 'integer', description: '走法的編號，來自上一次列出的走法' },
-        layout: { type: 'string', description: '只有軍棋擺棋時用：自己擺的 25 個代號' },
+        layout: { type: 'string', description: '軍棋擺棋或彈棋排兵時，自己排的樣子，寫法看規則' },
+        piece: { type: 'integer', description: '只有彈棋：不照列出的走法，自己彈第幾顆棋' },
+        dx: { type: 'integer', description: '跟 piece 一起用：往右多少，負的是往左' },
+        dy: { type: 'integer', description: '跟 piece 一起用：往下多少，負的是往上' },
         table: TABLE,
       },
     },
@@ -217,8 +220,9 @@ export class McpServer {
         return args.json === true ? JSON.stringify(table.turn()) : table.look();
       }
       case 'play': {
-        const { move, layout } = args;
-        return this.find(args.table).play(layout === undefined ? move : { layout });
+        const { move, layout, piece, dx, dy } = args;
+        const isOwn = layout !== undefined || piece !== undefined;
+        return this.find(args.table).play(isOwn ? { layout, piece, dx, dy } : move);
       }
       case 'join_room': {
         const seat = await RoomSeat.join(String(args.room ?? ''), this.roomOptions);

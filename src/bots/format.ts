@@ -19,11 +19,10 @@ export interface OpenPiece {
   kind: string;
   /** Only where it helps to follow a hidden piece: the cell it was set up on */
   home?: number;
-  /** How many stand there, in games where a cell can hold several */
-  count?: number;
 }
 
-/** What may be done. Exactly one of flip, place, layout, throw, or from with to, says what it is. */
+/** What may be done. Exactly one of flip, place, layout, from with to, or piece
+ * with dx and dy says what it is. */
 export interface OpenMove {
   /** Its place in `moves`, which will do as an answer */
   id: number;
@@ -34,10 +33,15 @@ export interface OpenMove {
   flip?: number;
   place?: number;
   layout?: string;
-  /** Dice have to be thrown. Only seen when looking ahead; in a game that happens by itself. */
-  throw?: true;
-  /** The die that is used */
-  die?: number;
+  /** A piece that is shot, by its place in `pieces`, and the way it goes; longer is stronger */
+  piece?: number;
+  dx?: number;
+  dy?: number;
+  /** The piece it is aimed at */
+  at?: number;
+  /** Pieces of others, and one's own, that this pushes off the board */
+  knocks?: number;
+  falls?: number;
   /** The piece that is attacked */
   takes?: OpenPiece;
   /** Pieces of others that turn into one's own */
@@ -55,8 +59,6 @@ export interface OpenEvent extends Omit<OpenMove, 'id' | 'layout'> {
   left?: 'attacker' | 'defender' | 'none';
   /** Players this knocked out */
   out?: number[];
-  /** What was thrown */
-  dice?: number[];
 }
 
 export interface OpenSide {
@@ -77,7 +79,7 @@ export interface OpenTurn {
   you: number;
   /** Moves played so far, by everybody */
   step: number;
-  /** One entry per cell of the map; null is empty */
+  /** One entry per cell of the map; null is empty. A board without cells has none. */
   cells: (OpenPiece | null)[];
   sides: OpenSide[];
   /** Everything that may be played now; never empty while the game goes on */
@@ -88,10 +90,10 @@ export interface OpenTurn {
   countdown: number | null;
   /** Pieces nobody has seen yet, in games where pieces lie face down */
   unseen?: (OpenPiece & { count: number })[];
-  /** Pieces by player and cell, in games where a cell can hold several */
-  counts?: number[][];
-  /** Dice still to be used */
-  dice?: number[];
+  /** In games without cells: where every piece is, from the middle of the board; null once gone */
+  pieces?: ((OpenPiece & { x: number; y: number }) | null)[];
+  /** The board there; behind a fence nothing falls off */
+  arena?: { radius: number; isFenced: boolean };
   /** Every attack so far, in games with hidden armies */
   attacks?: { attacker: number; defender: number; left: 'attacker' | 'defender' | 'none' }[];
   result: { winner: number | null; reason: string } | null;
@@ -114,6 +116,8 @@ export interface OpenMap {
   cells: OpenCell[];
   /** What each player should know about their own side of the board, by player */
   sides?: Record<string, unknown>[];
+  /** What each kind of piece is like, where that is more than its rules */
+  units?: Record<string, unknown>[];
 }
 
 /** The number of a move, the move itself, or enough of it to tell which one is meant */

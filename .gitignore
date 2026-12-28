@@ -147,6 +147,8 @@ coverage/
 .expo/
 .expo-shared/
 web-build/
+# Made by scripts/build-sandbox.js
+public/sandbox.html
 
 # Exceptions to above rules.
 !**/ios/**/default.mode1v3

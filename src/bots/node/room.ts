@@ -109,7 +109,7 @@ export class RoomSeat implements Seat {
       this.room = joinRoom({
         network,
         address,
-        port,
+        ports: port === undefined ? undefined : [port],
         onWelcome: ({ about }) => {
           this.about = (about ?? {}) as Record<string, unknown>;
           this.isCut = false;
@@ -170,7 +170,7 @@ export class RoomSeat implements Seat {
       if (first + i < known) return;
       if (player === you) {
         this.sent = null;
-        if (!game.automatic?.(positions[i])) this.news = [];
+        this.news = [];
         return;
       }
       const [before, after] = [positions[i], positions[i + 1]].map(p => game.viewFor(p, you));
@@ -183,16 +183,12 @@ export class RoomSeat implements Seat {
     this.tell();
   }
 
-  /** What needs no decision, and what may have got lost on the way */
+  /** What may have got lost on the way */
   private goOn(isWhole: boolean): void {
-    if (!this.isDue) return;
-    const automatic = this.game.automatic?.(this.position) ?? null;
-    if (automatic !== null) this.send(automatic);
-    else if (this.sent && isWhole) {
-      // The phone sends everything when somebody comes back, or when an action did not fit
-      if (++this.sent.tries > MOST_TRIES) this.sent = null;
-      else this.send(this.sent.action);
-    }
+    if (!this.isDue || !this.sent || !isWhole) return;
+    // The phone sends everything when somebody comes back, or when an action did not fit
+    if (++this.sent.tries > MOST_TRIES) this.sent = null;
+    else this.send(this.sent.action);
   }
 
   private send(action: unknown): void {
@@ -228,7 +224,7 @@ export class RoomSeat implements Seat {
   private get view(): unknown {
     return this.game.viewFor(this.position, this.latest.you);
   }
-  /** Whether the game waits for us, be it only for the dice */
+  /** Whether the game waits for us */
   private get isDue(): boolean {
     return (
       this.now !== null &&
@@ -247,7 +243,7 @@ export class RoomSeat implements Seat {
     return this.now !== null && this.game.result(this.position) !== null;
   }
   get isOurTurn(): boolean {
-    return this.isDue && !this.isCut && !this.sent && !this.game.automatic?.(this.position);
+    return this.isDue && !this.isCut && !this.sent;
   }
   /** The room is gone, and why */
   get problem(): string | null {
