@@ -15,6 +15,8 @@ interface Shown {
     stage: string;
     problem: string | null;
     seats: string[];
+    phone: number;
+    phones: number[];
     isCut: boolean;
     isOver: boolean;
     wantsAgain: boolean;

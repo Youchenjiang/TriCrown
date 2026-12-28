@@ -1,5 +1,5 @@
 /**
- * SettingsScreen - Sound, vibration and pace; what a game is played with is on the setup page
+ * SettingsScreen - Sound, vibration and pace, and what the app is; what a game is played with is on the setup page
  */
 
 import React, { useState } from 'react';
@@ -8,6 +8,7 @@ import { version } from '../../version.json';
 import { Button } from '../components/Button';
 import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
 import { NewsDialog } from '../components/NewsDialog';
+import { ProjectLinks } from '../components/ProjectLinks';
 import { Stone } from '../games/three-reversi/Stone';
 import { useGameStore } from '../store/gameStore';
 import { playSound } from '../ui/sounds';
@@ -80,6 +81,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
           {`三人成棋 ${version}`}
         </Text>
       </Pressable>
+      <ProjectLinks />
       {showNews && <NewsDialog onClose={() => setShowNews(false)} />}
     </ScrollView>
   );

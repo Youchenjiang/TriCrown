@@ -18,6 +18,7 @@ import { RestartDialog } from '../components/RestartDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { RoundBanner } from '../components/RoundBanner';
+import { usePlayerNames } from '../components/usePlayerNames';
 import { useRoom } from '../components/useRoom';
 import { useStartScore } from '../components/useStartScore';
 import { useOutNews, useWatch } from '../components/useWatch';
@@ -36,7 +37,7 @@ import {
 import { ownScore, useScores } from '../store/scoreStore';
 import { isWatched as isWatchedBy, playsHere } from '../store/seats';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
-import { factionName, getPlayerNames } from '../ui/labels';
+import { factionName } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
@@ -143,14 +144,14 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const result = engine.result(state);
   const isEnded = result !== null;
   const people = peopleIn(seats);
-  const names = getPlayerNames(seats);
+  const names = usePlayerNames(seats, isApart);
   const person = findPersonToAct(game, shown);
   const computer = findComputerToAct(game, shown);
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
-  const tallies = useScores(({ own, room: shared }) =>
-    isApart ? shared : ownScore(own, tableOf(play))
-  );
+  const scores = useScores();
+  const tallies = isApart ? scores.room : ownScore(scores.own, tableOf(play));
+  const isScoreExpected = !isApart && scores.expected > 0;
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
@@ -159,6 +160,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isAtStart: play.steps.length === 0,
     isEnded,
     tallies,
+    isExpected: isScoreExpected,
   });
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
@@ -464,6 +466,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           state={state}
           ending={endingOf(
             seats,
+            names,
             result.winner,
             seats.map((_, player) => game.describePlayer(state, player).color)
           )}

@@ -11,6 +11,8 @@ interface StartButtonsProps {
   isUnfinished: boolean;
   /** The choices on this page are not those of the unfinished game */
   isChanged: boolean;
+  /** Only computers sit at the table, so that nobody here plays */
+  isWatching: boolean;
   onStart: () => void;
   onContinue: () => void;
 }
@@ -18,13 +20,19 @@ interface StartButtonsProps {
 export const StartButtons: React.FC<StartButtonsProps> = ({
   isUnfinished,
   isChanged,
+  isWatching,
   onStart,
   onContinue,
 }) => {
   const [askRestart, setAskRestart] = useState(false);
-  if (!isUnfinished) return <Button kind="primary" label="開始" onPress={onStart} />;
+  const watch = isWatching ? '看電腦下' : null;
+  if (!isUnfinished) return <Button kind="primary" label={watch ?? '開始'} onPress={onStart} />;
   const goOn = { label: '繼續', onPress: onContinue };
-  const startNew = { label: '新的一局', onPress: () => setAskRestart(true) };
+  // Going on with a game among computers is watching too, so there the new one is just that
+  const startNew = {
+    label: (isChanged && watch) || '新的一局',
+    onPress: () => setAskRestart(true),
+  };
   const [first, second] = isChanged ? [startNew, goOn] : [goOn, startNew];
   return (
     <>

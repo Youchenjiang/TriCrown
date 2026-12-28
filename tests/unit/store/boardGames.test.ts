@@ -13,6 +13,7 @@ import {
   textToPlay,
   Play,
 } from '../../../src/store/play';
+import { useScores } from '../../../src/store/scoreStore';
 import { findRoomGame } from '../../../src/store/roomGames';
 import type { Player } from '../../../src/store/seats';
 import { findGame } from '../../../src/games';
@@ -32,6 +33,10 @@ const play = () => store().plays[ID];
 const state = () => play().state as State;
 const act = (player: number, action: Action) => store().act(ID, player, action);
 const flush = () => new Promise(resolve => setImmediate(resolve));
+/** Every game that somebody left after being knocked out is played out */
+const settled = async () => {
+  while (useScores.getState().expected > 0) await new Promise(resolve => setTimeout(resolve, 1));
+};
 const pasts = () => [...storage.keys()].filter(key => key.startsWith('@tricrown:past-play:'));
 
 const forget = () =>
@@ -159,7 +164,7 @@ describe('Results', () => {
     expect(store().pastPlays[0]).toMatchObject({ outcome: 'draw', winnerColor: null });
   });
 
-  it('should count a loss once, when the person is out, and keep the game if they leave', () => {
+  it('should count a loss once, when the person is out, and play the game out if they leave', async () => {
     begin('easy', 'hard');
     act(0, { pass: true });
     act(1, { guess: 1, at: 0 });
@@ -174,9 +179,39 @@ describe('Results', () => {
     begin('easy', 'hard');
     act(0, { pass: true });
     act(1, { guess: 1, at: 0 });
+    const { id } = play();
+    useScores.setState({ own: null });
     store().rematch(ID);
+    expect(play()).toMatchObject({ id: id + 1, steps: [] });
+    expect(store().pastPlays).toHaveLength(1);
+    expect(useScores.getState().expected).toBe(1);
+
+    await settled();
     expect(store().pastPlays).toHaveLength(2);
     expect(store().pastPlays[0].outcome).toBe('loss');
+    const { tallies } = useScores.getState().own!;
+    expect(tallies.map(({ wins, losses, draws }) => wins + losses + draws)).toEqual([1, 1, 1]);
+    expect(tallies[0].losses).toBe(1);
+    expect(play()).toMatchObject({ id: id + 1, steps: [] }); // Left alone
+    expect(store().records['secrets:3:easy+hard'].losses).toBe(2);
+  });
+
+  it('should keep a game as far as it came when a computer cannot go on', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    begin('easy', 'hard');
+    act(0, { pass: true });
+    act(1, { guess: 1, at: 0 });
+    useScores.setState({ own: null });
+    const think = jest.spyOn(findGame(ID)!, 'chooseAction').mockImplementation(() => {
+      throw new Error('No idea');
+    });
+    store().rematch(ID);
+    await settled();
+    expect(warn).toHaveBeenCalled();
+    expect(store().pastPlays[0]).toMatchObject({ outcome: 'loss', winnerColor: null });
+    expect(useScores.getState().own!.tallies.map(({ losses }) => losses)).toEqual([1, 0, 0]);
+    think.mockRestore();
+    warn.mockRestore();
   });
 
   it('should not count games with a friend', () => {

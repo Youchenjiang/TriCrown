@@ -9,6 +9,13 @@ import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
 import { seatIcon, seatName, spokenSeatName } from './SeatView';
 
+/** At the table an empty seat asks for somebody; here it is what sends them away */
+const NOBODY = { icon: 'minus', name: '不坐人', spoken: '不坐人' } as const;
+const describeChoice = (seat: Seat) =>
+  seat === 'empty'
+    ? NOBODY
+    : { icon: seatIcon(seat), name: seatName(seat), spoken: spokenSeatName(seat) };
+
 interface SeatDialogProps<S extends Seat> {
   seat: S;
   choices: S[];
@@ -30,12 +37,13 @@ export function SeatDialog<S extends Seat>({
         <View accessibilityRole="radiogroup" accessibilityLabel="誰坐這裡" style={styles.card}>
           {choices.map(choice => {
             const isChosen = choice === seat;
+            const { icon, name, spoken } = describeChoice(choice);
             const color = isChosen ? COLORS.accentText : COLORS.accent;
             return (
               <Pressable
                 key={choice}
                 accessibilityRole="radio"
-                accessibilityLabel={spokenSeatName(choice)}
+                accessibilityLabel={spoken}
                 accessibilityState={{ checked: isChosen }}
                 onPress={() => onChoose(choice)}
                 style={({ pressed }) => [
@@ -44,13 +52,13 @@ export function SeatDialog<S extends Seat>({
                   pressed && styles.pressed,
                 ]}
               >
-                <Icon name={seatIcon(choice)} size={36} color={color} />
+                <Icon name={icon} size={36} color={color} />
                 <Text
                   {...ONE_LINE}
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   style={[styles.name, isChosen && styles.chosenName]}
                 >
-                  {seatName(choice)}
+                  {name}
                 </Text>
               </Pressable>
             );

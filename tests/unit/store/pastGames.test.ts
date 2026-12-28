@@ -9,6 +9,7 @@ import { Player } from '../../../src/store/seats';
 import { GAME_MODES } from '../../../src/core/GameModes';
 import { Match } from '../../../src/core/types';
 import { NO_CHEAT, useGameStore } from '../../../src/store/gameStore';
+import { useScores } from '../../../src/store/scoreStore';
 import {
   PAST_GAMES_LIMIT,
   gameToText,
@@ -141,7 +142,7 @@ describe('The list', () => {
     expect(describeWhen(new Date(2026, 11, 30, 23, 40).getTime(), now)).toBe('12/30');
   });
 
-  it('should keep a game the person was knocked out of, but not one left before it was decided', () => {
+  it('should keep a game the person was knocked out of, but not one left before it was decided', async () => {
     useGameStore.setState({ others: ['easy', 'easy'] });
     const isOut = () =>
       !store().match!.activeFactions.includes(store().match!.playerFactionMap[0]!);
@@ -162,10 +163,26 @@ describe('The list', () => {
     expect(isFound).toBe(true);
     const { match } = store();
     expect(store().pastGames).toEqual([]);
+    useScores.setState({ own: null });
     store().rematch();
+    const next = store().match;
+    expect(next).not.toBe(match);
+
+    // The computers play it out behind the new one, even while other phones are joined
+    store().startApart(GAME_MODES.classic, ['you', 'guest'], 0);
+    while (useScores.getState().expected > 0) await new Promise(resolve => setTimeout(resolve, 1));
+    store().endApart();
     expect(store().pastGames).toHaveLength(1);
-    expect(store().pastGames[0]).toMatchObject({ outcome: 'loss', winnerColor: null });
-    expect(store().match).not.toBe(match);
+    const [past] = store().pastGames;
+    expect(past).toMatchObject({ outcome: 'loss', seats: ['you', 'easy', 'easy'] });
+    const { tallies } = useScores.getState().own!;
+    expect(tallies[0]).toEqual({ wins: 0, losses: 1, draws: 0 });
+    expect(tallies[1].wins + tallies[2].wins).toBe(past.winnerColor ? 1 : 0);
+    expect(store().match).toBe(next);
+
+    const replay = (await store().openPastGame(past.id))!;
+    expect(replay.match.status).toBe('ended');
+    expect(replay.history.length).toBeGreaterThan(match!.turnCount!);
   });
 });
 

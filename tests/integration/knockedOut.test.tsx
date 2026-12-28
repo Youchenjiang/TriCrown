@@ -1,6 +1,7 @@
 /**
  * The person is knocked out while two computers can still play: they are told, the game goes on by
- * itself until it is decided, and another one can begin at any time
+ * itself until it is decided, and another one can begin at any time, with the end of the old one
+ * played out behind it
  */
 
 import React from 'react';
@@ -14,7 +15,7 @@ import type { Action, Match } from '../../src/core/types';
 import { BOARD_GAMES, findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
-import { useScores } from '../../src/store/scoreStore';
+import { Tally, countGames, useScores } from '../../src/store/scoreStore';
 
 const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
 const press = (text: string) => fireEvent.press(screen.getByText(text));
@@ -106,6 +107,8 @@ interface Table {
   steps: () => number;
   isEnded: () => boolean;
   losses: () => number;
+  /** Who won the latest game that was kept, or null while none is */
+  kept: () => { outcome: string; winnerColor: string | null } | undefined;
 }
 
 const darkChess: Table = {
@@ -123,6 +126,7 @@ const darkChess: Table = {
   isEnded: () => useGameStore.getState().match!.status === 'ended',
   losses: () =>
     Object.values(useGameStore.getState().records).reduce((sum, { losses }) => sum + losses, 0),
+  kept: () => useGameStore.getState().pastGames[0],
 };
 
 const plugIn = (id: string): Table => {
@@ -139,6 +143,7 @@ const plugIn = (id: string): Table => {
     isEnded: () => engine.result(play().state) !== null,
     losses: () =>
       Object.values(useBoardGames.getState().records).reduce((sum, { losses }) => sum + losses, 0),
+    kept: () => useBoardGames.getState().pastPlays[0],
   };
 };
 
@@ -158,6 +163,7 @@ async function open({ name }: Table) {
 const waitFor = (isThere: () => unknown, ms: number) => {
   for (let i = 0; i < ms / 100 && !isThere(); i++) wait(100);
 };
+const countOf = (tally: Tally) => countGames([tally]);
 const banner = () => screen.queryByTestId('out-banner');
 
 describe.each(TABLES.map(table => [table.name, table] as const))(
@@ -209,8 +215,22 @@ describe.each(TABLES.map(table => [table.name, table] as const))(
       expect(table.steps()).toBe(0);
       expect(screen.queryByText('你出局了')).toBeNull();
       expect(screen.getByRole('button', { name: '悔棋' })).toBeTruthy();
+
+      // The computers settle the old game behind the new one, whose score waits for it
+      expect(table.kept()).toBeUndefined();
+      expect(screen.queryByTestId('round-banner')).toBeNull();
+      const isSettled = () => useScores.getState().expected === 0;
+      for (let i = 0; i < 2000 && !isSettled(); i++) wait(1);
+      expect(isSettled()).toBe(true);
+      const { outcome, winnerColor } = table.kept()!;
+      expect(outcome).toBe('loss');
+      const [own, ...computers] = useScores.getState().own!.tallies;
+      expect(own).toEqual({ wins: 0, losses: 1, draws: 0 });
+      expect(computers.map(({ wins }) => wins).sort()).toEqual(winnerColor ? [0, 1] : [0, 0]);
+      expect(computers.map(countOf)).toEqual([1, 1]);
+      expect(screen.getByTestId('round-banner')).toBeTruthy();
+      expect(screen.getByText('第 2 局')).toBeTruthy();
       expect(table.losses()).toBe(1);
-      expect(useScores.getState().own!.tallies[0]).toEqual({ wins: 0, losses: 1, draws: 0 });
     });
   }
 );

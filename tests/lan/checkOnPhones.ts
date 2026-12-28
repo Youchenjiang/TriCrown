@@ -87,8 +87,16 @@ export function checkOnPhones(gameId: string): void {
   it('should go from start to end on three phones, through lost connections, and again', async () => {
     const { host, guests, wires, everybody } = await startWithThree(gameId, { SEED: '987654321' });
     expect(host.seats).toContain('you');
-    const places = everybody.map(phone => phone.seats.indexOf('you'));
+    const placesNow = () => everybody.map(phone => phone.seats.indexOf('you'));
+    const places = placesNow();
     expect(new Set(places).size).toBe(3);
+    // Everybody knows whose phone is whose, which is what they are called by
+    const expectSamePhones = () =>
+      everybody.forEach(({ last }) => {
+        expect(last!.online.phones).toEqual(host.last!.online.phones);
+        placesNow().forEach((place, phone) => expect(last!.online.phones[place]).toBe(phone));
+      });
+    expectSamePhones();
     guests.forEach(guest => expect([...guest.seats].sort()).toEqual(['guest', 'guest', 'you']));
 
     await letPlay(everybody, true);
@@ -125,9 +133,10 @@ export function checkOnPhones(gameId: string): void {
     await guests[1].tell({ do: 'again' });
     await until(() => everybody.every(phone => !hasEnded(phone) && phone.turn === 0));
     if (!isDarkChess(gameId)) {
-      const next = everybody.map(phone => phone.seats.indexOf('you'));
-      expect(next).toEqual(places.map(place => (place + 2) % 3)); // Somebody else begins
+      // Everybody begins in turn, whoever sits beside them this time
+      expect(placesNow().indexOf(0)).toBe((places.indexOf(0) + 1) % 3);
     }
+    expectSamePhones();
     // Everybody keeps what they had, also in another place
     expect(await expectSameScore(everybody, 1)).toEqual(scores);
   });
