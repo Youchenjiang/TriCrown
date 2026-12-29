@@ -8,7 +8,7 @@ import type { Spot } from './physics';
 import { ownerOf } from './units';
 
 /** What a piece is worth to its side */
-export const WORTH = [1.35, 1.1, 1.2, 1.3, 0.8];
+const WORTH = [1.35, 1.1, 1.2, 1.3, 0.8];
 
 /** From 0 in the middle to 1 at the edge, rising fast at the end */
 function danger([x, y]: Spot, radius: number): number {
