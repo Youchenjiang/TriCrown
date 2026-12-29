@@ -101,6 +101,30 @@ describe('A shot', () => {
   });
 });
 
+describe('The size of the soldiers', () => {
+  // Past the general by a hair: a large soldier touches it, a small one does not
+  const places = { [SOLDIER]: [0, 500] as Spot, 5: [118, 0] as Spot };
+  const shot = shoot(SOLDIER, 0, -150);
+  const touches = (state: State) => engine.apply(state, 0, shot).spots[5]![0] !== 118;
+
+  it('should be small in new games, and in the film of their shots', () => {
+    const state = position(places);
+    expect(UNITS[SOLDIER].radius).toBeLessThan(50);
+    expect(touches(state)).toBe(false);
+    const { last, spots } = engine.apply(state, 0, shot);
+    expect(simulate(last!.spots, KINDS, last!, last!).spots).toEqual(spots);
+  });
+
+  it('should stay as it was in games from before, so that they look back the same', () => {
+    const { soldier, ...before } = position(places);
+    expect(soldier).toBe(UNITS[SOLDIER].radius);
+    expect(touches(before)).toBe(true);
+    const { last, spots } = engine.apply(before, 0, shot);
+    expect(simulate(last!.spots, KINDS, last!, last!).spots).toEqual(spots);
+    expect(simulate(last!.spots, KINDS, shot, OPEN).spots).toEqual(spots);
+  });
+});
+
 describe('Putting pieces in place', () => {
   const start = engine.start(3, () => 0);
 

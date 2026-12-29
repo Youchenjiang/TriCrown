@@ -5,6 +5,13 @@
 Moved to Expo 54 and React Native 0.81, which Google Play needs for Android 16. The app now needs
 Android 7 or newer. The settings have a privacy policy.
 
+## 1.10.0 - 2026-12-29
+
+- 彈棋多了「大師」電腦，回顧時能看它會怎麼彈
+- 彈棋的困難電腦變強，和大師一樣各有五種個性
+- 彈棋的卒變小，多支手機一起玩要更新到同一版
+- 電腦網頁上的標題更清楚
+
 ## 1.8.1 - 2026-12-29
 
 - 網頁版的自訂電腦能分開調，也能各貼各的程式

@@ -308,7 +308,8 @@ function computerAction(game: OwnGame, limitMs?: number): Action | null {
   return think(
     match,
     history,
-    level,
+    // Dark chess has no master
+    level === 'master' ? 'hard' : level,
     { targetFactionId, peeks: matchCheat?.computerPeeks },
     limitMs
   );

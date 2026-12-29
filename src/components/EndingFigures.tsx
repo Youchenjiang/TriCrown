@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Animated, Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
-import type { ComputerLevel } from '../core/ComputerPlayer';
+import type { AnyLevel } from '../games/types';
 import type { FactionColor } from '../core/types';
 import type { Ending, EndingKind, EndingSide } from '../ui/endings';
 import { COLORS } from '../ui/theme';
@@ -42,6 +42,7 @@ const BOTS = {
   easy: { source: require('../../assets/endings/bot-easy.png'), width: 0.26, height: 0.173 },
   normal: { source: require('../../assets/endings/bot-normal.png'), width: 0.15, height: 0.225 },
   hard: { source: require('../../assets/endings/bot-hard.png'), width: 0.92, height: 0.2 },
+  master: { source: require('../../assets/endings/bot-master.png'), width: 0.3, height: 0.194 },
 };
 const TEAR = require('../../assets/endings/tear.png');
 
@@ -240,7 +241,7 @@ const Figure: React.FC<FigureProps> = ({
 };
 
 const crown = (size: number) => ({ width: size * CROWN_WIDTH, height: size * CROWN_HEIGHT });
-const onHead = (level: ComputerLevel, size: number) => {
+const onHead = (level: AnyLevel, size: number) => {
   const { width, height } = BOTS[level];
   return {
     width: size * width,

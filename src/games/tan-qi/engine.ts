@@ -6,7 +6,7 @@
 import type { GameEngine, GameResult } from '../types';
 import { FULL_PULL, Ground, Shot, Spot, simulate } from './physics';
 import { CIRCLES, TEAMS, Team, isTeam, turnToSeat } from './places';
-import { GENERAL, SIZE, ownerOf } from './units';
+import { GENERAL, SIZE, SOLDIER, UNITS, ownerOf } from './units';
 
 export const ARENA = 1000;
 /** Shorter pulls are taken back */
@@ -41,6 +41,8 @@ export interface State {
   /** Counts from 1 */
   round: number;
   radius: number;
+  /** As in Ground */
+  soldier?: number;
   /** Shots so far */
   count: number;
   last: LastShot | null;
@@ -59,6 +61,12 @@ export const playerCountOf = ({ spots }: State) => spots.length / SIZE;
 export const countPieces = ({ spots }: State, player: number) =>
   spots.filter((spot, piece) => spot && ownerOf(piece) === player).length;
 export const isFenced = ({ count }: State) => count < FENCED_SHOTS;
+/** What a shot meets now */
+export const groundOf = (state: State): Ground => ({
+  radius: state.radius,
+  isFenced: isFenced(state),
+  soldier: state.soldier,
+});
 
 /** How large the sand is in a round */
 export const radiusIn = (round: number) =>
@@ -125,7 +133,7 @@ function apply(state: State, player: number, action: Action): State {
     };
   }
   const { piece, dx, dy } = action;
-  const ground = { radius: state.radius, isFenced: isFenced(state) };
+  const ground = groundOf(state);
   const { spots } = simulate(state.spots, state.kinds, action, ground);
   const last = { piece, dx, dy, ...ground, spots: state.spots };
   const next: State = { ...state, spots, last, count: state.count + 1 };
@@ -177,6 +185,7 @@ export const engine: GameEngine<State, Action> = {
       first,
       round: 1,
       radius: ARENA,
+      soldier: UNITS[SOLDIER].radius,
       count: 0,
       last: null,
     };

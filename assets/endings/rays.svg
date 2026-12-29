@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 400 400" fill="url(#g)">
+  <defs>
+    <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200">
+      <stop stop-color="#FFE08A" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#FFD15C" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#FFD15C" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path transform="rotate(0 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(30 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(60 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(90 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(120 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(150 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(180 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(210 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(240 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(270 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(300 200 200)" d="M200 200 168-10h64z"/>
+  <path transform="rotate(330 200 200)" d="M200 200 168-10h64z"/>
+</svg>

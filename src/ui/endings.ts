@@ -3,7 +3,7 @@
  * bow to somebody else on another.
  */
 
-import type { ComputerLevel } from '../core/ComputerPlayer';
+import type { AnyLevel } from '../games/types';
 import type { FactionColor } from '../core/types';
 import { Player, isComputer, isWatched, playsHere } from '../store/seats';
 
@@ -23,7 +23,7 @@ export interface EndingSide {
   color: FactionColor;
   isWinner: boolean;
   /** Of a computer */
-  level: ComputerLevel | null;
+  level: AnyLevel | null;
   /** Somebody at this phone played it */
   isHere: boolean;
 }

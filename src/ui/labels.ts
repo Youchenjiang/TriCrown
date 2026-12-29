@@ -9,8 +9,8 @@ import { countPiecesLeft } from '../core/PublicView';
 import type { Cheat } from '../store/gameStore';
 import type { Problem } from '../store/onlineStore';
 import type { PastGame } from '../store/pastGames';
-import { LEVELS, Player, computersIn, isComputer, isWatched, ownPlayer } from '../store/seats';
-import type { ComputerLevel } from '../core/ComputerPlayer';
+import { ALL_LEVELS, Player, computersIn, isComputer, isWatched, ownPlayer } from '../store/seats';
+import type { AnyLevel } from '../games/types';
 import { Action, EndReason, FactionColor, Match, Piece, PieceType } from '../core/types';
 
 /**
@@ -117,10 +117,11 @@ const COUNT_WARNING = 10;
 /** Places in the order of play */
 export const ORDER_NAMES = ['第一', '第二', '第三'];
 
-export const LEVEL_NAMES: Record<ComputerLevel, string> = {
+export const LEVEL_NAMES: Record<AnyLevel, string> = {
   easy: '簡單',
   normal: '普通',
   hard: '困難',
+  master: '大師',
 };
 
 interface GameCounts {
@@ -149,7 +150,7 @@ function describePlayers(seats: Player[]): string[] {
   return [
     ...(isWatched(seats) ? ['觀戰'] : []),
     ...(seats.includes('guest') ? [WITH_GUESTS] : seats.includes('friend') ? ['朋友'] : []),
-    ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
+    ...ALL_LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
   ];
 }
 

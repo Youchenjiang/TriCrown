@@ -4,17 +4,18 @@
  */
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../App';
 import { PlayReplay } from '../../src/components/PlayReplay';
+import { PlayerCards } from '../../src/components/PlayerCards';
 import { findGame } from '../../src/games';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
 import { useOnlineStore } from '../../src/store/onlineStore';
 import { useScores } from '../../src/store/scoreStore';
 import type { SeatState } from '../../src/net/room';
-import type { Step } from '../../src/store/play';
+import type { Play, Step } from '../../src/store/play';
 import type { Player, Seat } from '../../src/store/seats';
 import type { State } from '../helpers/secretGame';
 
@@ -287,6 +288,99 @@ describe('Looking back', () => {
     pressIcon('播放');
     wait((ms + 800) / 2 + 20);
     expect(screen.getByText(`5／${last} 步`)).toBeTruthy();
+  });
+});
+
+describe('The master of 彈棋', () => {
+  it('should only sit at tables that have one', async () => {
+    await openTable('彈棋', ['normal', 'normal']);
+    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
+    fireEvent.press(screen.getByText('大師'));
+    expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
+    expect(useBoardGames.getState().others['tan-qi']).toEqual(['master', 'normal']);
+    screen.unmount();
+
+    await openTable('跳棋', ['normal', 'normal']);
+    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
+    expect(screen.queryByText('大師')).toBeNull();
+  });
+
+  it('should have what it is like on its card, and nobody else', () => {
+    const game = findGame('tan-qi')!;
+    let state = game.engine.start(3, () => 0);
+    [0, 1, 2].forEach(player => {
+      const options = { random: () => 0.3, isPastDeadline: () => false, recent: [] };
+      const action = game.chooseAction(state, player, 'master', options);
+      state = game.engine.apply(state, player, action);
+    });
+    const play: Play = {
+      id: 1,
+      gameId: 'tan-qi',
+      seats: ['you', 'master', 'normal'],
+      state,
+      steps: [],
+    };
+    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    const habit = /愛進攻|躲中間|穩重派|丟石頭|撿便宜/;
+    expect(screen.getAllByText(habit)).toHaveLength(1);
+    expect(screen.getByTestId('player-1').props.accessibilityLabel).toMatch(habit);
+  });
+
+  it('should leave out the games won on a card without room for both', () => {
+    const before = Dimensions.get('window');
+    const use = (window: typeof before) => act(() => Dimensions.set({ window, screen: window }));
+    const widen = (width: number) => use({ width, height: 740, scale: 2, fontScale: 1 });
+    const player = {
+      color: 'red' as const,
+      name: '電腦',
+      text: '剩 5',
+      isTurn: false,
+      isOut: false,
+    };
+    const cards = [0, 1, 2].map(wins => ({
+      ...player,
+      habit: '愛進攻',
+      tally: { wins, losses: 0, draws: 0 },
+    }));
+    const seats: Play['seats'] = ['master', 'master', 'master'];
+    widen(393);
+    const { rerender } = render(<PlayerCards players={cards} seats={seats} />);
+    expect(screen.getByText('2')).toBeTruthy();
+    widen(320);
+    expect(screen.queryByText('2')).toBeNull();
+    expect(screen.getByTestId('player-2').props.accessibilityLabel).toMatch('2 勝');
+    // Without a word for what they are like there is room
+    rerender(
+      <PlayerCards players={cards.map(card => ({ ...card, habit: undefined }))} seats={seats} />
+    );
+    expect(screen.getByText('2')).toBeTruthy();
+    use(before);
+  });
+
+  it('should show what it would have done, when somebody asks while looking back', () => {
+    const game = findGame('tan-qi')!;
+    const steps: Step[] = [];
+    let state = game.engine.start(2, () => 0) as object;
+    for (let i = 0; i < 6; i++) {
+      const [player] = game.engine.playersToAct(state);
+      const [action] = game.engine.legalActions(state, player);
+      steps.push({ player, action, before: state });
+      state = game.engine.apply(state, player, action) as object;
+    }
+    const play: Play = { id: 1, gameId: 'tan-qi', seats: ['you', 'master'], state, steps };
+    const own = steps.findIndex(({ player }, i) => i > 1 && player === 0);
+    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    expect(screen.queryByLabelText('大師會怎麼做')).toBeNull(); // Nobody shoots yet
+    screen.unmount();
+    render(<PlayReplay game={game} play={play} firstStep={own} buttons={[]} />);
+    expect(screen.queryByTestId(/^suggested-/)).toBeNull();
+    pressIcon('大師會怎麼做');
+    wait(10_000);
+    expect(screen.getByTestId(/^suggested-[0-4]$/)).toBeTruthy();
+    expect(screen.getByText(/大師會這樣：/)).toBeTruthy();
+    pressIcon('下一步');
+    wait(10_000);
+    expect(screen.queryByTestId(/^suggested-/)).toBeNull();
   });
 });
 
