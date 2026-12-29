@@ -132,22 +132,22 @@ def shots():
     for c in ('enter', 'clock -e hhmm 1200', 'battery -e level 100 -e plugged false', 'network -e wifi show -e level 4 -e fully true', 'network -e mobile hide', 'notifications -e visible false'):
         adb(f'shell am broadcast -a com.android.systemui.demo -e command {c}')
     start()
-    def watch(name, seconds, *levels):
+    def watch(name, seconds, level='困難'):
         tap(name)
-        tap('你', need=False) or tap('你', exact=False); tap('困難', exact=False)
-        picture(f'shot-{name}-seats'); tap('看電腦下'); tap('開始玩', tries=1, need=False)
+        tap('你', need=False) or tap('你', exact=False); tap(level, exact=False)
+        picture(f'shot-{name}-{level}-seats'); tap('看電腦下'); tap('開始玩', tries=1, need=False)
         for at in range(seconds[0]):
-            time.sleep(seconds[1]); picture(f'shot-{name}-{at}')
+            time.sleep(seconds[1]); picture(f'shot-{name}-{level}-{at}')
         stop(); start()
-    for name, seconds in (('暗棋', (12, 6)), ('象棋', (10, 7)), ('跳棋', (12, 5)), ('黑白棋', (10, 6)), ('彈棋', (10, 4))):
-        try: watch(name, seconds)
+    for name, seconds, level in (('彈棋', (14, 4), '困難'), ('彈棋', (8, 5), '大師'), ('暗棋', (1, 6), '困難')):
+        try: watch(name, seconds, level)
         except Exception as e:
-            note(f'{name}: {e}'); picture(f'shot-{name}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
-    tap('軍棋'); tap('開始'); tap('開始玩', tries=4, need=False); tap('開戰'); time.sleep(8); picture('shot-軍棋'); tap('選單')
+            note(f'{name} {level}: {e}'); picture(f'shot-{name}-{level}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
+    note(f'crashes {crashes()}')
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in (shots,) if only else ((fresh, rooms) if 'ps16k' in kind else (fresh,)):
+for part in (shots,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()

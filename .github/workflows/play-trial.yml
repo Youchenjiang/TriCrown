@@ -7,12 +7,18 @@ jobs:
   phone:
     name: Android ${{ matrix.api }} ${{ matrix.kind }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
     strategy:
       fail-fast: false
       matrix:
         include:
+          - { api: '24', kind: google_apis }
+          - { api: '28', kind: google_apis }
+          - { api: '33', kind: google_apis }
+          - { api: '35', kind: google_apis }
+          - { api: '36', kind: google_apis }
+          - { api: '36', kind: google_apis_ps16k }
           - { api: '35', kind: google_apis, only: shots }
     steps:
       - uses: actions/checkout@v7
