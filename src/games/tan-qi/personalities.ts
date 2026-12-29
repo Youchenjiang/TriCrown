@@ -16,6 +16,8 @@ export interface Personality {
   favourite: number;
   /** By number of players */
   teams: Record<number, readonly Team[]>;
+  /** What a master brings instead, where only a master knows what to do with it */
+  masterTeams?: Record<number, readonly Team[]>;
   /** What more it is worth to push a rival off, and to keep an own piece, in pieces */
   greed: number;
   care: number;
@@ -25,6 +27,11 @@ export interface Personality {
   fling: number;
   /** How much it dislikes to touch a rival without throwing anybody out */
   peace: number;
+  /**
+   * How much it likes its 象 to throw their weight about: to push rivals around with them, and to
+   * have them stand in the middle, in everybody's way
+   */
+  heft: number;
 }
 
 /** Circles and what stands on them, the favourite first */
@@ -34,7 +41,7 @@ const readTeam = (text: string): Team =>
     return [parseInt(place, 10), UNITS.findIndex(unit => unit.word === word)];
   });
 
-const PLAIN = { greed: 0, care: 0, home: 0, fling: 0, peace: 0 };
+const PLAIN = { greed: 0, care: 0, home: 0, fling: 0, peace: 0, heft: 0 };
 
 export const PERSONALITIES: readonly Personality[] = [
   // Likes to attack: riders to rush out, and nothing better than to push somebody off
@@ -86,20 +93,21 @@ export const PERSONALITIES: readonly Personality[] = [
       ].map(readTeam),
     },
   },
-  // Likes it safe: heavy pieces that are hard to move, and none given away
+  // Likes weight: a 象 that walks into the middle and pushes everybody around, and none given away
   {
     id: 'steady',
     word: '穩重派',
     favourite: ELEPHANT,
     ...PLAIN,
     care: 0.5,
+    heft: 1,
     teams: {
       2: [
-        '5象 1車 2車 4騎 6騎',
-        '3象 5騎 6騎 7車 9車',
-        '6象 0車 1車 2騎 4騎',
-        '6象 0車 2車 3騎 9騎',
-        '10象 0騎 4車 6騎 9車',
+        '11象 1將 5車 6將 9車',
+        '10象 1將 2將 5騎 11車',
+        '9象 1將 2將 4車 7車',
+        '9象 1將 3將 5騎 7車',
+        '10象 1將 3將 5騎 8車',
       ].map(readTeam),
       3: [
         '0象 1象 2將 3將 7車',
@@ -107,6 +115,16 @@ export const PERSONALITIES: readonly Personality[] = [
         '0象 1象 3卒 4騎 10騎',
         '2象 4象 0車 1將 6將',
         '1象 2象 3車 5車 9騎',
+      ].map(readTeam),
+    },
+    // For two, a 象 in front of all the others holds the middle from the start
+    masterTeams: {
+      2: [
+        '1象 4騎 5騎 6將 7車',
+        '1象 2將 4騎 7車 8車',
+        '1象 2將 7車 8將 9車',
+        '11象 1將 5車 6將 9車',
+        '9象 1將 3將 5騎 7車',
       ].map(readTeam),
     },
   },
@@ -174,16 +192,24 @@ export function personalityOf({ kinds, soldier }: State, player: number): Person
 const FEW_PIECES = 5;
 export const isLate = ({ spots }: State): boolean => spots.filter(Boolean).length <= FEW_PIECES;
 
+/** For whoever likes weight, a 象 at the edge is as bad as this many shots that push are good */
+const STANCE = 4;
+
 /** What it likes about a position that came of its shot, in pieces, apart from what is wise */
 export function likingOf(
-  { greed, care, home, fling, peace }: Personality,
+  { greed, care, home, fling, peace, heft }: Personality,
   before: State,
   after: State,
-  player: number
+  player: number,
+  /** The part of its liking for weight that it goes by */
+  part = 1
 ): number {
-  let liking = after.last && after.kinds[after.last.piece] === CATAPULT ? fling : 0;
+  const shot = after.last && after.kinds[after.last.piece];
+  let liking = shot === CATAPULT ? fling : 0;
   let away = 0;
   let own = 0;
+  let heavyAway = 0;
+  let heavy = 0;
   let hasTouched = false;
   let hasKnockedOut = false;
   after.spots.forEach((spot, piece) => {
@@ -193,12 +219,19 @@ export function likingOf(
       if (was) liking += isOwn ? -care : greed;
       if (was && !isOwn) hasKnockedOut = true;
     } else if (isOwn) {
-      away += Math.sqrt(spot[0] * spot[0] + spot[1] * spot[1]) / after.radius;
+      const far = Math.sqrt(spot[0] * spot[0] + spot[1] * spot[1]) / after.radius;
+      away += far;
       own += 1;
+      if (after.kinds[piece] === ELEPHANT) {
+        heavyAway += far;
+        heavy += 1;
+      }
     } else if (was && (was[0] !== spot[0] || was[1] !== spot[1])) {
       hasTouched = true;
     }
   });
   if (hasTouched && !hasKnockedOut) liking -= peace;
+  if (shot === ELEPHANT && (hasTouched || hasKnockedOut)) liking += heft * part;
+  if (heavy > 0) liking -= (heft * part * STANCE * heavyAway) / heavy;
   return liking - (own > 0 ? (home * away) / own : 0);
 }
