@@ -1,0 +1,26 @@
+# For now only: tries the bundle for Google Play on emulated phones. Publishes nothing.
+name: Play trial
+on: { push: { branches: [claude/google-play-trial] } }
+permissions: { contents: read, actions: read }
+concurrency: { group: play-trial, cancel-in-progress: true }
+jobs:
+  phone:
+    name: Android ${{ matrix.api }} ${{ matrix.kind }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: '24', kind: google_apis }
+          - { api: '28', kind: google_apis }
+          - { api: '33', kind: google_apis }
+          - { api: '35', kind: google_apis }
+          - { api: '36', kind: google_apis }
+          - { api: '36', kind: google_apis_ps16k }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/packages
+      - run: bash trial/prepare.sh
+      - run: python3 trial/phone.py ${{ matrix.api }} ${{ matrix.kind }}

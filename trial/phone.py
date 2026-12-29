@@ -1,0 +1,138 @@
+import subprocess, sys, time, re, os, json, base64, threading, traceback
+import xml.etree.ElementTree as ET
+api, kind = sys.argv[1:]
+SDK = os.environ['ANDROID_HOME']; APP = 'com.youchenjiang.tricrown'
+os.environ['PATH'] = f'{SDK}/platform-tools:' + os.environ['PATH']
+os.environ['ANDROID_AVD_HOME'] = os.path.abspath('avd'); os.makedirs('avd', exist_ok=True)
+notes = []
+def note(t): notes.append(t); print('##', t, flush=True)
+def sh(c, **k): return subprocess.run(c, shell=True, text=True, capture_output=True, **k)
+def adb(c, t=60): return sh(f'adb {c}', timeout=t).stdout.replace('\r', '').strip()
+sh("echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm")
+bins = f'{SDK}/cmdline-tools/latest/bin'; img = f'system-images;android-{api};{kind};x86_64'
+r = sh(f'"{bins}/sdkmanager" --install emulator platform-tools "{img}" < /dev/null')
+if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); note('no image'); sys.exit(1)
+sh(f'echo no | "{bins}/avdmanager" create avd -n t -k "{img}" -d pixel_6')
+subprocess.Popen(f'"{SDK}/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 4096 -memory 3072 -gpu swiftshader_indirect > emu.log 2>&1', shell=True)
+adb("wait-for-device shell 'while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done'", 400); time.sleep(10)
+adb('root'); time.sleep(3); adb('wait-for-device')
+adb('shell wm size 540x1200'); adb('shell wm density 210'); adb('shell settings put global window_animation_scale 0')
+adb('shell settings put secure immersive_mode_confirmations confirmed')
+adb('shell settings put secure navigation_mode 2') if int(api) >= 33 else None
+
+def tree():
+    for _ in range(6):
+        adb('shell rm -f /sdcard/w.xml'); adb('shell uiautomator dump /sdcard/w.xml', 40)
+        x = adb('exec-out cat /sdcard/w.xml')
+        if x.startswith('<?xml'):
+            try: return ET.fromstring(x)
+            except ET.ParseError: pass
+        time.sleep(1)
+    return None
+def words():
+    t = tree()
+    return [] if t is None else [(n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or '', [*map(int, re.findall(r'\d+', n.get('bounds')))]) for n in t.iter('node')]
+def find(what, exact=True):
+    for text, desc, rid, b in words():
+        if what in (text, desc, rid) or (not exact and (what in text or what in desc)): return b
+def tap(what, exact=True, tries=8, need=True):
+    for _ in range(tries):
+        b = find(what, exact)
+        if b:
+            adb(f'shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(1.5); return True
+        time.sleep(1)
+    if need: print([w[:3] for w in words() if any(w[:3])]); raise RuntimeError(f'not on the screen: {what}')
+    return False
+def see(what, exact=False, tries=12):
+    for _ in range(tries):
+        if find(what, exact): return True
+        time.sleep(1)
+    return False
+def picture(name):
+    png = subprocess.run('adb exec-out screencap -p', shell=True, capture_output=True).stdout
+    print(f'PICTURE {api}-{kind}-{name}'); print(base64.b64encode(png).decode()); print('ENDPICTURE', flush=True)
+def start(): adb(f'shell monkey -p {APP} -c android.intent.category.LAUNCHER 1'); time.sleep(12)
+def stop(): adb(f'shell am force-stop {APP}'); time.sleep(1)
+def crashes(): return len(re.findall(r'FATAL EXCEPTION|Fatal signal', adb('logcat -d', 90)))
+def pieces():
+    return [d or t for t, d, r, b in words() if r.startswith('cell-')]
+def install(f, extra=''):
+    r = sh(f'adb install -r {extra} {f}', timeout=200); return 'ok' if 'Success' in r.stdout else 'REFUSED ' + (r.stdout + r.stderr)[-200:]
+def play_some():
+    """A few turns against the computers, by tapping cells that are still face down"""
+    for i in (0, 9, 18, 27, 5):
+        b = find(f'cell-{i}')
+        if b: adb(f'shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
+        time.sleep(6)
+
+def upgrade():
+    if 'arm64-v8a' not in adb('shell getprop ro.product.cpu.abilist'): return note('no arm here, so 1.7.3 cannot run')
+    note('1.7.3: ' + install('old.apk', '--abi arm64-v8a')); start()
+    if not see('暗棋'): picture('old-start'); return note('1.7.3 does not start on this emulator')
+    tap('設定'); tap('震動', exact=False, need=False); tap('棋子記號', exact=False, need=False); picture('old-settings'); tap('完成')
+    tap('暗棋'); tap('開始'); tap('開始玩', need=False); play_some(); time.sleep(8)
+    before = pieces(); picture('old-game'); tap('選單'); time.sleep(2); stop()
+    note('update over 1.7.3: ' + install('new.apk')); adb('logcat -c'); start(); picture('after-update-home')
+    tap('繼續暗棋', exact=False); time.sleep(3); tap('開始玩', tries=2, need=False); after = pieces(); picture('after-update-game')
+    note(f'game goes on after the update: {before == after and len(after) == 32} ({len(before)} and {len(after)} cells, {sum(a != b for a, b in zip(before, after))} differ)')
+    tap('選單'); tap('設定'); picture('after-update-settings'); note(f'crashes {crashes()}'); stop()
+    adb(f'uninstall {APP}')
+
+def fresh():
+    note('new app alone: ' + install('new.apk')); adb('logcat -c'); start()
+    note(f'starts: {see("暗棋")}'); picture('home')
+    tap('設定'); picture('settings'); tap('隱私權政策'); picture('privacy'); tap('知道了'); tap('完成')
+    tap('暗棋'); picture('table'); tap('開始'); tap('開始玩', need=False); play_some(); picture('game')
+    before = pieces(); tap('選單'); stop(); start(); tap('繼續暗棋', exact=False); time.sleep(3); after = pieces()
+    note(f'game kept over a restart: {before == after and len(after) == 32} ({len(before)} and {len(after)}, {sum(a != b for a, b in zip(before, after))} differ)')
+    tap('選單')
+    for name in ('象棋', '軍棋', '跳棋', '黑白棋'):
+        tap(name); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); picture(name); tap('選單')
+    tap('彈棋'); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); picture('flick')
+    adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); adb('shell wm size reset'); adb('shell wm density reset')
+    adb('emu rotate'); adb('shell settings put system accelerometer_rotation 1'); time.sleep(6); picture('flick-sideways')
+    note('sideways: ' + adb("shell dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'"))
+    adb('emu rotate'); adb('emu rotate'); adb('emu rotate'); time.sleep(4); adb('shell wm size 540x1200'); adb('shell wm density 210'); time.sleep(3)
+    note(f'crashes {crashes()}'); stop()
+
+class Node:
+    """The other phone: the real room and stores, in Node"""
+    def __init__(self, **env):
+        self.p = subprocess.Popen(['node', 'tests/lan/player.js'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env={**os.environ, **env}); self.last = {}; self.log = []
+        threading.Thread(target=self.read, daemon=True).start(); time.sleep(6)
+    def read(self):
+        for line in self.p.stdout:
+            try: d = json.loads(line)
+            except ValueError: self.log.append(line); continue
+            if 'online' in d: self.last = d
+    def tell(self, **o): self.p.stdin.write(json.dumps(o) + '\n'); self.p.stdin.flush()
+    def stage(self): return (self.last.get('online') or {}).get('stage')
+    def turn(self): return ((self.last.get('game') or {}).get('match') or {}).get('turnCount')
+    def end(self): self.p.kill()
+
+def rooms():
+    # The emulated phone finds this computer at 10.0.2.2, and is itself 10.0.2.15 or 10.0.2.16
+    start(); host = Node(LISTEN_PORT='28617')
+    host.tell(do='open', gameId='dark-chess', table=['you', 'guest', 'empty']); time.sleep(2)
+    print('host', host.stage(), host.log[-5:])
+    tap('加入'); b = find('房號', True); adb('shell input text 10.0.2.2'); time.sleep(1); picture('join')
+    adb('shell input keyevent 66'); time.sleep(5); tap('開始玩', tries=3, need=False); picture('joined')
+    host.tell(do='playOn', isOn=True); play_some(); play_some(); time.sleep(3)
+    note(f'joins a room: host says {host.stage()}, turn {host.turn()}'); picture('joined-played'); print(host.log[-5:])
+    host.end(); time.sleep(6); picture('host-gone'); stop()
+    start(); tap('暗棋'); tap('左邊：', exact=False); tap('別支手機'); picture('room-table'); tap('開始'); time.sleep(4); picture('room')
+    adb('forward tcp:28999 tcp:28617'); guest = Node(CONNECT_PORT='28999'); guest.tell(do='join', typed='1'); time.sleep(6)
+    tap('開始玩', tries=3, need=False); guest.tell(do='playOn', isOn=True); play_some(); play_some()
+    note(f'opens a room: guest says {guest.stage()}, turn {guest.turn()}'); picture('room-played'); print(guest.log[-5:])
+    guest.end(); note(f'crashes {crashes()}'); stop()
+
+ok = True
+for part in (upgrade, fresh, rooms):
+    try: part()
+    except Exception as e:
+        ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
+        try: picture(f'{part.__name__}-stopped')
+        except Exception: pass
+        print(adb('logcat -d -s AndroidRuntime:E ReactNativeJS:* DEBUG:F', 60)[-3000:]); stop()
+print(f'::notice title=Android {api} {kind}::' + ' | '.join(notes).replace('\n', ' '))
+sys.exit(0 if ok else 1)
