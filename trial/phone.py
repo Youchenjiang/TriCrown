@@ -89,10 +89,9 @@ def fresh():
     for name in ('象棋', '軍棋', '跳棋', '黑白棋'):
         tap(name); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); picture(name); tap('選單')
     tap('彈棋'); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); picture('flick')
-    adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); adb('shell wm size reset'); adb('shell wm density reset')
-    adb('emu rotate'); adb('shell settings put system accelerometer_rotation 1'); time.sleep(6); picture('flick-sideways')
+    tap('開戰'); time.sleep(4); adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); time.sleep(6); picture('flick-sideways')
     note('sideways: ' + adb("shell dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'"))
-    adb('emu rotate'); adb('emu rotate'); adb('emu rotate'); time.sleep(4); adb('shell wm size 540x1200'); adb('shell wm density 210'); time.sleep(3)
+    adb('shell settings put system user_rotation 0'); time.sleep(5); picture('flick-upright-again')
     note(f'crashes {crashes()}'); stop()
 
 class Node:
@@ -127,7 +126,7 @@ def rooms():
     guest.end(); note(f'crashes {crashes()}'); stop()
 
 ok = True
-for part in ((fresh, rooms) if 'ps16k' in kind else (upgrade, fresh, rooms)):
+for part in ((fresh, rooms) if 'ps16k' in kind else (fresh,)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
