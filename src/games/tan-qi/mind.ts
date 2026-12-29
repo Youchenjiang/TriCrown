@@ -1,12 +1,12 @@
 /**
  * Who will win from here? Nobody wrote that down: the computer played more than 20,000 games
- * against itself, and a small net learned it from how they ended. mind.json holds what it learned.
+ * against itself, and a small net learned it from how they ended. learned.ts holds that.
  *
  * It sees who could throw out whom, how near the edge everybody is, and whose turn it is.
  */
 
 import { FENCED_SHOTS, State, engine, playerCountOf, radiusIn } from './engine';
-import weights from './mind.json';
+import { LEARNED } from './learned';
 import { BLAST_RADIUS, BLAST_SPEED, BOUNCE, FLIGHT_LENGTH, FRICTION } from './physics';
 import { CATAPULT, SIZE, UNITS, ownerOf } from './units';
 
@@ -14,7 +14,7 @@ import { CATAPULT, SIZE, UNITS, ownerOf } from './units';
 const PIECE = 15;
 const [FROM_MIDDLE, CUBED, AFTER_THIS_ROUND, IS_GOING, IN_DANGER, THREATENS] = [5, 6, 7, 8, 9, 13];
 /** Neurons that look at one piece; their sums over a side go on to the others */
-const FIRST = weights.pieceBias.length;
+const FIRST = LEARNED.pieceBias.length;
 const SIDES = 3;
 /** After the sums of the three sides: what is known of the whole */
 const WHOLE = SIDES * FIRST;
@@ -136,8 +136,8 @@ export function foresee(state: State): number[] {
   state.spots.forEach((spot, piece) => {
     if (!spot) return;
     counts[ownerOf(piece)] += 1 / SIZE;
-    const awake = [...weights.pieceBias];
-    feed(seen.slice(piece * PIECE, (piece + 1) * PIECE), weights.piece, awake);
+    const awake = [...LEARNED.pieceBias];
+    feed(seen.slice(piece * PIECE, (piece + 1) * PIECE), LEARNED.piece, awake);
     const sum = sums[ownerOf(piece)];
     for (let i = 0; i < FIRST; i++) if (awake[i] > 0) sum[i] += awake[i];
   });
@@ -156,12 +156,12 @@ export function foresee(state: State): number[] {
     whole[WHOLE + 3] = Math.max(0, FENCED_SHOTS - state.count) / 3;
     whole[WHOLE + 4] = players === 3 ? 1 : 0;
     whole[WHOSE_TURN + ((state.turn - player + players) % players)] = 1;
-    const second = [...weights.wholeBias];
-    feed(whole, weights.whole, second);
-    const third = [...weights.deepBias];
-    feed(second, weights.deep, third);
-    const last = [...weights.lastBias];
-    feed(third, weights.last, last);
+    const second = [...LEARNED.wholeBias];
+    feed(whole, LEARNED.whole, second);
+    const third = [...LEARNED.deepBias];
+    feed(second, LEARNED.deep, third);
+    const last = [...LEARNED.lastBias];
+    feed(third, LEARNED.last, last);
     return 1 / (1 + Math.exp(-last[0]));
   });
 }
