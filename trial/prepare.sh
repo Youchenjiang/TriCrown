@@ -39,3 +39,17 @@ keytool -genkeypair -keystore t.p12 -storetype PKCS12 -storepass trial-only -ali
 rm android-build/signing-key.sha256
 ANDROID_KEYSTORE_BASE64=$(base64 -w0 t.p12) ANDROID_KEYSTORE_PASSWORD=trial-only scripts/sign-android.sh unsigned.apk new.apk
 "$tools/aapt2" dump badging new.apk | grep -E '^(package|targetSdk|sdkVersion|native|application:)'
+"$tools/zipalign" -c -P 16 -v 4 new.apk | grep -v OK || true
+cat > elf.py <<'P'
+import zipfile,struct
+z=zipfile.ZipFile('new.apk')
+for i in z.infolist():
+    if not i.filename.endswith('.so') or not i.filename.split('/')[1] in ('arm64-v8a','x86_64'): continue
+    d=z.read(i); off,=struct.unpack_from('<Q',d,32); sz,n=struct.unpack_from('<HH',d,54)
+    ph=[struct.unpack_from('<IIQQQQQQ',d,off+sz*k) for k in range(n)]
+    load=[p for p in ph if p[0]==1]; rel=[p for p in ph if p[0]==0x6474e552]
+    bad=[hex(p[7]) for p in load if p[7]<16384 or (p[3]-p[2])%16384]
+    r=[(hex(p[3]),hex(p[6])) for p in rel if (p[3]+p[6])%16384]
+    print('ELF',i.filename,'stored' if i.compress_type==0 else 'COMPRESSED','load',bad or 'ok','relro end off' if r else 'relro ok',r)
+P
+python3 elf.py

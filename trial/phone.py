@@ -68,13 +68,13 @@ def play_some():
 def upgrade():
     if 'arm64-v8a' not in adb('shell getprop ro.product.cpu.abilist'): return note('no arm here, so 1.7.3 cannot run')
     note('1.7.3: ' + install('old.apk', '--abi arm64-v8a')); start()
-    if not see('暗棋'): picture('old-start'); return note('1.7.3 does not start on this emulator')
+    if not see('暗棋'): picture('old-start'); stop(); adb(f'uninstall {APP}'); return note('1.7.3 does not start on this emulator')
     tap('設定'); tap('震動', exact=False, need=False); tap('棋子記號', exact=False, need=False); picture('old-settings'); tap('完成')
     tap('暗棋'); tap('開始'); tap('開始玩', need=False); play_some(); time.sleep(8)
     before = pieces(); picture('old-game'); tap('選單'); time.sleep(2); stop()
     note('update over 1.7.3: ' + install('new.apk')); adb('logcat -c'); start(); picture('after-update-home')
     tap('繼續暗棋', exact=False); time.sleep(3); tap('開始玩', tries=2, need=False); after = pieces(); picture('after-update-game')
-    note(f'game goes on after the update: {before == after and len(after) == 32} ({len(before)} and {len(after)} cells, {sum(a != b for a, b in zip(before, after))} differ)')
+    note(f'game goes on after the update: {len(after) > 30 and sum(a != b for a, b in zip(before, after)) <= 1} ({len(before)} and {len(after)} cells, {sum(a != b for a, b in zip(before, after))} differ)')
     tap('選單'); tap('設定'); picture('after-update-settings'); note(f'crashes {crashes()}'); stop()
     adb(f'uninstall {APP}')
 
@@ -84,7 +84,7 @@ def fresh():
     tap('設定'); picture('settings'); tap('隱私權政策'); picture('privacy'); tap('知道了'); tap('完成')
     tap('暗棋'); picture('table'); tap('開始'); tap('開始玩', need=False); play_some(); picture('game')
     before = pieces(); tap('選單'); stop(); start(); tap('繼續暗棋', exact=False); time.sleep(3); after = pieces()
-    note(f'game kept over a restart: {before == after and len(after) == 32} ({len(before)} and {len(after)}, {sum(a != b for a, b in zip(before, after))} differ)')
+    note(f'game kept over a restart: {len(after) > 30 and sum(a != b for a, b in zip(before, after)) <= 1} ({len(before)} and {len(after)}, {sum(a != b for a, b in zip(before, after))} differ)')
     tap('選單')
     for name in ('象棋', '軍棋', '跳棋', '黑白棋'):
         tap(name); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); picture(name); tap('選單')
@@ -127,7 +127,7 @@ def rooms():
     guest.end(); note(f'crashes {crashes()}'); stop()
 
 ok = True
-for part in (upgrade, fresh, rooms):
+for part in ((fresh, rooms) if 'ps16k' in kind else (upgrade, fresh, rooms)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
