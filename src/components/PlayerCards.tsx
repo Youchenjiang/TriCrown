@@ -39,6 +39,11 @@ const NAME_ROW = 25;
 const COUNT_ROW = 21;
 /** Below this width the picture of a computer stands for the word too */
 const NARROW_SCREEN = 375;
+/** What a number, what a computer is like and the games won need next to each other */
+const FULL_ROW = 114;
+/** Beside the cards of a strip, and between two of them */
+const MARGINS = 20;
+const GAP = 6;
 const CROWN = require('../../assets/endings/crown.png');
 
 interface PlayerCardsProps {
@@ -53,6 +58,9 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
   const screen = useWindowDimensions();
   const isNarrow = !isColumn && screen.width < NARROW_SCREEN;
   const scale = Math.min(screen.fontScale, MAX_FONT_SCALE);
+  const share = (screen.width - MARGINS - GAP * (players.length - 1)) / players.length;
+  // Where not all of it fits, nobody's games won: they are shown before and after every game
+  const hasTallies = isColumn || share >= FULL_ROW * scale || !players.some(({ habit }) => habit);
   const height = Math.round(NAME_ROW * scale) + Math.round(COUNT_ROW * scale) + 8;
   return (
     <View style={[styles.strip, isColumn && styles.column]}>
@@ -136,7 +144,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                     領先
                   </Text>
                 )}
-                {tally && !leads && (
+                {tally && hasTallies && !leads && (
                   <View style={styles.wins}>
                     <Image source={CROWN} fadeDuration={0} style={styles.crown} />
                     <Text
@@ -162,7 +170,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
 };
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', gap: 6 },
+  strip: { flexDirection: 'row', gap: GAP },
   column: { flexDirection: 'column', gap: 2 },
   share: { flex: 1 },
   card: {
