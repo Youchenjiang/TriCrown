@@ -113,9 +113,10 @@ describe('Home', () => {
     expect(useGameStore.getState().others).toEqual(['friend', 'hard']);
     fireEvent.press(screen.getByLabelText('左邊：朋友'));
     fireEvent.press(screen.getByLabelText('關閉')); // Changes nothing
-    sit(1, '空位');
+    sit(1, '不坐人');
+    expect(screen.getByLabelText('右邊：空位')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('左邊：朋友'));
-    expect(screen.queryByRole('radio', { name: '空位' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: '不坐人' })).toBeNull();
     fireEvent.press(screen.getByLabelText('關閉'));
     expect(screen.queryByText('更多')).toBeNull(); // Nothing to pick without a computer
     fireEvent.press(screen.getByText('開始'));
@@ -279,7 +280,7 @@ describe('First game', () => {
 
     fireEvent.press(screen.getByLabelText('選單'));
     fireEvent.press(screen.getByText('暗棋'));
-    sit(1, '空位');
+    sit(1, '不坐人');
     fireEvent.press(screen.getByText('開始'));
     expect(screen.getByText('大吃小，一樣大也能吃')).toBeTruthy();
     fireEvent.press(screen.getByText('開始玩'));

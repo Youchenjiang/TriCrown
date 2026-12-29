@@ -6,7 +6,6 @@
 import type { ComputerLevel } from '../core/ComputerPlayer';
 import type { FactionColor } from '../core/types';
 import { Player, isComputer, isWatched, playsHere } from '../store/seats';
-import { getPlayerNames } from './labels';
 
 export type EndingKind =
   /** The only person at this phone won */
@@ -49,13 +48,14 @@ function kindOf(seats: Player[], winner: number | null): EndingKind {
 /** `colors` has one for every player; one who never got a side gets a colour that is left */
 export function endingOf(
   seats: Player[],
+  names: string[],
   winner: number | null,
   colors: (FactionColor | null | undefined)[]
 ): Ending {
   const free = COLORS.filter(color => !colors.includes(color));
   return {
     kind: kindOf(seats, winner),
-    title: winner === null ? '和棋' : `${getPlayerNames(seats)[winner]}贏了！`,
+    title: winner === null ? '和棋' : `${names[winner]}贏了！`,
     sides: seats.map((seat, player) => ({
       color: colors[player] ?? free.shift()!,
       isWinner: player === winner,

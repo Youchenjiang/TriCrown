@@ -2,8 +2,12 @@ import React from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import game from '../../../src/games/tan-qi';
-import { Action, State } from '../../../src/games/tan-qi/engine';
+import { ARENA, Action, State } from '../../../src/games/tan-qi/engine';
 import {
+  COLUMN_EDGE,
+  GRIP,
+  TALLEST,
+  TILT,
   layoutFor,
   layoutOfOwnPart,
   splitForChoosing,
@@ -251,19 +255,99 @@ describe('Choosing the pieces', () => {
 });
 
 it.each([
-  [340, 560],
-  [300, 390],
-  [600, 610],
-])('should begin to open with every piece where it was, at %s x %s', (width, height) => {
-  const own = layoutOfOwnPart(width, splitForChoosing(height).sandHeight);
+  [340, 560, false],
+  [300, 390, false],
+  [600, 610, false],
+  [650, 393, true],
+])('should begin to open with every piece where it was, at %s x %s', (width, height, turned) => {
+  const { sandWidth, sandHeight } = splitForChoosing(width, height, turned);
+  const own = layoutOfOwnPart(sandWidth, sandHeight);
   const whole = layoutFor(width, height, 3, 0);
-  const { scale, translateX, translateY } = zoomToOwnPart(width, height, whole);
+  const { scale, translateX, translateY } = zoomToOwnPart(width, height, turned, whole);
   expect(whole.unit * scale).toBeCloseTo(own.unit);
   CIRCLES.forEach(spot => {
     const [x, y] = whole.toScreen(spot);
     const [ownX, ownY] = own.toScreen(spot);
     expect(width / 2 + (x - width / 2) * scale + translateX).toBeCloseTo(ownX);
     expect(height / 2 + (y - height / 2) * scale + translateY).toBeCloseTo(ownY);
+  });
+});
+
+describe('With the phone turned', () => {
+  const LOW = { width: 650, height: 393, isSideways: true };
+  const { sandWidth, sandHeight, trayHeight } = splitForChoosing(LOW.width, LOW.height, true);
+
+  it.each([320, 360, 393, 430])('should cut nobody off and leave room to pull, at %s', height => {
+    const { unit, fullPull, toScreen } = layoutFor(LOW.width, height, 3, 0);
+    // Nothing is drawn above the largest figure, not even at the far edge
+    expect(toScreen([0, -ARENA])[1] - TALLEST * unit).toBeGreaterThanOrEqual(-0.001);
+    const finger = toScreen([0, ARENA])[1] - TALLEST * GRIP * unit;
+    expect(finger + fullPull * TILT).toBeLessThanOrEqual(height + 0.001);
+    expect(fullPull).toBeGreaterThan(90);
+  });
+
+  it('should shoot the same with the same part of a full pull', () => {
+    const upright = layoutFor(SIZE.width, SIZE.height, 3, 0);
+    const low = layoutFor(LOW.width, LOW.height, 3, 0);
+    const shotWith = (props: Props, { toScreen, fullPull }: typeof low) => {
+      const { unmount } = render(board(props));
+      const [x, y] = toScreen(ready.spots[0]!);
+      const to: Spot = [x + fullPull * 0.3, y + fullPull * 0.52 * TILT];
+      finger('responderGrant', 'arena-board', [x, y]);
+      finger('responderMove', 'arena-board', to);
+      finger('responderRelease', 'arena-board', to);
+      unmount();
+      return onAction.mock.calls.pop()[0];
+    };
+    expect(low.fullPull).toBeLessThan(upright.fullPull);
+    expect(shotWith(LOW, low)).toEqual(shotWith({}, upright));
+  });
+
+  it('should let go of a pull without a shot when it is turned', () => {
+    render(board({}));
+    const letGo = drag(ready.spots[0]!, [0, 60]);
+    screen.rerender(board(LOW));
+    expect(screen.queryByTestId('aim')).toBeNull();
+    finger('responderMove', 'arena-board', [200, 200]);
+    letGo();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('should go on with a shot when it is turned', () => {
+    render(board({}));
+    const next = engine.apply(ready, 0, { piece: 1, dx: -110, dy: -165 });
+    screen.rerender(board({ state: next, player: null }));
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    screen.rerender(board({ ...LOW, state: next, player: null }));
+    expect(screen.queryByTestId('piece-0')).toBeNull(); // Still on its way
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(screen.getByTestId('piece-0')).toBeTruthy();
+  });
+
+  it('should keep the chosen pieces, and take a kind from the column beside the sand', () => {
+    const suggestion = engine.legalActions(start, 0)[0];
+    const { measure } = (View as unknown as { prototype: { measure: jest.Mock } }).prototype;
+    measure.mockImplementation(tell => tell(0, 0, LOW.width, LOW.height, 0, 0));
+    render(board({ state: start, suggestion }));
+    tap(3); // 卒
+    pressKind(1);
+    screen.rerender(board({ ...LOW, state: start, suggestion }));
+
+    // The third one down, 象, to where 騎 stands
+    const from: Spot = [LOW.width - 30, COLUMN_EDGE + trayHeight / 2];
+    const [x, y] = layoutOfOwnPart(sandWidth, sandHeight).toScreen(CIRCLES[4]);
+    const { props } = screen.getByTestId('tray');
+    const event = (at: Spot) => ({ nativeEvent: { pageX: at[0], pageY: at[1] } });
+    props.onStartShouldSetResponderCapture(event(from));
+    expect(props.onMoveShouldSetResponderCapture(event([x, y - 20]))).toBe(true);
+    finger('responderGrant', 'tray', [x, y - 20]);
+    finger('responderRelease', 'tray', [x, y - 20]);
+    measure.mockReset();
+    expect(broughtNow()).toEqual({ ...Object.fromEntries(TEAMS[0]), 3: 1, 4: 2 });
   });
 });
 
@@ -331,6 +415,59 @@ describe('Shooting', () => {
     expect(screen.getByTestId('piece-0')).toBeTruthy();
     screen.rerender(board({})); // Undo is not shown again
     expect(screen.getByTestId('piece-0')).toBeTruthy();
+  });
+
+  it('should wind up again for somebody else’s shot after ours was taken back', () => {
+    const shot: Action = { piece: 1, dx: -110, dy: -165 };
+    const next = engine.apply(ready, 0, shot);
+    const byHand = game.showingOf!(ready, 0, shot, true).ms;
+    /** Whether the pieces are at rest as soon as they are after a pull by hand */
+    const isQuick = () => {
+      screen.rerender(board({ state: next, player: null }));
+      act(() => {
+        jest.advanceTimersByTime(byHand + 100);
+      });
+      return screen.queryByTestId('piece-0') !== null;
+    };
+    render(board({}));
+    drag(OWN, [0, 60])();
+    expect(isQuick()).toBe(true);
+    screen.rerender(board({ player: null }));
+    expect(isQuick()).toBe(false);
+  });
+
+  it('should show every shot again after any number of undos', () => {
+    const shoot = (from: State): State =>
+      engine.apply(from, from.turn, engine.legalActions(from, from.turn)[0]);
+    const isOnItsWay = () => screen.queryAllByTestId(/^piece-/).length === 0;
+    const after = [ready];
+    while (after.length < 6) after.push(shoot(after[after.length - 1]));
+    expect(engine.result(after[5])).toBeNull();
+    const show = (step: number) => screen.rerender(board({ state: after[step], player: null }));
+    /** From the shot after so many to the last one, each seen from its beginning to its end */
+    const playFrom = (first: number, to: number) => {
+      for (let step = first; step <= to; step++) {
+        show(step);
+        expect([step, isOnItsWay()]).toEqual([step, true]);
+        act(() => {
+          jest.advanceTimersByTime(8000);
+        });
+        expect([step, isOnItsWay()]).toEqual([step, false]);
+      }
+    };
+    const undoTo = (step: number) => {
+      show(step);
+      expect(isOnItsWay()).toBe(false);
+    };
+    render(board({ player: null }));
+    playFrom(1, 1);
+    undoTo(0); // Ours alone, with a friend or before the computers have answered
+    playFrom(1, 3);
+    undoTo(0); // Along with what two computers answered
+    playFrom(1, 5);
+    undoTo(3); // One after the other
+    undoTo(1);
+    playFrom(2, 5);
   });
 });
 

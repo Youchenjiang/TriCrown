@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet } from 'react-native';
 import {
   SafeAreaProvider,
@@ -12,6 +12,7 @@ import { useGameStore } from './src/store/gameStore';
 import { useOnlineStore } from './src/store/onlineStore';
 import { useScores } from './src/store/scoreStore';
 import { playersAt } from './src/store/seats';
+import { FreeToTurn } from './src/components/FreeToTurn';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
@@ -19,6 +20,7 @@ import { Play, seatsAtTable } from './src/store/play';
 import { GameScreen } from './src/screens/GameScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { JoinScreen } from './src/screens/JoinScreen';
+import { OwnComputerScreen } from './src/screens/OwnComputerScreen';
 import { PastGamesScreen } from './src/screens/PastGamesScreen';
 import { PlayScreen } from './src/screens/PlayScreen';
 import { PlayTableScreen } from './src/screens/PlayTableScreen';
@@ -28,9 +30,19 @@ import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
 import { SideMarksContext } from './src/ui/sideMarks';
 import { DARK_CHESS } from './src/ui/games';
+import { useIsLow } from './src/ui/gameLayout';
 import { COLORS } from './src/ui/theme';
 
-type Screen = 'home' | 'table' | 'waiting' | 'join' | 'game' | 'past-games' | 'replay' | 'settings';
+type Screen =
+  | 'home'
+  | 'table'
+  | 'waiting'
+  | 'join'
+  | 'game'
+  | 'past-games'
+  | 'replay'
+  | 'settings'
+  | 'own-computer';
 
 /** Where the way back leads, unless it is home */
 const BACK: Partial<Record<Screen, Screen>> = { replay: 'past-games', waiting: 'table' };
@@ -59,7 +71,12 @@ export default function App() {
   const game = findGame(gameId);
   /** Past game being played back */
   const [replayed, setReplayed] = useState<ReplayGame | Play | null>(null);
+  /** Where a game was begun, and where it leads back to */
+  const [origin, setOrigin] = useState<'home' | 'own-computer'>('home');
   const goHome = () => setScreen('home');
+  const latestScreen = useRef(screen);
+  latestScreen.current = screen;
+  const leaveGame = () => setScreen(origin);
 
   useEffect(() => {
     // Wait, so the menu does not jump when the saved game turns up
@@ -68,6 +85,7 @@ export default function App() {
   }, [restore, restoreGames, restoreScore]);
 
   const play = (id: string) => {
+    setOrigin('home');
     setGameId(id);
     setLastGame(id);
     setScreen('game');
@@ -83,6 +101,12 @@ export default function App() {
   };
   const replayedGame = replayed && 'gameId' in replayed ? findGame(replayed.gameId) : undefined;
 
+  /** Whether what is shown may be turned; the rest of the app stays upright */
+  const turns = !!(screen === 'game' ? game : screen === 'replay' ? replayedGame : undefined)
+    ?.turns;
+  const isLow = useIsLow();
+  const isSideways = turns && isLow;
+
   // Everybody is there: from the room to the board
   const isPlayingOnline = useOnlineStore(state => state.stage === 'playing');
   const onlineGameId = useOnlineStore(state => state.gameId);
@@ -90,8 +114,15 @@ export default function App() {
     if (!isPlayingOnline || onlineGameId === null) return;
     setGameId(onlineGameId);
     setLastGame(onlineGameId);
+    setOrigin(latestScreen.current === 'own-computer' ? 'own-computer' : 'home');
     setScreen('game');
   }, [isPlayingOnline, onlineGameId, setLastGame]);
+  // A program that cannot go on ends its game, and what went wrong stands where it is written
+  useEffect(() => {
+    if (!isPlayingOnline && latestScreen.current === 'game' && origin === 'own-computer') {
+      setScreen(origin);
+    }
+  }, [isPlayingOnline, origin]);
   const openRoom = () => {
     const others = game
       ? seatsAtTable(game, useBoardGames.getState().others[game.id])
@@ -120,11 +151,12 @@ export default function App() {
       <SideMarksContext.Provider value={marksSides}>
         <SafeAreaView style={styles.container}>
           <StatusBar style="dark" />
+          {turns && <FreeToTurn isSideways={isSideways} />}
           {!isReady ? null : screen === 'game' ? (
             game ? (
-              <PlayScreen game={game} onHome={goHome} />
+              <PlayScreen game={game} onHome={leaveGame} />
             ) : (
-              <GameScreen onHome={goHome} />
+              <GameScreen onHome={leaveGame} />
             )
           ) : screen === 'table' ? (
             game ? (
@@ -151,6 +183,8 @@ export default function App() {
             )
           ) : screen === 'settings' ? (
             <SettingsScreen onHome={goHome} />
+          ) : screen === 'own-computer' && OwnComputerScreen ? (
+            <OwnComputerScreen onHome={goHome} />
           ) : (
             <HomeScreen
               onContinue={play}
@@ -161,6 +195,7 @@ export default function App() {
               onJoin={() => setScreen('join')}
               onPastGames={() => setScreen('past-games')}
               onSettings={() => setScreen('settings')}
+              onOwnComputer={OwnComputerScreen ? () => setScreen('own-computer') : undefined}
             />
           )}
         </SafeAreaView>

@@ -43,15 +43,17 @@ interface PlayerCardsProps {
   players: PlayerCardItem[];
   /** Who plays: a computer shows its level */
   seats: Player[];
+  /** One below the other, beside the board */
+  isColumn?: boolean;
 }
 
-export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats }) => {
+export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColumn = false }) => {
   const screen = useWindowDimensions();
-  const isNarrow = screen.width < NARROW_SCREEN;
+  const isNarrow = !isColumn && screen.width < NARROW_SCREEN;
   const scale = Math.min(screen.fontScale, MAX_FONT_SCALE);
   const height = Math.round(NAME_ROW * scale) + Math.round(COUNT_ROW * scale) + 8;
   return (
-    <View style={styles.strip}>
+    <View style={[styles.strip, isColumn && styles.column]}>
       {players.map((player, index) => {
         const { color, name, text, spoken, isTurn, isOut, tally, leads, hint, onPress } = player;
         const seat = seats[index];
@@ -77,6 +79,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats }) => {
             onPress={onPress}
             style={({ pressed }) => [
               styles.card,
+              !isColumn && styles.share,
               { height },
               pressed && styles.pressed,
               isTurn && { backgroundColor: ink },
@@ -147,8 +150,9 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats }) => {
 
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', gap: 6 },
+  column: { flexDirection: 'column', gap: 2 },
+  share: { flex: 1 },
   card: {
-    flex: 1,
     alignItems: 'center',
     paddingHorizontal: 4,
     justifyContent: 'center',

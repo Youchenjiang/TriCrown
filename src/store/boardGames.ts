@@ -23,6 +23,7 @@ import {
   tableOf,
   textToPlay,
 } from './play';
+import { playOut } from './playOut';
 import {
   LEVELS,
   Player,
@@ -90,6 +91,7 @@ interface BoardGamesState {
   /** The seats to the left and right of the person, by game */
   others: Record<string, Seat[]>;
   setOther: (gameId: string, index: number, seat: Seat) => void;
+  swapOthers: (gameId: string) => void;
   /** Id of the chosen board, by game; left out until somebody chooses */
   variants: Record<string, string>;
   setVariant: (gameId: string, variant: string) => void;
@@ -107,7 +109,7 @@ interface BoardGamesState {
    */
   apart: ApartPlay | null;
   /** Start a game with other phones that this phone runs, with 'you' at any place in the order */
-  startApart: (gameId: string, seats: Player[]) => void;
+  startApart: (gameId: string, seats: Player[], variant?: string) => void;
   /** Follow a game that another phone runs, from its beginning or from any later point */
   follow: (followed: FollowedPlay) => void;
   /** Play for someone on another phone, who chose after so many steps; false when it cannot be */
@@ -136,14 +138,35 @@ interface BoardGamesState {
   restore: () => Promise<void>;
 }
 
-function think(game: AnyGame, play: Play, player: number, level: Level): unknown {
-  const deadline = Date.now() + THINKING_LIMIT_MS;
+function think(
+  game: AnyGame,
+  play: Play,
+  player: number,
+  level: Level,
+  limitMs = THINKING_LIMIT_MS
+): unknown {
+  const deadline = Date.now() + limitMs;
   const view = (state: unknown) => game.engine.viewFor(state, player);
   return game.chooseAction(view(play.state), player, level, {
     random: Math.random,
     isPastDeadline: () => Date.now() > deadline,
     recent: play.steps.slice(-RECENT_POSITIONS).map(({ before }) => view(before)),
   });
+}
+
+/** What comes after an action. Throws when it is not legal. */
+const after = ({ engine }: AnyGame, play: Play, player: number, action: unknown): Play => ({
+  ...play,
+  state: engine.apply(play.state, player, action),
+  steps: [...play.steps, { player, action, before: play.state }],
+});
+
+/** The next action of a game that only computers still play, or null when there is none */
+function playNext(game: AnyGame, play: Play, thinkingMs: number): Play | null {
+  const player = game.engine.result(play.state) ? null : findComputerToAct(game, play);
+  if (player === null) return null;
+  const level = play.seats[player] as Level;
+  return after(game, play, player, think(game, play, player, level, thinkingMs));
 }
 
 /** A game that has begun and can be gone on with */
@@ -213,18 +236,16 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
 
   /** The next position, or null for an action that is not legal */
   const play = (game: AnyGame, now: Play, player: number, action: unknown): boolean => {
-    let state: unknown;
+    let next: Play;
     try {
-      state = game.engine.apply(now.state, player, action);
+      next = after(game, now, player, action);
     } catch (error) {
       console.warn('Not a legal action', error); // Boards offer only what can be done
       return false;
     }
-    const steps = [...now.steps, { player, action, before: now.state }];
-    const next = { ...now, state, steps };
     update(game, next);
     recordResult(game, now.state, next);
-    if (game.engine.result(state)) keep(game, next);
+    if (game.engine.result(next.state)) keep(game, next);
     return true;
   };
 
@@ -236,9 +257,15 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
   };
 
   const begin = (game: AnyGame, seats: Player[], variant?: string) => {
-    // Decided for whoever was knocked out and did not watch the rest
+    // Whoever was knocked out need not watch the rest, but somebody still wins it
     const last = get().plays[game.id];
-    if (last && !game.engine.result(last.state) && areAllOut(game, last)) keep(game, last);
+    if (last && !game.engine.result(last.state) && areAllOut(game, last)) {
+      playOut(
+        last,
+        (play, thinkingMs) => playNext(game, play, thinkingMs),
+        play => keep(game, play)
+      );
+    }
     lastPlayId += 1;
     const state = game.engine.start(seats.length, Math.random, variant);
     update(game, { id: lastPlayId, gameId: game.id, seats, state, steps: [] });
@@ -293,6 +320,14 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       saveShared();
     },
 
+    swapOthers: gameId => {
+      const game = findGame(gameId);
+      if (!game) return;
+      const others = [...seatsAtTable(game, get().others[gameId])].reverse();
+      set({ others: { ...get().others, [gameId]: others } });
+      saveShared();
+    },
+
     setVariant: (gameId, variant) => {
       set({ variants: { ...get().variants, [gameId]: variant } });
       saveShared();
@@ -308,12 +343,12 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     rematch: gameId =>
       withPlay(gameId, (game, { seats, state }) => begin(game, seats, game.variantOf?.(state))),
 
-    startApart: (gameId, seats) => {
+    startApart: (gameId, seats, chosen) => {
       const game = findGame(gameId);
       if (!game) return;
       lastPlayId += 1;
       // Other phones learn from the state which board it is
-      const variant = variantAtTable(game, get().variants[gameId]);
+      const variant = variantAtTable(game, chosen ?? get().variants[gameId]);
       const state = game.engine.start(seats.length, Math.random, variant);
       set({
         apart: {

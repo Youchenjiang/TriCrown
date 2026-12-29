@@ -7,7 +7,7 @@
  * there it plays the rest out many times and takes what wins most often.
  */
 
-import type { Level, ThinkingOptions } from '../types';
+import type { Level, Style, ThinkingOptions } from '../types';
 import {
   EMPTY,
   Placement,
@@ -44,6 +44,8 @@ const SAFE = 1.6;
 const MOBILITY = 0.6;
 /** Stones start to count with this many cells left, up to this much each */
 const COUNT_FROM = 28;
+/** What a stone is worth all along to whoever likes to turn many */
+const GREED_WORTH = 1;
 const WIN_SCORE = 10000;
 
 interface Weights {
@@ -79,6 +81,7 @@ interface Search {
   me: number;
   nodesLeft: number;
   isPastDeadline: () => boolean;
+  style: Style;
 }
 
 /** Worth of a cell to whoever holds it now */
@@ -117,8 +120,9 @@ function isSafe(rays: number[][], stones: number[]): boolean {
 }
 
 /** How good the position is for `me`, whoever plays next */
-function judge({ playerCount, grid, weights, stones, empties, me }: Search): number {
-  const count = Math.max(0, 1 - empties / COUNT_FROM);
+function judge({ playerCount, grid, weights, stones, empties, me, style }: Search): number {
+  const { greed = 1, care = 1 } = style;
+  const count = Math.max(0, 1 - empties / COUNT_FROM) * greed + (greed - 1) * GREED_WORTH;
   const worth = [0, 0, 0];
   for (let cell = 0; cell < stones.length; cell++) {
     const player = stones[cell];
@@ -126,8 +130,8 @@ function judge({ playerCount, grid, weights, stones, empties, me }: Search): num
       const mask = whoCanPlace(grid.rays[cell], stones);
       for (let p = 0; p < playerCount; p++) if (mask & (1 << p)) worth[p] += MOBILITY;
     } else {
-      worth[player] += valueOf(weights, stones, cell) + count;
-      if (isSafe(grid.rays[cell], stones)) worth[player] += SAFE;
+      worth[player] += valueOf(weights, stones, cell) * care + count;
+      if (isSafe(grid.rays[cell], stones)) worth[player] += SAFE * care;
     }
   }
   const rivals = worth[0] + worth[1] + worth[2] - worth[me];
@@ -249,7 +253,11 @@ export function chooseAction(
   { playerCount, stones }: ReversiState,
   player: number,
   level: Level,
-  { random, isPastDeadline }: Pick<ThinkingOptions, 'random' | 'isPastDeadline'>
+  {
+    random,
+    isPastDeadline,
+    style = {},
+  }: Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>
 ): ReversiAction {
   const grid = getGrid(playerCount);
   const search: Search = {
@@ -261,6 +269,7 @@ export function chooseAction(
     me: player,
     nodesLeft: NODE_BUDGET,
     isPastDeadline,
+    style,
   };
   const next = (player + 1) % playerCount;
   const placements = findPlacements(grid, search.stones, player);
@@ -276,7 +285,10 @@ export function chooseAction(
 
   if (level === 'easy') {
     // Beginners take whatever turns the most stones
-    return { cell: rank(({ flips }) => flips.length + random() * NOISE.easy)[0].cell };
+    const { greed = 1, care = 1 } = style;
+    const score = ({ cell, flips }: Placement) =>
+      flips.length * greed + valueOf(search.weights, search.stones, cell) * (care - 1);
+    return { cell: rank(placement => score(placement) + random() * NOISE.easy)[0].cell };
   }
   if (level === 'normal') {
     return { cell: rank(placement => judgeAfter(placement) + random() * NOISE.normal)[0].cell };

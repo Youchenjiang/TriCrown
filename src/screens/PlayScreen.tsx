@@ -18,6 +18,7 @@ import { RestartDialog } from '../components/RestartDialog';
 import { StatusLine } from '../components/StatusLine';
 import { Toast } from '../components/Toast';
 import { RoundBanner } from '../components/RoundBanner';
+import { usePlayerNames } from '../components/usePlayerNames';
 import { useRoom } from '../components/useRoom';
 import { useStartScore } from '../components/useStartScore';
 import { useOutNews, useWatch } from '../components/useWatch';
@@ -35,8 +36,8 @@ import {
 } from '../store/play';
 import { ownScore, useScores } from '../store/scoreStore';
 import { isWatched as isWatchedBy, playsHere } from '../store/seats';
-import { gameStyles, useBoardArea } from '../ui/gameLayout';
-import { factionName, getPlayerNames } from '../ui/labels';
+import { gameStyles, sidewaysStyles, useBoardArea, useIsLow } from '../ui/gameLayout';
+import { factionName } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
@@ -129,7 +130,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     ? { ...play, state: lastStep.before, steps: play.steps.slice(0, -1) }
     : play;
   const { seats, state, steps } = shown;
-  const { area, isMeasured, onLayout } = useBoardArea();
+  const isLow = useIsLow();
+  const isSideways = isLow && !!game.turns;
+  const { area, isMeasured, onLayout } = useBoardArea(isSideways);
   const [showRules, setShowRules] = useState(false);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   const [askRestart, setAskRestart] = useState(false);
@@ -143,14 +146,14 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const result = engine.result(state);
   const isEnded = result !== null;
   const people = peopleIn(seats);
-  const names = getPlayerNames(seats);
+  const names = usePlayerNames(seats, isApart);
   const person = findPersonToAct(game, shown);
   const computer = findComputerToAct(game, shown);
   const isComputerTurn = computer !== null;
   const goesOn = isComputerTurn && steps[steps.length - 1]?.player === computer;
-  const tallies = useScores(({ own, room: shared }) =>
-    isApart ? shared : ownScore(own, tableOf(play))
-  );
+  const scores = useScores();
+  const tallies = isApart ? scores.room : ownScore(scores.own, tableOf(play));
+  const isScoreExpected = !isApart && scores.expected > 0;
   // Who won is no news before the board has shown it
   const knownTallies = useRef(tallies);
   if (!isShowing) knownTallies.current = tallies;
@@ -159,6 +162,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     isAtStart: play.steps.length === 0,
     isEnded,
     tallies,
+    isExpected: isScoreExpected,
   });
   const room = useRoom({ players: seats, isApart, isEnded, onHome });
   const { goHome, heldUp } = room;
@@ -329,10 +333,10 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     .join('。');
 
   return (
-    <View style={gameStyles.screen}>
-      <View style={gameStyles.header}>
+    <View style={[gameStyles.screen, isSideways && sidewaysStyles.screen]}>
+      <View style={[gameStyles.header, isSideways && sidewaysStyles.header]}>
         <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
-        {isLeftToComputers && !isEnded && <SmallAgainButton onPress={again} />}
+        {isLeftToComputers && !isEnded && !isSideways && <SmallAgainButton onPress={again} />}
         {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
@@ -382,20 +386,29 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         />
       ) : (
         <>
-          <PlayerCards
-            seats={seats}
-            players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
-              ...card,
-              tally: knownTallies.current?.[player],
-            }))}
-          />
-          <StatusLine
-            lead={
-              isLeftToComputers && !isEnded ? outTitle : hasRoomForTurn ? `輪到${turn}` : undefined
-            }
-            text={hint}
-            spoken={spoken}
-          />
+          <View style={[gameStyles.side, isSideways && sidewaysStyles.side]}>
+            <PlayerCards
+              isColumn={isSideways}
+              seats={seats}
+              players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
+                ...card,
+                tally: knownTallies.current?.[player],
+              }))}
+            />
+            <StatusLine
+              lead={
+                isLeftToComputers && !isEnded
+                  ? outTitle
+                  : hasRoomForTurn
+                    ? `輪到${turn}`
+                    : undefined
+              }
+              text={hint}
+              spoken={spoken}
+              isInColumn={isSideways}
+            />
+            {isLeftToComputers && !isEnded && isSideways && <SmallAgainButton onPress={again} />}
+          </View>
           <View
             testID="board-area"
             style={[gameStyles.boardArea, !isMeasured && gameStyles.unseen]}
@@ -404,6 +417,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             <PlaybackSpeedContext.Provider value={speed}>
               <game.Board
                 {...area}
+                isSideways={isSideways}
                 state={isShowing ? viewOf(play.state) : view}
                 player={canAct ? person : null}
                 viewer={isPassed ? holder : (people[0] ?? 0)}
@@ -464,6 +478,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           state={state}
           ending={endingOf(
             seats,
+            names,
             result.winner,
             seats.map((_, player) => game.describePlayer(state, player).color)
           )}

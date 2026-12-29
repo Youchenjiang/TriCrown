@@ -60,12 +60,18 @@ export interface GameEngine<S, A> {
   revealed(before: S, action: A): boolean;
 }
 
+/** Habits that a computer can have on top of its level. Each game knows some of them. */
+export type Trait = 'greed' | 'care' | 'chase' | 'curious' | 'rush' | 'together';
+/** How much of each; 1, also for what is left out, is the level as it is */
+export type Style = Partial<Record<Trait, number>>;
+
 export interface ThinkingOptions {
   random: () => number;
   /** Ask often: once true, answer at once with the best action so far */
   isPastDeadline: () => boolean;
   /** Earlier views, newest last, for not repeating positions */
   recent: unknown[];
+  style?: Style;
 }
 
 /** What just happened, for the status line, the sounds and the marks */
@@ -97,9 +103,11 @@ export interface BoardProps<S, A> {
   recent: { player: number; action: A }[];
   /** The action the hint button suggests, to mark on the board */
   suggestion: A | null;
-  /** Space the board may use. It stays inside, and never changes size during a game. */
+  /** Space the board may use. It stays inside, and only changes when the phone is turned. */
   width: number;
   height: number;
+  /** The phone lies on its side, for games that `turns`: the space is wide and low */
+  isSideways?: boolean;
   onAction: (action: A) => void;
   /** One line about what is touched right now (at most 15 characters), or null */
   onHint: (text: string | null) => void;
@@ -174,6 +182,11 @@ export interface GameDefinition<S = unknown, A = unknown> {
   rulesVersion?: number | Record<2 | 3, number>;
   /** People passing one phone must not see each other's side: the app covers it between turns */
   hasSecrets: boolean;
+  /**
+   * For boards that gain from a phone held sideways. It may then be turned at any time, and things
+   * stand beside the board instead of above it. All others stay upright.
+   */
+  turns?: boolean;
 
   engine: GameEngine<S, A>;
   /** Gets only `viewFor(state, player)`, so a computer cannot peek. */

@@ -37,7 +37,8 @@ export interface RoomGame {
   // Where the game is run
   /** Player 0 always begins, so for somebody else to begin the players are numbered anew */
   startsWithFirst: boolean;
-  start: (players: Player[], firstPlayer: number) => void;
+  /** On the board that was chosen last, unless another one is given */
+  start: (players: Player[], firstPlayer: number, variant?: string) => void;
   /** Something was played, or seats changed. `isStep` when it was one action of the same game. */
   watch: (onChange: (isStep: boolean) => void) => () => void;
   /** The whole game, or its last action, as one player may see it */
@@ -131,7 +132,7 @@ const plugIn = (game: AnyGame): RoomGame => ({
   knows: version => game.playerCounts.some(count => rulesVersionOf(game, count) === version),
 
   startsWithFirst: true,
-  start: players => useBoardGames.getState().startApart(game.id, players),
+  start: (players, _, variant) => useBoardGames.getState().startApart(game.id, players, variant),
   watch: onChange =>
     useBoardGames.subscribe(({ apart }, before) => {
       const [now, last] = [apart?.play, before.apart?.play];

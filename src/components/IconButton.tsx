@@ -25,7 +25,10 @@ export const ICONS = {
   botEasy: require('../../assets/icons/botEasy.png'),
   botNormal: require('../../assets/icons/botNormal.png'),
   botHard: require('../../assets/icons/botHard.png'),
+  phone: require('../../assets/icons/phone.png'),
   plus: require('../../assets/icons/plus.png'),
+  minus: require('../../assets/icons/minus.png'),
+  swap: require('../../assets/icons/swap.png'),
   down: require('../../assets/icons/down.png'),
 };
 export type IconName = keyof typeof ICONS;

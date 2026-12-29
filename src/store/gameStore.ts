@@ -20,6 +20,7 @@ import {
   textToPastGames,
 } from './pastGames';
 import { Outcome, outcomesOf, useScores } from './scoreStore';
+import { playOut } from './playOut';
 import { SPEEDS } from '../ui/playbackSpeed';
 import { deserializeGame, serializeGame } from './savedGame';
 import {
@@ -144,6 +145,7 @@ interface GameState {
   /** The seats to the left and right of the person, who play second and third */
   others: Seat[];
   setOther: (index: number, seat: Seat) => void;
+  swapOthers: () => void;
   /** Two computers go for the person first; only used where `canTeamUp` */
   teamsUp: boolean;
   setTeamsUp: (teamsUp: boolean) => void;
@@ -278,14 +280,46 @@ function think(
   match: Match,
   history: Match[],
   level: ComputerLevel,
-  options: Pick<ComputerOptions, 'targetFactionId' | 'peeks'>
+  options: Pick<ComputerOptions, 'targetFactionId' | 'peeks'>,
+  limitMs = THINKING_LIMIT_MS
 ): Action {
-  const deadline = Date.now() + THINKING_LIMIT_MS;
+  const deadline = Date.now() + limitMs;
   return chooseComputerAction(match, level, {
     recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
     ...options,
     isPastDeadline: () => Date.now() > deadline,
   });
+}
+
+/** A game on this phone, with all that decides how it goes on and how it is kept */
+type OwnGame = Pick<
+  GameState,
+  'gameId' | 'match' | 'history' | 'seats' | 'matchTeamsUp' | 'matchCheat'
+>;
+
+/** What the computer whose turn it is does, or null when it is nobody's or a person's */
+function computerAction(game: OwnGame, limitMs?: number): Action | null {
+  const { match, seats, matchTeamsUp, matchCheat, history } = game;
+  if (!match || match.status === 'ended') return null;
+  const level = seats[match.currentPlayerIndex];
+  if (!isComputer(level)) return null;
+  // Computers team up only against one person, who is player 0
+  const targetFactionId = matchTeamsUp ? match.playerFactionMap[0] : null;
+  return think(
+    match,
+    history,
+    level,
+    { targetFactionId, peeks: matchCheat?.computerPeeks },
+    limitMs
+  );
+}
+
+/** The next action of a game that only computers still play, or null when there is none */
+function playNext(game: OwnGame, thinkingMs: number): OwnGame | null {
+  const action = computerAction(game, thinkingMs);
+  if (!action) return null;
+  const match = game.match!;
+  return { ...game, match: executeAction(match, action), history: [...game.history, match] };
 }
 
 /** Write in the background; the game goes on if the phone cannot store it */
@@ -348,13 +382,12 @@ export const useGameStore = create<GameState>((set, get) => {
   };
 
   /** Add the decided game to the score and to the past games, in place of the oldest */
-  const keepGame = () => {
-    const { match, history, seats, matchTeamsUp, matchCheat, pastGames, gameId } = get();
+  const keepGame = (own: OwnGame, isApart: boolean) => {
+    const { match, history, seats, matchTeamsUp, matchCheat, gameId } = own;
+    const { pastGames } = get();
     if (!match) return;
     // The phone that opened a room counts for everybody in it
-    if (!get().isApart) {
-      useScores.getState().count(darkChessTable(get()), outcomesOfMatch(match, seats));
-    }
+    if (!isApart) useScores.getState().count(darkChessTable(own), outcomesOfMatch(match, seats));
     const endedAt = Date.now();
     const game = summarizeGame(match, {
       id: `${endedAt}-${gameId}`,
@@ -382,8 +415,12 @@ export const useGameStore = create<GameState>((set, get) => {
     matchTeamsUp: boolean,
     matchCheat: Cheat | null
   ) => {
-    // Decided for whoever was knocked out and did not watch the rest
-    if (get().match?.status !== 'ended' && areAllOut(get())) keepGame();
+    // Whoever was knocked out need not watch the rest, but somebody still wins it
+    if (get().match?.status !== 'ended' && areAllOut(get())) {
+      const { gameId, match, history, seats, matchTeamsUp, matchCheat } = get();
+      const last: OwnGame = { gameId, match, history, seats, matchTeamsUp, matchCheat };
+      playOut(last, playNext, game => keepGame(game, false));
+    }
 
     const { color, order } = matchCheat ?? NO_CHEAT;
     set({
@@ -453,7 +490,7 @@ export const useGameStore = create<GameState>((set, get) => {
     }
     set({ match: next, history: [...history, match], suggestion: null, error: null });
     recordResult();
-    if (next.status === 'ended') keepGame();
+    if (next.status === 'ended') keepGame(get(), get().isApart);
     saveGame();
   };
 
@@ -495,6 +532,10 @@ export const useGameStore = create<GameState>((set, get) => {
       const others = get().others.map((other, i) => (i === index ? seat : other));
       if (others.every(other => other === 'empty')) return; // Nobody to play with
       set({ own: ownBeside(get().own, seat), others });
+      saveSettings();
+    },
+    swapOthers: () => {
+      set({ others: [...get().others].reverse() });
       saveSettings();
     },
     setTeamsUp: teamsUp => {
@@ -603,7 +644,7 @@ export const useGameStore = create<GameState>((set, get) => {
       const wasEnded = !isNew && get().match?.status === 'ended';
       const gameId = get().gameId + (isNew ? 1 : 0);
       set({ ...APART, askHost, gameId, match, history, seats });
-      if (match.status === 'ended' && !wasEnded) keepGame();
+      if (match.status === 'ended' && !wasEnded) keepGame(get(), true);
     },
 
     playFor: (player, action) => {
@@ -646,17 +687,9 @@ export const useGameStore = create<GameState>((set, get) => {
     capturePiece: (fromIndex, toIndex) => play({ type: 'capture', fromIndex, toIndex }),
 
     playComputerTurn: () => {
-      const { match, seats, matchTeamsUp, matchCheat, history, askHost } = get();
-      if (!match || match.status === 'ended' || askHost) return; // They play where the match runs
-      const level = seats[match.currentPlayerIndex];
-      if (!isComputer(level)) return;
-
-      // Computers team up only against one person, who is player 0
-      const action = think(match, history, level, {
-        targetFactionId: matchTeamsUp ? match.playerFactionMap[0] : null,
-        peeks: matchCheat?.computerPeeks,
-      });
-      play(action);
+      if (get().askHost) return; // They play where the match runs
+      const action = computerAction(get());
+      if (action) play(action);
     },
 
     suggest: () => {

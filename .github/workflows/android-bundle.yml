@@ -3,8 +3,9 @@
 #
 # Starts only when android-build/play-request.md changes. See android-build/README.md.
 #
-# The bundle still carries the public test key, so Google Play turns it away as it is. Signing it
-# with the owner's key is a job of its own, away from the packages that take part in the build.
+# Gradle leaves the bundle unsigned. Only when it and all tests went well does the last job ask the
+# owner of the repository to approve and sign it with their key, as android-apk.yml does for the
+# APK. That job runs nothing from the packages. See android-build/SIGNING.md.
 name: Android bundle
 
 on:
@@ -29,6 +30,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      name: ${{ steps.name.outputs.name }}
     env:
       EXPO_NO_TELEMETRY: '1'
       CCACHE_DIR: /home/runner/.ccache
@@ -65,7 +68,7 @@ jobs:
         run: command -v ccache || sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
 
       - name: Create the Android project from app.json
-        run: npx expo prebuild --platform android --no-install
+        run: npx expo prebuild --platform android --no-install && node scripts/leave-unsigned.js
 
       # For every kind of phone, unlike the APK: Google Play hands each one only its own part
       - name: Build the bundle
@@ -81,12 +84,51 @@ jobs:
           python3 scripts/check-bundle.py android/app/build/outputs/bundle/release/app-release.aab \
             "$manifest" android-build/permissions.txt version.json | tee checked.txt
           echo "::notice title=Bundle::$(head -n 1 checked.txt)"
-          version=$(jq -er .version version.json)
-          mv android/app/build/outputs/bundle/release/app-release.aab "test-key-$version-${GITHUB_SHA::7}.aab"
+
+      - name: Name the file after the version and check that it is unsigned
+        id: name
+        run: |
+          name="$(jq -er .version version.json)-${GITHUB_SHA::7}"
+          mv android/app/build/outputs/bundle/release/app-release.aab "unsigned-play-$name.aab"
+          if unzip -l "unsigned-play-$name.aab" | grep -E 'META-INF/[^/]*\.(RSA|DSA|EC)$'; then
+            echo '::error::Gradle signed the bundle by itself, with a key that is not the owner'"'"'s.'
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: test-key-*.aab
+          path: unsigned-play-*.aab
           archive: false
           if-no-files-found: error
           retention-days: 30
+
+  sign:
+    name: Sign after the owner approved
+    needs: [tests, build]
+    runs-on: ubuntu-24.04
+    environment: android-signing
+    timeout-minutes: 10
+    env:
+      NAME: ${{ needs.build.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-play-${{ needs.build.outputs.name }}.aab
+
+      - name: Sign with the owner's key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          scripts/sign-android.sh "unsigned-play-$NAME.aab" "tricrown-play-$NAME.aab"
+          sha256sum "tricrown-play-$NAME.aab"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: tricrown-play-*.aab
+          archive: false
+          if-no-files-found: error
+          retention-days: 90

@@ -12,7 +12,7 @@ import { SeatsLayout } from '../components/SeatsLayout';
 import { StartButtons } from '../components/StartButtons';
 import { NO_RECORD, isPlayUnfinished, playRecordKey, useBoardGames } from '../store/boardGames';
 import { seatsAtTable, variantAtTable } from '../store/play';
-import { isSolo, needsRoom, playersAt } from '../store/seats';
+import { isSolo, isWatched, needsRoom, playersAt } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
@@ -31,7 +31,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
   onWait,
 }) => {
   const { owns, setOwn, others: allOthers, setOther, plays, records, start } = useBoardGames();
-  const { variants, setVariant } = useBoardGames();
+  const { variants, setVariant, swapOthers } = useBoardGames();
   const [showCorner, setShowCorner] = useState(false);
   const own = owns[game.id] ?? 'you';
   const others = seatsAtTable(game, allOthers[game.id]);
@@ -56,6 +56,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
         others={others}
         canBeEmpty={game.playerCounts.includes(2)}
         onChange={(index, seat) => setOther(game.id, index, seat)}
+        onSwap={() => swapOthers(game.id)}
         onHome={onHome}
         corner={
           cornerText
@@ -70,6 +71,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
           <StartButtons
             isUnfinished={isPlayUnfinished(play)}
             isChanged={isChanged}
+            isWatching={isWatched(seats)}
             onStart={() => {
               start(game.id);
               onPlay();

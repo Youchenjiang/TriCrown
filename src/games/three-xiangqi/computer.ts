@@ -7,7 +7,7 @@
  * whichever rival hurts most, instead of one after the other: that looks twice as far ahead.
  */
 
-import type { Level, ThinkingOptions } from '../types';
+import type { Level, Style, ThinkingOptions } from '../types';
 import {
   CANNON,
   CHARIOT,
@@ -342,21 +342,34 @@ class Search {
   private readonly history: number[] = new Array(MOVE * MOVE).fill(0);
   private readonly rivals: number[];
   private readonly weight: number;
+  /** What the pieces of each side count for */
+  private readonly weights: number[];
+  /** The most that a piece can count for, next to the usual */
+  private readonly most: number;
 
   constructor(
     private readonly position: Position,
     private readonly me: number,
     private readonly settings: LevelSettings,
-    private readonly isPastDeadline: () => boolean
+    private readonly isPastDeadline: () => boolean,
+    { greed = 1, care = 1, chase = 1 }: Style = {}
   ) {
     this.rivals = position.out.flatMap((isOut, side) => (isOut || side === me ? [] : [side]));
     this.weight = this.rivals.length > 1 ? RIVAL_WEIGHT : 1;
+    const { worth } = position;
+    const richest = Math.max(...this.rivals.map(side => worth[side]));
+    this.weights = worth.map((value, side) =>
+      side === me ? care : this.weight * greed * (value === richest ? chase : 1)
+    );
+    this.most = Math.max(1, ...this.weights);
   }
 
   evaluate(): number {
     const { worth } = this.position;
-    let score = worth[this.me];
-    for (let i = 0; i < this.rivals.length; i++) score -= worth[this.rivals[i]] * this.weight;
+    let score = worth[this.me] * this.weights[this.me];
+    for (let i = 0; i < this.rivals.length; i++) {
+      score -= worth[this.rivals[i]] * this.weights[this.rivals[i]];
+    }
     return score;
   }
 
@@ -425,7 +438,7 @@ class Search {
       const target = board[move % MOVE];
       // Rivals taking each other does not hurt
       if (!isMine && OWNER[target] !== this.me) continue;
-      const most = VALUES[KIND[target]] + CAPTURE_MARGIN;
+      const most = VALUES[KIND[target]] * this.most + CAPTURE_MARGIN;
       if (isMine ? now + most <= alpha : now - most >= beta) continue;
 
       const side = OWNER[board[Math.floor(move / MOVE)]];
@@ -557,11 +570,11 @@ export function think(
   state: XiangqiState,
   me: number,
   level: Level | LevelSettings,
-  { random, isPastDeadline }: Pick<ThinkingOptions, 'random' | 'isPastDeadline'>
+  { random, isPastDeadline, style }: Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>
 ): Thought {
   const settings = typeof level === 'string' ? LEVELS[level] : level;
   const position = new Position(state);
-  const search = new Search(position, me, settings, isPastDeadline);
+  const search = new Search(position, me, settings, isPastDeadline, style);
 
   const choices = engine.legalActions(state, me).map(action => {
     const move = action.from * MOVE + action.to;

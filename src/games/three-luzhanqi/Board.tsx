@@ -390,10 +390,11 @@ const Fallen: React.FC<{ state: ArmyState; spots: Spot[]; width: number; height:
   const shown = useRef(-1);
   const count = state.clashes.length;
   // Only a clash that was just fought, not one brought back by undo or continue
+  const { last } = state;
   if (count === seen.current + 1) shown.current = count;
+  else if (count !== seen.current || !last?.met) shown.current = -1;
   seen.current = count;
 
-  const { last } = state;
   if (!last?.met || shown.current !== count) return null;
   const { met, piece, from, to } = last;
   const ghosts = [
@@ -405,6 +406,7 @@ const Fallen: React.FC<{ state: ArmyState; spots: Spot[]; width: number; height:
       {ghosts.map(ghost => (
         <Ghost
           key={`${count}-${ghost.piece}`}
+          testID={`fallen-${ghost.piece}`}
           from={spots[ghost.start]}
           to={spots[to]}
           width={width}
@@ -423,6 +425,7 @@ const Fallen: React.FC<{ state: ArmyState; spots: Spot[]; width: number; height:
 };
 
 interface GhostProps {
+  testID: string;
   from: Spot;
   to: Spot;
   width: number;
@@ -430,7 +433,7 @@ interface GhostProps {
   children: React.ReactNode;
 }
 
-const Ghost: React.FC<GhostProps> = ({ from, to, width, height, children }) => {
+const Ghost: React.FC<GhostProps> = ({ testID, from, to, width, height, children }) => {
   const progress = useRef(new Animated.Value(0)).current;
   const speed = useLatestSpeed();
   useEffect(() => {
@@ -453,6 +456,7 @@ const Ghost: React.FC<GhostProps> = ({ from, to, width, height, children }) => {
 
   return (
     <Animated.View
+      testID={testID}
       pointerEvents="none"
       style={[
         styles.piece,

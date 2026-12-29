@@ -15,6 +15,7 @@ import { useOnlineStore } from '../../src/store/onlineStore';
 import { useScores } from '../../src/store/scoreStore';
 import type { Player } from '../../src/store/seats';
 import { EndingKind, endingOf } from '../../src/ui/endings';
+import { getPlayerNames } from '../../src/ui/labels';
 import { playSound } from '../../src/ui/sounds';
 import { lastCapture } from '../helpers/lastCapture';
 import type { State } from '../helpers/secretGame';
@@ -55,7 +56,7 @@ const CASES: [EndingKind, Player[], number | null, string, string][] = [
   ['draw', ['you', 'guest', 'easy'], null, '和棋', 'draw'],
 ];
 it.each(CASES)('should be %s for %j when %j wins', (kind, seats, winner, title, sound) => {
-  const ending = endingOf(seats, winner, ['red', null, 'black']);
+  const ending = endingOf(seats, getPlayerNames(seats), winner, ['red', null, 'black']);
   expect(ending).toMatchObject({ kind, title });
   // Everybody has a colour of their own
   expect(new Set(ending.sides.map(({ color }) => color)).size).toBe(seats.length);
@@ -75,7 +76,7 @@ it('should be silent and still for whoever wants that, and go on by itself', asy
   useGameStore.setState({ sounds: false, vibrates: false });
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValueOnce(true);
   const onDone = jest.fn();
-  const ending = endingOf(['you', 'easy'], 0, ['red', 'black']);
+  const ending = endingOf(['you', 'easy'], ['你', '電腦'], 0, ['red', 'black']);
   render(<EndingScene ending={ending} onDone={onDone} />);
   await act(async () => {});
   wait(1000);
