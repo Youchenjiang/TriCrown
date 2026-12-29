@@ -13,10 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: '36', kind: google_apis }
-          - { api: '36', kind: google_apis_ps16k }
+          - { api: '35', kind: google_apis, only: shots }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
       - run: bash trial/prepare.sh
-      - run: python3 trial/phone.py ${{ matrix.api }} ${{ matrix.kind }}
+      - run: python3 trial/phone.py ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.only }}

@@ -1,6 +1,6 @@
 import subprocess, sys, time, re, os, json, base64, threading, traceback
 import xml.etree.ElementTree as ET
-api, kind = sys.argv[1:]
+api, kind = sys.argv[1:3]; only = sys.argv[3:]
 SDK = os.environ['ANDROID_HOME']; APP = 'com.youchenjiang.tricrown'
 os.environ['PATH'] = f'{SDK}/platform-tools:' + os.environ['PATH']
 os.environ['ANDROID_AVD_HOME'] = os.path.abspath('avd'); os.makedirs('avd', exist_ok=True)
@@ -125,8 +125,33 @@ def rooms():
     note(f'opens a room: guest says {guest.stage()}, turn {guest.turn()}'); picture('room-played'); print(guest.log[-5:])
     guest.end(); note(f'crashes {crashes()}'); stop()
 
+def shots():
+    """The screens for the store page, of the app itself, with a tidy status bar"""
+    note('for the store: ' + install('new.apk'))
+    adb('shell wm size 1116x1984'); adb('shell wm density 320'); adb('shell settings put global sysui_demo_allowed 1')
+    for c in ('enter', 'clock -e hhmm 1200', 'battery -e level 100 -e plugged false', 'network -e wifi show -e level 4 -e fully true', 'network -e mobile hide', 'notifications -e visible false'):
+        adb(f'shell am broadcast -a com.android.systemui.demo -e command {c}')
+    start()
+    def watch(name, seconds, *levels):
+        tap(name)
+        tap('你', need=False) or tap('你', exact=False); tap('困難', exact=False)
+        picture(f'shot-{name}-seats'); tap('看電腦下'); tap('開始玩', tries=3, need=False)
+        for _ in range(4):
+            if see('4×', tries=1): break
+            tap('速度', exact=False, tries=2, need=False)
+        for at in seconds:
+            time.sleep(at); picture(f'shot-{name}-{at}')
+        tap('選單', need=False); tap('離開', tries=2, need=False)
+    for name, seconds in (('暗棋', (40, 25)), ('象棋', (30, 25)), ('跳棋', (25, 15)), ('黑白棋', (25, 15)), ('彈棋', (20, 7, 9, 11))):
+        try: watch(name, seconds)
+        except Exception as e:
+            note(f'{name}: {e}'); picture(f'shot-{name}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
+    tap('軍棋'); tap('開始'); tap('開始玩', tries=4, need=False); tap('開戰'); time.sleep(8); picture('shot-軍棋'); tap('選單')
+    tap('彈棋'); tap('開始', tries=2, need=False) or tap('新的一局', need=False); tap('開始玩', tries=2, need=False); tap('開戰', need=False); time.sleep(8); picture('shot-彈棋'); stop()
+    start(); picture('shot-home'); stop()
+
 ok = True
-for part in ((fresh, rooms) if 'ps16k' in kind else (fresh,)):
+for part in (shots,) if only else ((fresh, rooms) if 'ps16k' in kind else (fresh,)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
