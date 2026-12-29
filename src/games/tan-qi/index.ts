@@ -12,7 +12,7 @@ import {
   State,
   countPieces,
   engine,
-  isFenced,
+  groundOf,
   isLiningUp,
   playerCountOf,
 } from './engine';
@@ -25,8 +25,7 @@ import { UNITS, ownerOf } from './units';
 const shotOf = (before: State, action: Shot): LastShot => ({
   ...action,
   spots: before.spots,
-  radius: before.radius,
-  isFenced: isFenced(before),
+  ...groundOf(before),
 });
 
 const game: GameDefinition<State, Action> = {
@@ -35,6 +34,8 @@ const game: GameDefinition<State, Action> = {
   playerCounts: [3, 2],
   // 2: everybody chooses which pieces to bring
   version: 2,
+  // 3: the soldiers are smaller
+  rulesVersion: 3,
   hasSecrets: false,
   turns: true,
 

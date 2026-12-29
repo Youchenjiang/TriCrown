@@ -11,10 +11,12 @@ import {
   countPieces,
   engine,
   isAllowed,
-  isFenced,
+  groundOf,
   isPreparing,
   playerCountOf,
 } from './engine';
+import { thinkAhead } from './ahead';
+import { judge } from './judge';
 import { FLIGHT_LENGTH, FRICTION, FULL_PULL, Shot, Spot, simulate } from './physics';
 import { BEST_TEAMS, CIRCLES, TEAMS, Team, countKind } from './places';
 import { CATAPULT, MOST_OF_A_KIND, SIZE, UNITS, ownerOf } from './units';
@@ -33,9 +35,6 @@ const SKILLS: Record<Level, Skill> = {
   hard: { tries: 400, shake: 0.014, retries: 8 },
 };
 const RETRY_SHOTS = 4;
-
-/** What a piece is worth to its side */
-const WORTH = [1.35, 1.1, 1.2, 1.3, 0.8];
 
 /** Around 0, mostly within -1 to 1 */
 const shake = (random: () => number) => (random() + random() + random() - 1.5) * 1.4;
@@ -102,49 +101,6 @@ function findShots(state: State, player: number): Shot[] {
   return shots.filter(shot => isAllowed(state, player, shot));
 }
 
-/** From 0 in the middle to 1 at the edge, rising fast at the end */
-function danger([x, y]: Spot, radius: number): number {
-  const part = Math.sqrt(x * x + y * y) / radius;
-  return part * part * part;
-}
-
-/** How good it is for a player that everybody ends there */
-function judge(
-  state: State,
-  player: number,
-  spots: (Spot | null)[],
-  { greed = 1, care = 1, chase = 1 }: Style
-): number {
-  const players = playerCountOf(state);
-  const counts = Array.from({ length: players }, (_, side) => countPieces(state, side));
-  const most = Math.max(...counts.filter((_, side) => side !== player));
-  // Behind the fence the edge is no danger yet, but it soon will be
-  const radius = Math.min(state.radius, ARENA);
-  let score = 0;
-  let own = 0;
-  const left = counts.map(() => 0);
-  spots.forEach((spot, piece) => {
-    if (!state.spots[piece]) return;
-    const side = ownerOf(piece);
-    const worth = WORTH[state.kinds[piece]];
-    if (spot) left[side] += 1;
-    const value = spot ? worth * (1 - 0.42 * danger(spot, radius)) : 0;
-    // Whoever is ahead is everybody's rival
-    const isAhead = counts[side] === most;
-    const weight =
-      side === player
-        ? care
-        : (-(0.55 + 0.09 * counts[side]) / (players - 1) ** 0.5) * greed * (isAhead ? chase : 1);
-    score += value * weight;
-    if (side === player && spot) own += 1;
-  });
-  left.forEach((count, side) => {
-    if (count === 0 && counts[side] > 0) score += side === player ? -20 : 1.5;
-  });
-  if (own > 0 && left.every((count, side) => side === player || count === 0)) score += 50;
-  return score;
-}
-
 /** Anything that is allowed, wherever there is a circle */
 function anyTeam(random: () => number): Team {
   const free = CIRCLES.map((_, circle) => circle);
@@ -173,8 +129,15 @@ export function chooseAction(
   if (isPreparing(view)) {
     return { team: chooseTeam(level, random) };
   }
+  if (level === 'hard') {
+    const best = thinkAhead(view, player, { random, isPastDeadline, style });
+    if (best) {
+      const taken = shaken(best, 0.014, random);
+      return isAllowed(view, player, taken) ? taken : best;
+    }
+  }
   const { tries, shake: amount, retries } = SKILLS[level];
-  const ground = { radius: view.radius, isFenced: isFenced(view) };
+  const ground = groundOf(view);
   const valueOf = (shot: Shot) =>
     judge(view, player, simulate(view.spots, view.kinds, shot, ground).spots, style);
 

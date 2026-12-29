@@ -21,11 +21,14 @@ export const UNITS: readonly Unit[] = [
   { word: '騎', skill: '衝得最快最遠', radius: 64, mass: 0.95, speed: 1600 },
   { word: '象', skill: '又大又重，推不太動', radius: 84, mass: 1.7, speed: 880 },
   { word: '車', skill: '飛過去，落地震開大家', radius: 68, mass: 1.1, speed: 0 },
-  { word: '卒', skill: '個子小，不容易被撞到', radius: 54, mass: 0.92, speed: 1470 },
+  { word: '卒', skill: '個子小，不容易被撞到', radius: 44, mass: 0.92, speed: 1470 },
 ];
 
 export const GENERAL = 0;
 export const CATAPULT = 3;
+export const SOLDIER = 4;
+/** How large soldiers were before they became the small ones; games from then keep it */
+export const FORMER_SOLDIER = 54;
 /** Pieces of a side */
 export const SIZE = 5;
 /** Pieces of the same kind on one side, at most */
