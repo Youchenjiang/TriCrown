@@ -321,7 +321,7 @@ describe('The master of 彈棋', () => {
       steps: [],
     };
     render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
-    const habit = /愛進攻|躲中間|穩重派|丟石頭|撿便宜/;
+    const habit = /愛進攻|躲中間|穩重派|愛飛車|撿便宜/;
     expect(screen.getAllByText(habit)).toHaveLength(1);
     expect(screen.getByTestId('player-1').props.accessibilityLabel).toMatch(habit);
   });

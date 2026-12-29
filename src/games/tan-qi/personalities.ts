@@ -21,7 +21,7 @@ export interface Personality {
   care: number;
   /** How much it dislikes being away from the middle, in pieces for being at the edge */
   home: number;
-  /** How much it likes to throw a stone, whatever comes of it */
+  /** How much it likes to send a 車 through the air, whatever comes of it */
   fling: number;
   /** How much it dislikes to touch a rival without throwing anybody out */
   peace: number;
@@ -110,10 +110,10 @@ export const PERSONALITIES: readonly Personality[] = [
       ].map(readTeam),
     },
   },
-  // Likes to shake everybody from afar: two stones, thrown whenever that is not foolish
+  // Likes to shake everybody from afar: two 車, sent flying whenever that is not foolish
   {
     id: 'distant',
-    word: '丟石頭',
+    word: '愛飛車',
     favourite: CATAPULT,
     ...PLAIN,
     fling: 0.6,
