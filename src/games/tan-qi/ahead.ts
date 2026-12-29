@@ -19,7 +19,7 @@ const OWN_AIMS: Aims = {
 const LATER_AIMS: Aims = { sides: [0, -0.45, 0.45], pulls: [1], drops: [130] };
 
 /** Shots tried out, and how many of them it thinks on about */
-const TRIES = 90;
+const TRIES = 50;
 const FAVOURITES = 8;
 /** Times it thinks on about them, each time with another small mistake of the hand... */
 const ROUNDS = 4;
@@ -104,23 +104,23 @@ export function thinkAhead(
   const byValue = (a: Favourite, b: Favourite) => valueOf(b) - valueOf(a);
   let favourites = tried.sort(byValue).slice(0, FAVOURITES);
 
-  for (let round = 0; round < ROUNDS; round++) {
-    // A thought that was cut short says too little: only whole rounds count
-    const values: number[] = [];
-    for (const { shot, after } of favourites) {
-      if (isPastDeadline()) return favourites[0].shot;
+  for (let round = 0; round < ROUNDS && !isPastDeadline(); round++) {
+    const thought: Favourite[] = [];
+    for (const { shot, after, sum, times } of favourites) {
+      if (thought.length > 0 && isPastDeadline()) break;
       const missed = shaken(shot, 1.5 * hand, random);
       const isExact = round === 0 || !isAllowed(state, player, missed);
-      values.push(thinkOn(isExact ? after : engine.apply(state, player, missed)));
+      const value = thinkOn(isExact ? after : engine.apply(state, player, missed));
+      // What it looked like at once says little next to that
+      thought.push({
+        shot,
+        after,
+        sum: round === 0 ? value : sum + value,
+        times: round === 0 ? 1 : times + 1,
+      });
     }
-    favourites = favourites
-      .map((one, i) =>
-        round === 0
-          ? { ...one, sum: values[i] }
-          : { ...one, sum: one.sum + values[i], times: one.times + 1 }
-      )
-      .sort(byValue)
-      .slice(0, Math.max(2, Math.ceil(favourites.length * KEPT)));
+    const most = Math.max(2, Math.ceil(favourites.length * KEPT));
+    favourites = thought.sort(byValue).slice(0, most);
   }
   return favourites[0].shot;
 }
