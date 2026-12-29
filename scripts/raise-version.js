@@ -1,16 +1,18 @@
 /**
- * Raises the version everywhere at once, with what is new in it for the people who play:
+ * Raises the version everywhere at once, with what is new in it for the people who play. The owner
+ * of the project agrees to every number first, so it takes two steps:
  *
- *   node scripts/raise-version.js last
+ *   node scripts/raise-version.js last    says which number that would be, and changes nothing
+ *   node scripts/raise-version.js 1.9.2   changes it, once the owner agreed to this number
  *
  *   first   the whole app changes; only when its owner says so
  *   middle  one more game, or one more way to play, or phones that play together all have to update
  *   last    everything else: what is there already gets better, looks, colours, controls, how strong
  *           the computers are, and fixes
- *   1.8.1   exactly this one, to go back behind a number that only the web version ever had
  *
  * The rule is in docs/DEVELOPMENT.md. A number that has been published is never used again:
- * the ones in CHANGELOG.md are passed over.
+ * the ones in CHANGELOG.md are passed over. The number that is agreed to may also go back behind
+ * one that only the web version ever had.
  *
  * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to four lines. It is
  * shown in the settings and on the release page.
@@ -51,14 +53,24 @@ function listUnder(changelog, heading) {
   return list;
 }
 
-function raiseVersion(root, place, today) {
+const readVersion = root =>
+  JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version;
+const readChangelog = root => fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+
+/** The number for the owner to agree to. Changes nothing. */
+function propose(root, place) {
+  const changelog = readChangelog(root);
+  return raise(readVersion(root), place, number => changelog.includes(`\n## ${number} - `));
+}
+
+function raiseVersion(root, number, today) {
+  if (!EXACT.test(number)) throw new Error('Say the number that the owner agreed to, like 1.2.3');
+  const version = propose(root, number);
   const file = name => path.join(root, name);
   const read = name => JSON.parse(fs.readFileSync(file(name), 'utf8'));
   const write = (name, data) => fs.writeFileSync(file(name), `${JSON.stringify(data, null, 2)}\n`);
 
-  const changelog = fs.readFileSync(file('CHANGELOG.md'), 'utf8');
-  const isUsed = number => changelog.includes(`\n## ${number} - `);
-  const version = raise(read('version.json').version, place, isUsed);
+  const changelog = readChangelog(root);
   const heading = '## Unreleased\n';
   if (!changelog.includes(heading)) throw new Error('No "Unreleased" part in CHANGELOG.md');
   const news = listUnder(changelog, heading);
@@ -78,9 +90,18 @@ function raiseVersion(root, place, today) {
   return version;
 }
 
-module.exports = { raise, raiseVersion };
+module.exports = { propose, raise, raiseVersion };
 
 if (require.main === module) {
-  const today = new Date().toISOString().slice(0, 10);
-  console.log(raiseVersion(path.join(__dirname, '..'), process.argv[2], today));
+  const root = path.join(__dirname, '..');
+  const said = process.argv[2];
+  if (EXACT.test(said)) {
+    console.log(raiseVersion(root, said, new Date().toISOString().slice(0, 10)));
+  } else {
+    const number = propose(root, said);
+    console.log(`${readVersion(root)} -> ${number}. Nothing is changed yet.`);
+    console.log(
+      `Ask the owner first, with the reason. Then: node scripts/raise-version.js ${number}`
+    );
+  }
 }
