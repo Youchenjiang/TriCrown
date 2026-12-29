@@ -5,7 +5,7 @@
 
 import { create } from 'zustand';
 import { AnyGame, BOARD_GAMES, findGame } from '../games';
-import type { Level } from '../games/types';
+import type { AnyLevel, Style } from '../games/types';
 import {
   PastPlay,
   Play,
@@ -25,7 +25,7 @@ import {
 } from './play';
 import { playOut } from './playOut';
 import {
-  LEVELS,
+  ALL_LEVELS,
   Player,
   Seat,
   computersIn,
@@ -54,7 +54,7 @@ export const PAST_PLAYS_LIMIT = 20;
 /** Kept apart for every game, number of players and mix of levels */
 export function playRecordKey(gameId: string, others: Seat[]): string {
   const computers = computersIn(others);
-  return `${gameId}:${computers.length + 1}:${LEVELS.filter(l => computers.includes(l)).join('+')}`;
+  return `${gameId}:${computers.length + 1}:${ALL_LEVELS.filter(l => computers.includes(l)).join('+')}`;
 }
 
 const SHARED_KEY = '@tricrown:games';
@@ -142,17 +142,26 @@ function think(
   game: AnyGame,
   play: Play,
   player: number,
-  level: Level,
-  limitMs = THINKING_LIMIT_MS
+  level: AnyLevel,
+  limitMs = THINKING_LIMIT_MS,
+  style?: Style
 ): unknown {
   const deadline = Date.now() + limitMs;
   const view = (state: unknown) => game.engine.viewFor(state, player);
-  return game.chooseAction(view(play.state), player, level, {
+  const known = level === 'master' && !game.hasMaster ? 'hard' : level;
+  return game.chooseAction(view(play.state), player, known, {
     random: Math.random,
     isPastDeadline: () => Date.now() > deadline,
     recent: play.steps.slice(-RECENT_POSITIONS).map(({ before }) => view(before)),
+    ...(style && { style }),
   });
 }
+
+/** The strongest there is, without a liking of its own, for whoever asks for help */
+const advise = (game: AnyGame, play: Play, player: number): unknown => {
+  const level = game.hasMaster ? 'master' : 'hard';
+  return think(game, play, player, level, THINKING_LIMIT_MS, {});
+};
 
 /** What comes after an action. Throws when it is not legal. */
 const after = ({ engine }: AnyGame, play: Play, player: number, action: unknown): Play => ({
@@ -165,7 +174,7 @@ const after = ({ engine }: AnyGame, play: Play, player: number, action: unknown)
 function playNext(game: AnyGame, play: Play, thinkingMs: number): Play | null {
   const player = game.engine.result(play.state) ? null : findComputerToAct(game, play);
   if (player === null) return null;
-  const level = play.seats[player] as Level;
+  const level = play.seats[player] as AnyLevel;
   return after(game, play, player, think(game, play, player, level, thinkingMs));
 }
 
@@ -409,7 +418,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     suggest: gameId =>
       withPlay(gameId, (game, play) => {
         const player = findPersonToAct(game, play);
-        if (player !== null) set({ suggestion: think(game, play, player, 'hard') });
+        if (player !== null) set({ suggestion: advise(game, play, player) });
       }),
 
     undo: gameId =>

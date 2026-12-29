@@ -9,6 +9,8 @@ import type React from 'react';
 import type { FactionColor } from '../core/types';
 
 export type Level = 'easy' | 'normal' | 'hard';
+/** The master only sits at the tables of games that say `hasMaster` */
+export type AnyLevel = Level | 'master';
 /** The three colours of the app; two-player games may use any two */
 export type SideColor = FactionColor;
 
@@ -71,6 +73,10 @@ export interface ThinkingOptions {
   isPastDeadline: () => boolean;
   /** Earlier views, newest last, for not repeating positions */
   recent: unknown[];
+  /**
+   * How much of each habit. Computers of some games also have a personality of their own; it stays
+   * out of it when there is any style, even an empty one, as for whoever asks for a hint.
+   */
   style?: Style;
 }
 
@@ -189,8 +195,10 @@ export interface GameDefinition<S = unknown, A = unknown> {
   turns?: boolean;
 
   engine: GameEngine<S, A>;
+  /** Whether there is a computer above the hard one */
+  hasMaster?: boolean;
   /** Gets only `viewFor(state, player)`, so a computer cannot peek. */
-  chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
+  chooseAction(view: S, player: number, level: AnyLevel, options: ThinkingOptions): A;
 
   describePlayer(state: S, player: number): PlayerCard;
   /**

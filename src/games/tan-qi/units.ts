@@ -25,6 +25,8 @@ export const UNITS: readonly Unit[] = [
 ];
 
 export const GENERAL = 0;
+export const RIDER = 1;
+export const ELEPHANT = 2;
 export const CATAPULT = 3;
 export const SOLDIER = 4;
 /** How large soldiers were before they became the small ones; games from then keep it */

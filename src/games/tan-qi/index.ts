@@ -41,6 +41,7 @@ const game: GameDefinition<State, Action> = {
 
   engine,
   chooseAction,
+  hasMaster: true,
 
   describePlayer: (state, player) => ({
     color: sidesOf(playerCountOf(state))[player],

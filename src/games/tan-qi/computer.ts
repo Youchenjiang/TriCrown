@@ -1,15 +1,17 @@
 /**
  * The computer tries shots out before it takes one, as a person does in their head, and its hand
- * is not quite steady: the easier the level, the more it shakes and the less it tries. Only the
- * hard one also thinks of what the others will answer.
+ * is not quite steady: the easier the level, the more it shakes and the less it tries. The hard
+ * one also thinks of what the others will answer, and the master knows where that leads.
  */
 
-import type { Level, ThinkingOptions } from '../types';
+import type { AnyLevel, ThinkingOptions } from '../types';
 import { thinkAhead } from './ahead';
 import { Action, State, engine, groundOf, isAllowed, isPreparing, playerCountOf } from './engine';
 import { judge } from './judge';
+import { thinkAsMaster } from './master';
+import { PERSONALITIES, personalityOf } from './personalities';
 import { FLIGHT_LENGTH, FRICTION, FULL_PULL, Shot, simulate } from './physics';
-import { BEST_TEAMS, CIRCLES, TEAMS, Team, countKind, mirror } from './places';
+import { CIRCLES, TEAMS, Team, countKind, mirror } from './places';
 import { shaken, toShot } from './shots';
 import { CATAPULT, MOST_OF_A_KIND, SIZE, UNITS, ownerOf } from './units';
 
@@ -19,10 +21,11 @@ interface Skill {
   /** How far off the way and the strength usually are, as a part */
   hand: number;
 }
-const SKILLS: Record<Level, Skill> = {
+const SKILLS: Record<AnyLevel, Skill> = {
   easy: { tries: 4, hand: 0.2 },
   normal: { tries: 20, hand: 0.08 },
   hard: { tries: 20, hand: 0.014 },
+  master: { tries: 20, hand: 0.008 },
 };
 
 /** Shots worth a thought: at every rival from several sides, and back towards the middle */
@@ -86,15 +89,16 @@ function anyTeam(random: () => number): Team {
   return team;
 }
 
-/** The easy one takes what comes, the others know what goes well together */
-function chooseTeam(level: Level, playerCount: number, random: () => number): Team {
+/**
+ * The easy one takes what comes, the normal one knows what goes well together, and the others
+ * bring what goes with a personality, which they have from then on
+ */
+function chooseTeam(level: AnyLevel, playerCount: number, random: () => number): Team {
   if (level === 'easy') return anyTeam(random);
-  const known = level === 'hard' ? BEST_TEAMS[playerCount] : TEAMS;
-  const team: Team = known[Math.floor(random() * known.length)].map(([circle, kind]) => [
-    circle,
-    kind,
-  ]);
-  return level === 'hard' && random() < 0.5 ? mirror(team) : team;
+  const one = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
+  if (level === 'normal') return one(TEAMS).map(([circle, kind]) => [circle, kind]);
+  const team = one(one(PERSONALITIES).teams[playerCount]);
+  return random() < 0.5 ? mirror(team) : team.map(([circle, kind]) => [circle, kind]);
 }
 
 /** Tries a few shots out, whichever come to mind, and takes the best one */
@@ -124,7 +128,7 @@ function chooseShot(
 export function chooseAction(
   view: State,
   player: number,
-  level: Level,
+  level: AnyLevel,
   options: ThinkingOptions
 ): Action {
   const { random } = options;
@@ -132,9 +136,10 @@ export function chooseAction(
     return { team: chooseTeam(level, playerCountOf(view), random) };
   }
   const { tries, hand } = SKILLS[level];
+  const think = level === 'master' ? thinkAsMaster : level === 'hard' ? thinkAhead : null;
+  const personality = options.style ? null : personalityOf(view, player);
   const best =
-    (level === 'hard' ? thinkAhead(view, player, hand, options) : null) ??
-    chooseShot(view, player, tries, options);
+    think?.(view, player, hand, personality, options) ?? chooseShot(view, player, tries, options);
   const taken = shaken(best, hand, random);
   return isAllowed(view, player, taken) ? taken : best;
 }

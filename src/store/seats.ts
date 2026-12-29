@@ -2,7 +2,7 @@
  * Who sits where: the person holding the phone, and whoever they play with
  */
 
-import type { ComputerLevel } from '../core/ComputerPlayer';
+import type { AnyLevel, Level } from '../games/types';
 
 /** Everyone who can take part. A computer is written as its level. */
 export type Player =
@@ -11,11 +11,11 @@ export type Player =
   | 'friend'
   /** Plays on another phone */
   | 'guest'
-  | ComputerLevel;
+  | AnyLevel;
 export type Seat = Player | 'empty';
 
 /** The near seat: whoever holds the phone, or a computer while they only watch */
-export type OwnSeat = 'you' | ComputerLevel;
+export type OwnSeat = 'you' | AnyLevel;
 
 /** Everybody in the order they play, starting with the near seat */
 export const playersAt = (others: Seat[], own: OwnSeat = 'you'): Player[] => [
@@ -23,10 +23,12 @@ export const playersAt = (others: Seat[], own: OwnSeat = 'you'): Player[] => [
   ...others.filter((seat): seat is Player => seat !== 'empty'),
 ];
 
-export const LEVELS: ComputerLevel[] = ['easy', 'normal', 'hard'];
+/** What every game has */
+export const LEVELS: Level[] = ['easy', 'normal', 'hard'];
+export const ALL_LEVELS: AnyLevel[] = [...LEVELS, 'master'];
 
-export const isComputer = (seat: Seat): seat is ComputerLevel => (LEVELS as Seat[]).includes(seat);
-export const computersIn = (seats: Seat[]): ComputerLevel[] => seats.filter(isComputer);
+export const isComputer = (seat: Seat): seat is AnyLevel => (ALL_LEVELS as Seat[]).includes(seat);
+export const computersIn = (seats: Seat[]): AnyLevel[] => seats.filter(isComputer);
 
 /** Whether somebody holding this phone plays for that seat */
 export const playsHere = (seat: Seat): boolean => seat === 'you' || seat === 'friend';
@@ -59,7 +61,7 @@ export const needsRoom = (seats: Seat[]): boolean => seats.includes('guest');
 /** Two computers can go for the same person */
 export const canTeamUp = (seats: Seat[]): boolean => computersIn(seats).length === 2;
 
-const SEATS: unknown[] = ['you', 'friend', 'guest', 'empty', ...LEVELS];
+const SEATS: unknown[] = ['you', 'friend', 'guest', 'empty', ...ALL_LEVELS];
 
 /** Players of a stored game, or null. Older games say who is a person, and one level for all. */
 export function readPlayers(seats: unknown, level: unknown): Player[] | null {
@@ -73,7 +75,7 @@ export function readPlayers(seats: unknown, level: unknown): Player[] | null {
 
 /** The near seat from the settings, which older versions do not have */
 export const readOwn = (own: unknown, others: Seat[]): OwnSeat =>
-  LEVELS.find(
+  ALL_LEVELS.find(
     level => level === own && others.every(seat => seat === 'empty' || isComputer(seat))
   ) ?? 'you';
 

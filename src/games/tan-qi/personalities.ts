@@ -1,0 +1,131 @@
+/**
+ * The stronger computers are not all the same: with every game each of them has another
+ * personality. It shows in what they bring and in what they like to do, and it is no secret: the
+ * first piece a computer lines up is its favourite, so nothing has to be kept in the state.
+ */
+
+import type { State } from './engine';
+import { Team } from './places';
+import { ELEPHANT, GENERAL, RIDER, SIZE, UNITS, ownerOf } from './units';
+
+export interface Personality {
+  id: 'bold' | 'central' | 'steady';
+  /** The kind it lines up first */
+  favourite: number;
+  /** By number of players */
+  teams: Record<number, readonly Team[]>;
+  /** What more it is worth to push a rival off, and to keep an own piece, in pieces */
+  greed: number;
+  care: number;
+  /** How much it dislikes being away from the middle, in pieces for being at the edge */
+  home: number;
+}
+
+/** Circles and what stands on them, the favourite first */
+const readTeam = (text: string): Team =>
+  text.split(' ').map(place => {
+    const word = place.slice(-1);
+    return [parseInt(place, 10), UNITS.findIndex(unit => unit.word === word)];
+  });
+
+export const PERSONALITIES: readonly Personality[] = [
+  // Likes to attack: riders to rush out, and nothing better than to push somebody off
+  {
+    id: 'bold',
+    favourite: RIDER,
+    greed: 1,
+    care: 0,
+    home: 0,
+    teams: {
+      2: [
+        '3騎 6騎 0將 1車 9車',
+        '3騎 6騎 1將 2車 4車',
+        '4騎 5騎 0車 6將 9車',
+        '3騎 4騎 1車 2車 6將',
+        '5騎 6騎 1將 3車 7車',
+      ].map(readTeam),
+      3: [
+        '6騎 10騎 0象 1象 2車',
+        '5騎 9騎 1象 2象 6卒',
+        '0騎 7騎 1象 2象 9卒',
+        '5騎 8騎 0象 1象 6將',
+        '9騎 10騎 0車 1象 6車',
+      ].map(readTeam),
+    },
+  },
+  // Likes to hide: lines up near the middle, and goes back there
+  {
+    id: 'central',
+    favourite: GENERAL,
+    greed: 0,
+    care: 0.1,
+    home: 4,
+    teams: {
+      2: [
+        '0將 1車 4騎 5騎 9車',
+        '1將 0車 4騎 5車 9騎',
+        '1將 0騎 2騎 4車 5車',
+        '0將 1車 2騎 4車 9騎',
+        '2將 0騎 1騎 4車 9車',
+      ].map(readTeam),
+      3: [
+        '0將 9將 1象 2象 5車',
+        '1將 0象 2象 4車 9車',
+        '1將 9將 0象 2車 4象',
+        '0將 1象 2車 4車 9卒',
+        '5將 0車 1象 2象 9車',
+      ].map(readTeam),
+    },
+  },
+  // Likes it safe: heavy pieces that are hard to move, and none given away
+  {
+    id: 'steady',
+    favourite: ELEPHANT,
+    greed: 0,
+    care: 0.5,
+    home: 0,
+    teams: {
+      2: [
+        '5象 1車 2車 4騎 6騎',
+        '3象 5騎 6騎 7車 9車',
+        '6象 0車 1車 2騎 4騎',
+        '6象 0車 2車 3騎 9騎',
+        '10象 0騎 4車 6騎 9車',
+      ].map(readTeam),
+      3: [
+        '0象 1象 2將 3將 7車',
+        '0象 1象 3騎 8騎 9卒',
+        '0象 1象 3卒 4騎 10騎',
+        '2象 4象 0車 1將 6將',
+        '1象 2象 3車 5車 9騎',
+      ].map(readTeam),
+    },
+  },
+];
+
+/** Of a computer, by what it brought; null when it took over from somebody without any */
+export function personalityOf({ kinds }: State, player: number): Personality | null {
+  return PERSONALITIES.find(({ favourite }) => favourite === kinds[player * SIZE]) ?? null;
+}
+
+/** What it likes about a position that came of its shot, in pieces, apart from what is wise */
+export function likingOf(
+  { greed, care, home }: Personality,
+  before: State,
+  after: State,
+  player: number
+): number {
+  let liking = 0;
+  let away = 0;
+  let own = 0;
+  after.spots.forEach((spot, piece) => {
+    const isOwn = ownerOf(piece) === player;
+    if (!spot) {
+      if (before.spots[piece]) liking += isOwn ? -care : greed;
+    } else if (isOwn) {
+      away += Math.sqrt(spot[0] * spot[0] + spot[1] * spot[1]) / after.radius;
+      own += 1;
+    }
+  });
+  return liking - (own > 0 ? (home * away) / own : 0);
+}
