@@ -97,7 +97,7 @@ function playBeforeOut(id: string, start: () => unknown) {
       const next = engine.apply(state, player, action);
       if (engine.isOut(next, 0)) {
         const isNearlyOver =
-          id === 'tan-qi' && [1, 2].some(side => countPieces(next as State, side) < 3);
+          id === 'tan-qi' && [1, 2].some(side => countPieces(next as State, side) < 2);
         if (engine.result(next) || isNearlyOver) break;
         return { state, player, action };
       }
