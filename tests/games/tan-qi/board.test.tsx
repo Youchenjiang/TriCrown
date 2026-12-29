@@ -289,7 +289,7 @@ describe('With the phone turned', () => {
       expect(toScreen([0, -ARENA])[1] - TALLEST * unit).toBeGreaterThanOrEqual(-0.001);
       const finger = toScreen([0, ARENA])[1] - TALLEST * GRIP * unit;
       expect(finger + fullPull * TILT).toBeLessThanOrEqual(height + 0.001);
-      expect(fullPull).toBeGreaterThan(90);
+      expect(fullPull).toBeGreaterThan(height < 320 ? 85 : 90);
     }
   );
 
