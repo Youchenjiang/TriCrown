@@ -89,7 +89,8 @@ npm run build:web   # 產生 dist/
 合併到 `main` 後，`.github/workflows/deploy-web.yml` 會同時跑測試和產生網頁，兩邊都過了才更新 GitHub Pages。自己複製一份專案時，要先在 Settings > Pages 把 Source 改成 GitHub Actions。
 
 - 只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`。
-- 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。
+- 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。「我來下」走的是聯機那條路：自訂電腦坐在別支手機的位子，只看得到那支手機看得到的。
+- 滑桿是 `ThinkingOptions.style`，每種棋的 `computer.ts` 自己決定怎麼用；全部是 1 時，走法必須跟原本一樣（`tests/bots/character.test.ts`）。
 - 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方。
 - 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框。
 
@@ -100,14 +101,14 @@ npm run build:web   # 產生 dist/
 看「玩家多了什麼」：
 
 - **第一碼（2.0.0）**：整個 App 大改，像換一套玩法架構，由專案的擁有者決定才升。
-- **中間（1.8.0）**：多一種棋，或多一種玩的方式，像遠端聯機。一起玩的手機都要更新才能連時，也升這碼。
-- **最後（1.7.2）**：其他都算，像畫面、顏色、操作、電腦強弱和修正。
+- **中間（1.8.0）**：多一種全新的棋或玩法，像遠端聯機。一起玩的手機都要更新才能連時，也升這碼。
+- **最後（1.7.2）**：其他都算。改良已經有的功能只升這碼，就算多了新的用法，像自訂電腦的調整。畫面、顏色、操作、電腦強弱和修正也是。
 
-一次只升一碼，後面歸零，公開過的號碼不重複用。像彈棋橫放只是換個看法，所以算最後一碼。
+一次只升一碼，後面歸零，公開過的號碼不重複用，升版本號的指令會自動跳過。號碼升太多時，只有還沒出過安裝檔才能退回，像 1.9.0 只上過網頁，所以接著用 1.8.1；Android 不能從大的號碼裝回小的。像彈棋橫放只是換個看法，所以算最後一碼。
 
 ### 發布
 
-- App 的版本號在 `version.json`，用 `node scripts/raise-version.js` 升，更新內容寫在 [CHANGELOG.md](../CHANGELOG.md)。
+- App 的版本號在 `version.json`，用 `node scripts/raise-version.js` 升（`last`、`middle`、`first`，或直接給號碼），更新內容寫在 [CHANGELOG.md](../CHANGELOG.md)。
 - 打包 APK、試編和放到 Releases 的方法在 [android-build/README.md](../android-build/README.md)。每次公開都要由專案的擁有者同意。
 - 接下來的規劃在 [specs/ROADMAP.md](../specs/ROADMAP.md)。
 

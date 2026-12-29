@@ -5,9 +5,12 @@
  *
  *   first   the whole app changes; only when its owner says so
  *   middle  one more game, or one more way to play, or phones that play together all have to update
- *   last    everything else: looks, colours, controls, how strong the computers are, and fixes
+ *   last    everything else: what is there already gets better, looks, colours, controls, how strong
+ *           the computers are, and fixes
+ *   1.8.1   exactly this one, to go back behind a number that only the web version ever had
  *
- * The rule is in docs/DEVELOPMENT.md. A number that has been published is never used again.
+ * The rule is in docs/DEVELOPMENT.md. A number that has been published is never used again:
+ * the ones in CHANGELOG.md are passed over.
  *
  * What is new is the list at the top of "Unreleased" in CHANGELOG.md, one to four lines. It is
  * shown in the settings and on the release page.
@@ -19,14 +22,22 @@ const path = require('path');
 const PLACES = ['first', 'middle', 'last'];
 const MAX_LINE = 30;
 
-function raise(version, place) {
+const EXACT = /^\d+\.\d+\.\d+$/;
+
+/** `used` says whether a number has been published before */
+function raise(version, place, used = () => false) {
+  if (EXACT.test(place)) {
+    if (used(place)) throw new Error(`${place} has been published before`);
+    return place;
+  }
   const parts = version.split('.').map(Number);
   const index = PLACES.indexOf(place);
-  if (index < 0) throw new Error(`Say which number: ${PLACES.join(', ')}`);
+  if (index < 0) throw new Error(`Say which number: ${PLACES.join(', ')}, or 1.2.3`);
   const raised = parts.map((part, i) => (i < index ? part : i === index ? part + 1 : 0));
   // Two digits each in Android's own number
   if (raised.slice(1).some(part => part > 99)) throw new Error(`No room for ${raised.join('.')}`);
-  return raised.join('.');
+  const next = raised.join('.');
+  return used(next) ? raise(next, place, used) : next;
 }
 
 /** The list right under a heading, without what comes after it */
@@ -45,8 +56,9 @@ function raiseVersion(root, place, today) {
   const read = name => JSON.parse(fs.readFileSync(file(name), 'utf8'));
   const write = (name, data) => fs.writeFileSync(file(name), `${JSON.stringify(data, null, 2)}\n`);
 
-  const version = raise(read('version.json').version, place);
   const changelog = fs.readFileSync(file('CHANGELOG.md'), 'utf8');
+  const isUsed = number => changelog.includes(`\n## ${number} - `);
+  const version = raise(read('version.json').version, place, isUsed);
   const heading = '## Unreleased\n';
   if (!changelog.includes(heading)) throw new Error('No "Unreleased" part in CHANGELOG.md');
   const news = listUnder(changelog, heading);

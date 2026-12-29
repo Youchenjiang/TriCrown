@@ -3,7 +3,7 @@
  * is not quite steady: the easier the level, the more it shakes and the less it tries.
  */
 
-import type { Level, ThinkingOptions } from '../types';
+import type { Level, Style, ThinkingOptions } from '../types';
 import {
   ARENA,
   Action,
@@ -109,9 +109,15 @@ function danger([x, y]: Spot, radius: number): number {
 }
 
 /** How good it is for a player that everybody ends there */
-function judge(state: State, player: number, spots: (Spot | null)[]): number {
+function judge(
+  state: State,
+  player: number,
+  spots: (Spot | null)[],
+  { greed = 1, care = 1, chase = 1 }: Style
+): number {
   const players = playerCountOf(state);
   const counts = Array.from({ length: players }, (_, side) => countPieces(state, side));
+  const most = Math.max(...counts.filter((_, side) => side !== player));
   // Behind the fence the edge is no danger yet, but it soon will be
   const radius = Math.min(state.radius, ARENA);
   let score = 0;
@@ -124,7 +130,11 @@ function judge(state: State, player: number, spots: (Spot | null)[]): number {
     if (spot) left[side] += 1;
     const value = spot ? worth * (1 - 0.42 * danger(spot, radius)) : 0;
     // Whoever is ahead is everybody's rival
-    const weight = side === player ? 1 : -(0.55 + 0.09 * counts[side]) / (players - 1) ** 0.5;
+    const isAhead = counts[side] === most;
+    const weight =
+      side === player
+        ? care
+        : (-(0.55 + 0.09 * counts[side]) / (players - 1) ** 0.5) * greed * (isAhead ? chase : 1);
     score += value * weight;
     if (side === player && spot) own += 1;
   });
@@ -158,7 +168,7 @@ export function chooseAction(
   view: State,
   player: number,
   level: Level,
-  { random, isPastDeadline }: ThinkingOptions
+  { random, isPastDeadline, style = {} }: ThinkingOptions
 ): Action {
   if (isPreparing(view)) {
     return { team: chooseTeam(level, random) };
@@ -166,7 +176,7 @@ export function chooseAction(
   const { tries, shake: amount, retries } = SKILLS[level];
   const ground = { radius: view.radius, isFenced: isFenced(view) };
   const valueOf = (shot: Shot) =>
-    judge(view, player, simulate(view.spots, view.kinds, shot, ground).spots);
+    judge(view, player, simulate(view.spots, view.kinds, shot, ground).spots, style);
 
   const found = findShots(view, player);
   const shots = found.length > 0 ? found : (engine.legalActions(view, player) as Shot[]);

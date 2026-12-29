@@ -95,9 +95,24 @@ interface OnlineState {
    */
   letComputerPlay: () => void;
   leave: () => void;
+  /**
+   * The same without other phones: the guests at the table are programs on this device. The
+   * person changes seats with them from game to game.
+   */
+  playWith: (gameId: string, table: Player[], guests: Guests, variant?: string) => void;
 }
 
-type Situation = Omit<OnlineState, 'open' | 'join' | 'again' | 'letComputerPlay' | 'leave'>;
+/** Whoever plays for the guests */
+export interface Guests {
+  /** A game began or went on. Answers go to `playFor`. */
+  onChange: (game: RoomGame) => void;
+  leave: () => void;
+}
+
+type Situation = Omit<
+  OnlineState,
+  'open' | 'join' | 'again' | 'letComputerPlay' | 'leave' | 'playWith'
+>;
 const LOBBY: Situation = {
   stage: 'lobby',
   isHost: false,
@@ -425,6 +440,48 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const joined = room;
       hangUp = joined.leave;
       askAgain = () => send({ kind: 'again', game });
+    },
+
+    playWith: (gameId, table, guests, variant) => {
+      goTo({ isHost: true, gameId });
+      const roomGame = findRoomGame(gameId);
+      if (!roomGame) return;
+      played = roomGame;
+      let beginner = Math.floor(Math.random() * table.length);
+      /** Of each player of the game being played: their place at the table */
+      let places: number[] = [];
+      let score: Tally[] | null = null;
+      const stopWatching = roomGame.watch(isStep => {
+        const look = roomGame.look();
+        if (!isStep && look?.isEnded) {
+          const byPlace = [...look.outcomes];
+          look.outcomes.forEach((outcome, player) => (byPlace[places[player]] = outcome));
+          score = addOutcomes(score, byPlace);
+          useScores.getState().setRoom(places.map(place => score![place]));
+        }
+        guests.onChange(roomGame);
+      });
+      const startGame = () => {
+        const around = table.map((_, place) => place);
+        places = roomGame.startsWithFirst ? around.map(i => (i + beginner) % table.length) : around;
+        useScores.getState().setRoom(score && places.map(place => score![place]));
+        set({ seats: table.map(() => 'here' as const), phones: places, wantsAgain: false });
+        roomGame.start(
+          places.map(place => table[place]),
+          beginner,
+          variant
+        );
+        beginner = (beginner + 1) % table.length;
+        set({ stage: 'playing' });
+      };
+      askAgain = () => {
+        if (roomGame.look()?.isEnded) startGame();
+      };
+      hangUp = () => {
+        stopWatching();
+        guests.leave();
+      };
+      startGame();
     },
 
     again: () => {

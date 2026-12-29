@@ -1,14 +1,19 @@
 /**
- * A computer with a character of its own: a few habits, each from 0 to 10, and no programming
+ * A computer with a character of its own: the brain of one of the levels, and a few habits, each
+ * from 0 to 10
  * Pure TypeScript - NO React dependencies
  */
 
-import type { OpenMap, OpenMove, OpenPiece, OpenTurn } from './format';
-import type { OpenGame } from './openGame';
-import { createLookingTurn } from './referee';
+import type { Level, Style, Trait } from '../games/types';
 
-export type Trait = 'greed' | 'care' | 'chase' | 'curious' | 'rush' | 'together';
+export type { Trait };
 export type Character = Partial<Record<Trait, number>>;
+
+/** Which level it thinks like, and what else it is like */
+export interface Habits {
+  level: Level;
+  character: Character;
+}
 
 export const MOST = 10;
 /** Where every slider begins */
@@ -37,142 +42,60 @@ const TRAITS: Record<string, Trait[]> = {
   classic: ['greed', 'care', 'curious'],
   'three-checkers': ['rush', 'together'],
   'three-reversi': ['greed', 'care'],
-  'three-luzhanqi': ['greed', 'chase'],
+  'three-luzhanqi': ['greed', 'care', 'chase'],
   'tan-qi': ['greed', 'care', 'chase'],
   'three-xiangqi': ['greed', 'care', 'chase'],
 };
 export const traitsOf = (gameId: string): Trait[] => TRAITS[gameId] ?? ['greed', 'care'];
 
-const WORTH: Record<string, Record<string, number>> = {
-  'three-kingdoms': { King: 9, Rook: 9, Cannon: 7, Horse: 6, Minister: 4, Guard: 4, Pawn: 3 },
-  'three-xiangqi': { Chariot: 9, Cannon: 5, Horse: 4, Elephant: 2, Guard: 2, Soldier: 1.5 },
-  classic: { King: 12, Guard: 9, Minister: 6, Rook: 4, Horse: 3, Cannon: 6, Pawn: 2 },
-};
-const worthOf = (game: string, piece: OpenPiece | undefined) =>
-  piece ? (WORTH[game]?.[piece.kind] ?? 5) : 0;
+/** What all habits of a game come to together: more of one is always less of the others */
+export const pointsOf = (gameId: string): number => traitsOf(gameId).length * USUAL;
 
-/** The rival with the most of what is counted at the end, unless several share first place */
-function findLeader({ sides, you }: OpenTurn): number | null {
-  const rivals = sides
-    .map(({ score, pieces, isOut }, player) => ({ player, isOut, value: score * 100 + pieces }))
-    .filter(({ player, isOut }) => player !== you && !isOut)
-    .sort((a, b) => b.value - a.value);
-  if (rivals.length === 0 || rivals[0].value === rivals[1]?.value) return null;
-  return rivals[0].player;
-}
-
-type Cells = OpenTurn['cells'];
-
-/**
- * What stands to be lost and won on a board, going by who could take what if it were their turn.
- * Only the largest loss counts in full: the rest can still be moved away.
- */
-function weigh(game: OpenGame, view: unknown, cells: Cells, you: number, leader: number | null) {
-  const lost: Record<number, number> = {};
-  const won: Record<number, number> = {};
-  const threats = game.threats?.(view) ?? [];
-  const isGuarded = (cell: number) => threats.some(({ to }) => to === cell);
-  for (const { from, to } of threats) {
-    const [attacker, target] = [cells[from]!, cells[to]!];
-    if (target.owner === you) lost[to] = worthOf(game.id, target);
-    if (attacker.owner !== you || isGuarded(from)) continue;
-    won[to] = worthOf(game.id, target) * (target.owner === leader ? 1.5 : 1);
+/** Hands out whole points in the proportion of the weights, no more than MOST to anybody */
+function handOut(points: number, weights: number[]): number[] {
+  const parts = weights.map(() => 0);
+  for (let left = points; left > 0; left--) {
+    // To whoever is furthest behind their share
+    const behind = weights.map((weight, i) =>
+      parts[i] >= MOST ? Infinity : (parts[i] + 1) / Math.max(weight, 0.01)
+    );
+    parts[behind.indexOf(Math.min(...behind))]++;
   }
-  const sum = (values: number[], first: number, others: number) =>
-    values.sort((a, b) => b - a).reduce((all, v, i) => all + v * (i === 0 ? first : others), 0);
-  return { risk: sum(Object.values(lost), 1, 0.3), chance: sum(Object.values(won), 0.25, 0.35) };
+  return parts;
 }
 
-/** From 0 in the middle of an arena to 1 at its edge, rising fast at the end; 3 once it is gone */
-function dangerTo(piece: { x: number; y: number } | null, radius: number): number {
-  return piece ? ((piece.x ** 2 + piece.y ** 2) / radius ** 2) ** 1.5 : 3;
+/** The habits as the sliders show them, which always come to the same together */
+export function balance(gameId: string, character: Character = {}): Character {
+  const traits = traitsOf(gameId);
+  const values = traits.map(trait => character[trait] ?? USUAL);
+  const isRight = values.reduce((sum, value) => sum + value, 0) === pointsOf(gameId);
+  const parts = isRight ? values : handOut(pointsOf(gameId), values);
+  return Object.fromEntries(traits.map((trait, i) => [trait, parts[i]]));
 }
 
-/** How much better a shot leaves one's own pieces, and how much worse those of the others */
-function weighArena(
-  { pieces: before, you }: OpenTurn,
-  { pieces: after, arena }: OpenTurn,
-  leader: number | null,
-  force: (trait: Trait) => number
-): number {
-  return before!.reduce((sum, piece, i) => {
-    if (!piece) return sum;
-    const change = dangerTo(after![i], arena!.radius) - dangerTo(piece, arena!.radius);
-    if (piece.owner === you) return sum - change * 4 * force('care');
-    const weight = piece.owner === leader ? 0.7 + force('chase') / 2 : 1;
-    return sum + change * 4 * weight * force('greed');
-  }, 0);
+/** One slider moves, and the others make room for it or take what it gives up */
+export function turnTo(
+  gameId: string,
+  character: Character | undefined,
+  trait: Trait,
+  value: number
+): Character {
+  const now = balance(gameId, character);
+  const others = traitsOf(gameId).filter(other => other !== trait);
+  const parts = handOut(
+    pointsOf(gameId) - value,
+    others.map(other => now[other]!)
+  );
+  return { [trait]: value, ...Object.fromEntries(others.map((other, i) => [other, parts[i]])) };
 }
 
-const stepsBetween = (map: OpenMap, a: number, b: number) => {
-  const [first, second] = [a, b].map(cell => map.cells[cell].cube as number[]);
-  return Math.max(...first.map((value, axis) => Math.abs(value - second[axis])));
-};
+/** A slider at its end is a strong habit, but nobody throws a game away for it */
+const LEAST = 0.25;
 
-/** Attacking with something strong pays; bombs are for anybody */
-const strengthOf = (piece: OpenPiece | null) => {
-  const rank = Number(piece?.kind);
-  return rank ? (10 - rank) / 4 : 1;
-};
-
-/** `view` is what `you` may see; the answer is the number of a move */
-export function chooseByCharacter(
-  game: OpenGame,
-  players: number,
-  view: unknown,
-  turn: Pick<OpenTurn, 'you' | 'step'>,
-  character: Character,
-  random: () => number
-): number {
-  const { you, step } = turn;
-  const looking = createLookingTurn(game, players, view, you, step, []);
-  const { moves, cells } = looking;
-  const map = game.map(players);
-  const force = (trait: Trait) => (character[trait] ?? USUAL) / USUAL;
-  const leader = findLeader(looking);
-  const goalTip = map.sides?.[you].goalTip as number | undefined;
-  const isArmy = !game.canLookAhead;
-  const now = game.threats && weigh(game, view, cells, you, leader);
-
-  const judge = (move: OpenMove): number => {
-    let score = random();
-    if (move.takes) {
-      const isLeader = move.takes.owner === leader;
-      const worth = worthOf(game.id, move.takes) * (isLeader ? 0.7 + force('chase') / 2 : 1);
-      score += worth * force('greed') * (isArmy ? strengthOf(cells[move.from!]) : 1);
-    }
-    score += (move.turns ?? 0) * force('greed');
-    score += (move.nearer ?? 0) * force('rush');
-    if (goalTip !== undefined) {
-      // Whoever is far behind goes first
-      return score + stepsBetween(map, move.from!, goalTip) * 0.4 * force('together');
-    }
-    if (move.flip !== undefined) {
-      const { risk, chance } = now!;
-      return score + 2 * force('curious') - 1 - risk * force('care') + chance * force('greed');
-    }
-    if (isArmy) return score;
-
-    if (move.layout !== undefined) return score;
-    const next = looking.after(move);
-    if (next.pieces && !next.result) {
-      return score + weighArena(looking, next, leader, force);
-    }
-    if (next.result) return next.result.winner === you ? 1000 : score - 1000;
-    if (game.threats) {
-      const action = game.legalActions(view, you)[move.id];
-      const after = weigh(game, game.apply(view, you, action), next.cells, you, leader);
-      return score - after.risk * force('care') + after.chance * force('greed');
-    }
-    const reply = Math.max(...next.moves.map(({ turns = 0 }) => turns));
-    return score - (reply / 2) * force('care');
-  };
-
-  let best = 0;
-  let bestScore = -Infinity;
-  for (const move of moves) {
-    const score = judge(move);
-    if (score > bestScore) [best, bestScore] = [move.id, score];
-  }
-  return best;
+/** What the computers of the games make of it: in the middle a level plays as it always does */
+export function toStyle(gameId: string, character: Character): Style {
+  const balanced = balance(gameId, character);
+  return Object.fromEntries(
+    traitsOf(gameId).map(trait => [trait, LEAST + (1 - LEAST) * (balanced[trait]! / USUAL)])
+  );
 }

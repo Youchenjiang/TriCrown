@@ -8,19 +8,25 @@
  */
 
 import type { Level } from '../../games/types';
-import type { Character } from '../character';
+import type { Habits } from '../character';
 import type { OpenMap, OpenTurn } from '../format';
-import type { GameReport } from '../series';
+import type { TableReport } from '../series';
+
+/** What a computer of somebody's own plays by: a program, or habits */
+export type Own = { code: string } | { habits: Habits };
+
+/** Who plays: somebody's own computer, each with what it plays by, or one of the app's */
+export type Sitter = Own | Level;
+
+export const hasProgram = (sitter: Sitter): sitter is { code: string } =>
+  typeof sitter === 'object' && 'code' in sitter;
 
 export interface SeriesRequest {
-  code: string;
-  /** Habits to play by instead of the program */
-  character?: Character;
   gameId: string;
   /** One of the boards of a game that has several */
   board?: string;
-  players: number;
-  level: Level;
+  /** Who plays: as many as there are players. They change seats from one game to the next. */
+  sitters: Sitter[];
   games: number;
   /** Games played side by side */
   lanes: number;
@@ -35,32 +41,48 @@ export interface Mistake {
   turn: OpenTurn | null;
 }
 
-/** A position to draw, as the player from outside sees it */
-export interface Snapshot {
+export interface Move {
+  player: number;
+  action: unknown;
+}
+
+/**
+ * How a game goes: where it begins and every move, which is enough to show it again, because the
+ * rules leave nothing to chance after the beginning
+ */
+export type FromReferee =
+  | { type: 'begin'; gameNumber: number; start: unknown }
+  | { type: 'moves'; gameNumber: number; moves: Move[] }
+  | { type: 'game'; gameNumber: number; report: TableReport; mistake: Mistake | null };
+
+/** Programs take seats in a game that the page itself runs: one worker for each */
+export interface SittingRequest {
   gameId: string;
+  board?: string;
   players: number;
-  seat: number;
-  gameNumber: number;
-  view: unknown;
-  last: { player: number; action: unknown } | null;
+  map: OpenMap;
+  programs: { seat: number; code: string }[];
 }
 
 export type FromFrame =
   | { type: 'ready' }
-  | { type: 'game'; report: GameReport; mistake: Mistake | null }
-  | { type: 'snapshot'; snapshot: Snapshot }
+  | FromReferee
+  /** The programs have their seats and can be asked */
+  | { type: 'seated' }
+  | { type: 'answer'; seat: number; answer: unknown }
+  | { type: 'mistake'; seat: number; mistake: Mistake }
   | { type: 'done' };
 
-export type ToFrame = { type: 'start'; request: SeriesRequest } | { type: 'stop' };
+export type ToFrame =
+  | { type: 'start'; request: SeriesRequest }
+  | { type: 'sit'; request: SittingRequest }
+  | { type: 'ask'; seat: number; turn: OpenTurn; view: unknown }
+  | { type: 'stop' };
 
 export type ToReferee =
-  | { type: 'play'; request: SeriesRequest; gameNumber: number; shows: boolean; port: MessagePort }
+  | { type: 'play'; request: SeriesRequest; gameNumber: number; ports: MessagePort[] }
   /** The program did not even load */
   | { type: 'broken'; message: string; line: number | null };
-
-export type FromReferee =
-  | { type: 'game'; report: GameReport; mistake: Mistake | null }
-  | { type: 'snapshot'; snapshot: Snapshot };
 
 export type ToProgram =
   | { type: 'begin'; gameId: string; board?: string; players: number; map: OpenMap }

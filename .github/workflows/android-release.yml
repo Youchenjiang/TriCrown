@@ -41,6 +41,9 @@ jobs:
             exit 1
           fi
           jq -er '.news[] | "- " + .' built.json > notes.md
+          # What whoever installs it has to know, beyond what is new in the game
+          extra="android-build/notes/$version.md"
+          if [ -f "$extra" ]; then { echo; cat "$extra"; } >> notes.md; fi
           {
             echo "runId=$runId"
             echo "commit=$commit"

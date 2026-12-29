@@ -1,116 +1,107 @@
 /**
- * Many games of somebody's own computer against each level in turn, played in the sandbox
+ * Many games between whoever sits at the table, played in the sandbox
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { Character } from '../../bots/character';
 import { Series, countLanes, startSeries } from '../../bots/sandbox/host';
-import type { Mistake, Snapshot } from '../../bots/sandbox/messages';
-import { Referee } from '../../bots/referee';
-import type { Level } from '../../games/types';
+import type { Mistake, Sitter } from '../../bots/sandbox/messages';
+import type { PlaceMistake } from '../../store/ownComputer';
+import { Course, Outcome } from './course';
+import { findMissing } from './sitters';
 import type { OwnTable } from './tables';
 
-export const GAMES_EACH = 100;
-export const LEVELS: Level[] = ['easy', 'normal', 'hard'];
-export const LEVEL_NAMES: Record<Level, string> = { easy: '簡單', normal: '普通', hard: '困難' };
-
-/** After so many mistakes the next level would only bring more of them */
-const MOST_FOULS = 3;
-/** Moves on the board that is shown before anything is played */
-const SAMPLE_MOVES = 12;
 const NOTHING_TO_RUN: Mistake = { message: '先貼上程式，或選一個範例', line: null, turn: null };
 
-export interface Tally {
-  played: number;
-  won: number;
-  drawn: number;
-}
-export type Tallies = Partial<Record<Level, Tally>>;
-
-/** A position from an easy game, so that the board is not empty */
-function drawSample({ game, players }: OwnTable): Snapshot {
-  const referee = new Referee(game, players, Math.random);
-  for (let i = 0; i < SAMPLE_MOVES && referee.toAct !== null; i++) {
-    referee.playComputer(referee.toAct, 'easy', 5);
-  }
-  const { last } = referee;
-  return { gameId: game.id, players, seat: 0, gameNumber: -1, view: referee.viewFor(0), last };
-}
-
-export function useContest(table: OwnTable, own: { code?: string; character?: Character }) {
-  const [running, setRunning] = useState<Level | null>(null);
-  const [tallies, setTallies] = useState<Tallies>({});
-  const [mistake, setMistake] = useState<Mistake | null>(null);
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+export function useContest(table: OwnTable, sitters: Sitter[]) {
+  const [isRunning, setIsRunning] = useState(false);
+  /** By game, in the order they began */
+  const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  /** Games to play, as it was when they began */
+  const [total, setTotal] = useState(0);
+  /** Changes with every time they are begun */
+  const [run, setRun] = useState(0);
+  const [mistake, setMistake] = useState<PlaceMistake | null>(null);
   const [isUnreachable, setIsUnreachable] = useState(false);
+  /** Everything about them, too much for drawing anew with every move */
+  const courses = useRef<Course[]>([]);
   const series = useRef<Series | null>(null);
 
+  const showOutcomes = () => {
+    const known = courses.current;
+    // Side by side, a later game may be heard of first: it waits for those before it
+    const gap = known.findIndex(course => !course);
+    setOutcomes(known.slice(0, gap < 0 ? undefined : gap).map(({ outcome }) => outcome));
+  };
+  const end = () => {
+    series.current = null;
+    courses.current.forEach(course => {
+      if (course.outcome === 'playing') course.outcome = 'stopped';
+    });
+    showOutcomes();
+    setIsRunning(false);
+  };
   const stop = () => {
     series.current?.stop();
-    series.current = null;
-    setRunning(null);
+    end();
   };
 
-  const play = (index: number) => {
-    const level = LEVELS[index];
+  const start = (games: number) => {
+    stop();
+    setIsUnreachable(false);
+    const missing = findMissing(sitters);
+    setMistake(missing >= 0 ? { ...NOTHING_TO_RUN, place: missing } : null);
+    if (missing >= 0) return;
     const { game, board, players } = table;
-    let tally: Tally = { played: 0, won: 0, drawn: 0 };
-    let fouls = 0;
-    setRunning(level);
-    setTallies(all => ({ ...all, [level]: tally }));
+    setIsRunning(true);
+    /** The last games stay in sight until the first new one, so that the page keeps its height */
+    const known: Course[] = [];
     const request = {
-      code: own.code ?? '',
-      character: own.character,
       gameId: game.id,
       board,
-      players,
-      level,
-      games: GAMES_EACH,
+      sitters,
+      games,
       lanes: countLanes(),
     };
     series.current = startSeries(request, message => {
-      if (message.type === 'snapshot') setSnapshot(message.snapshot);
-      else if (message.type === 'game') {
-        const { outcome } = message.report;
-        tally = {
-          played: tally.played + 1,
-          won: tally.won + Number(outcome === 'win'),
-          drawn: tally.drawn + Number(outcome === 'draw'),
-        };
-        setTallies(all => ({ ...all, [level]: tally }));
-        if (message.mistake) {
-          fouls++;
-          setMistake(first => first ?? message.mistake);
+      if (message.type === 'begin') {
+        const { gameNumber } = message;
+        known[gameNumber] = new Course(game, players, gameNumber, message.start);
+        if (known[0] && courses.current !== known) {
+          courses.current = known;
+          setTotal(games);
+          setRun(before => before + 1);
         }
-      } else {
-        series.current = null;
+        showOutcomes();
+      } else if (message.type === 'moves') {
+        known[message.gameNumber].moves.push(...message.moves);
+      } else if (message.type === 'game') {
+        const { winner, foul, reason } = message.report;
+        const course = known[message.gameNumber];
+        course.outcome = foul !== null ? 'foul' : winner === null ? 'draw' : course.placeOf(winner);
+        course.reason = reason;
+        showOutcomes();
+        if (message.mistake) {
+          const wrong = { ...message.mistake, place: course.placeOf(foul!) };
+          setMistake(first => first ?? wrong);
+        }
+      } else if (message.type === 'done' || message.type === 'unreachable') {
         setIsUnreachable(message.type === 'unreachable');
-        const isGoingOn = message.type === 'done' && fouls < MOST_FOULS;
-        if (isGoingOn && index + 1 < LEVELS.length) play(index + 1);
-        else setRunning(null);
+        end();
       }
     });
   };
 
-  const start = () => {
-    stop();
-    setTallies({});
-    setIsUnreachable(false);
-    const isEmpty = own.code !== undefined && own.code.trim() === '';
-    setMistake(isEmpty ? NOTHING_TO_RUN : null);
-    if (!isEmpty) play(0);
-  };
-
-  // What was counted belongs to the game and the computer it was played with
+  // What was counted belongs to whoever played, and to the game
   const { game, players } = table;
-  const habits = JSON.stringify(own.character);
+  const who = JSON.stringify(sitters);
   useEffect(() => {
     stop();
-    setTallies({});
+    courses.current = [];
+    setOutcomes([]);
     setMistake(null);
-  }, [game, players, habits, own.code]);
-  useEffect(() => setSnapshot(drawSample(table)), [table]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, players, who]);
   useEffect(() => () => series.current?.stop(), []);
 
-  return { running, tallies, mistake, snapshot, isUnreachable, start, stop };
+  return { isRunning, outcomes, total, run, courses, mistake, isUnreachable, start, stop };
 }

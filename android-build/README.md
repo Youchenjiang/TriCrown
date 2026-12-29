@@ -21,8 +21,8 @@ I-accept-the-Android-SDK-License-Agreement
 node scripts/raise-version.js last
 ```
 
-- `middle`：多一種棋或多一種玩的方式，或一起玩的手機都要更新才能連，中間的數字加一
-- `last`：其他都算，像畫面、顏色、操作、電腦強弱和修正，最後的數字加一
+- `middle`：多一種全新的棋或玩法，或一起玩的手機都要更新才能連，中間的數字加一
+- `last`：其他都算，像改良已經有的功能、畫面、顏色、操作、電腦強弱和修正，最後的數字加一
 - `first`：整個 App 大改，由專案的擁有者決定才升
 
 完整的規則在 [開發說明](../docs/DEVELOPMENT.md#版本號)。
@@ -53,7 +53,7 @@ npx jest --findRelatedTests (改過的檔案)
 ## 放到 Release，讓手機直接下載
 
 把 `release.json` 改成要公開的版本和它的編譯編號，就會放到公開的預先發行頁（`.github/workflows/android-release.yml`）。
-標題、說明和檔名都從 `version.json` 來。任何人都能下載，不用登入，所以每次都要由專案的擁有者同意後才改。
+標題、說明和檔名都從 `version.json` 來。安裝的人另外要知道的事，寫在 `notes/(版本).md`，會接在說明後面。任何人都能下載，不用登入，所以每次都要由專案的擁有者同意後才改。
 
 - `version`：例如 `1.1.0`
 - `runId`：哪一次編譯
