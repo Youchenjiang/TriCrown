@@ -80,17 +80,18 @@ export type Series = Pick<Sandbox, 'stop'>;
 export const startSeries = (request: SeriesRequest, onMessage: (message: Heard) => void): Series =>
   openSandbox({ type: 'start', request }, onMessage);
 
-export interface SittingProgram {
-  /** Resolves with whatever the program said, which can be anything; never when it failed */
+export interface SittingPrograms {
+  /** Resolves with whatever the program there said, which can be anything; never when it failed */
   ask(seat: number, turn: OpenTurn, view: unknown): Promise<unknown>;
   stop(): void;
 }
 
-/** A program that plays at some seats of a game the page itself runs */
-export function seatProgram(
+/** Programs that play at some seats of a game the page itself runs */
+export function seatPrograms(
   request: SittingRequest,
-  onProblem: (mistake: Mistake | null) => void
-): SittingProgram {
+  /** The mistake and whose it was, or nothing when the sandbox did not open */
+  onProblem: (mistake?: Mistake, seat?: number) => void
+): SittingPrograms {
   const waiting = new Map<number, (answer: unknown) => void>();
   const unsent: ToFrame[] = [];
   let isOpen = false;
@@ -101,8 +102,8 @@ export function seatProgram(
     } else if (message.type === 'answer') {
       waiting.get(message.seat)?.(message.answer);
       waiting.delete(message.seat);
-    } else if (message.type === 'mistake') onProblem(message.mistake);
-    else if (message.type === 'unreachable') onProblem(null);
+    } else if (message.type === 'mistake') onProblem(message.mistake, message.seat);
+    else if (message.type === 'unreachable') onProblem();
   });
   return {
     ask: (seat, turn, view) =>

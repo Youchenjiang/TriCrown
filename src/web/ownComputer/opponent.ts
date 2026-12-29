@@ -1,14 +1,15 @@
 /**
- * Somebody's own computer as an opponent of the person: it sits where another phone would, and
- * gets to see no more than that phone
+ * Somebody's own computers as opponents of the person: they sit where other phones would, and get
+ * to see no more than those phones
  */
 
 import type { OpenEvent, OpenTurn } from '../../bots/format';
 import type { DarkState } from '../../bots/games/darkChess';
 import type { OpenGame } from '../../bots/openGame';
 import { Foul, createLookingTurn, readAnswer } from '../../bots/referee';
-import { SittingProgram, seatProgram } from '../../bots/sandbox/host';
-import type { Mistake, Move, Sitter } from '../../bots/sandbox/messages';
+import { SittingPrograms, seatPrograms } from '../../bots/sandbox/host';
+import { hasProgram } from '../../bots/sandbox/messages';
+import type { Mistake, Move, Own, Sitter } from '../../bots/sandbox/messages';
 import { toStyle } from '../../bots/character';
 import type { Match } from '../../core/types';
 import { DARK_CHESS, findGame } from '../../games';
@@ -19,7 +20,6 @@ import type { RoomGame } from '../../store/roomGames';
 import { useOwnComputer } from '../../store/ownComputer';
 import { Player, playsHere } from '../../store/seats';
 import type { OwnTable } from './tables';
-import type { Own } from './useContest';
 
 /** Long enough to follow the last move before the next one */
 const PAUSE_MS = { slow: 1300, normal: 700, fast: 400 };
@@ -91,34 +91,44 @@ function showingMs(homeId: string, { seats, positions, moves }: Known): number {
   return showing?.ms ?? 0;
 }
 
-/** Begins a game of the person against these; their own computers play as `own` says */
-export function playAgainst(table: OwnTable, others: Sitter[], own: Own): void {
+/** Begins a game of the person against these */
+export function playAgainst(table: OwnTable, others: Sitter[]): void {
   const { homeId, board, players } = table;
   // The app itself says when a game is over
   const game: OpenGame = { ...table.game, mostSteps: Infinity };
-  const seats: Player[] = ['you', ...others.map(other => (other === 'own' ? 'guest' : other))];
-  let program: SittingProgram | null = null;
+  const seats: Player[] = [
+    'you',
+    ...others.map(other => (typeof other === 'object' ? 'guest' : other)),
+  ];
+  let programs: SittingPrograms | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Changes with every move, so that an answer to an earlier position is not played */
   let now = 0;
 
-  const giveUp = (mistake: Mistake | null) => {
+  /** Of somebody who plays: their place among the others, which stays when the seats change */
+  const placeOf = (player: number) => useOnlineStore.getState().phones[player] - 1;
+  const ownAt = (player: number) => others[placeOf(player)] as Own;
+  const giveUp = (mistake: Mistake = UNREACHABLE, player?: number) => {
+    const place = player === undefined ? others.findIndex(hasProgram) : placeOf(player);
     useOnlineStore.getState().leave();
-    useOwnComputer.setState({ mistake: mistake ?? UNREACHABLE });
+    useOwnComputer.setState({ mistake: { ...mistake, place }, place });
   };
   /** Of every game anew: a program may keep things in mind, and its seat changes */
   const seat = (known: Known) => {
-    program?.stop();
-    program = null;
-    if (!('code' in own)) return;
-    program = seatProgram(
+    programs?.stop();
+    programs = null;
+    const seated = known.seats.flatMap((player, seat) => {
+      const own = player === 'guest' ? ownAt(seat) : null;
+      return own && hasProgram(own) ? [{ seat, code: own.code }] : [];
+    });
+    if (seated.length === 0) return;
+    programs = seatPrograms(
       {
-        code: own.code,
         gameId: game.id,
         board,
         players,
         map: game.map(players),
-        seats: known.seats.flatMap((player, i) => (player === 'guest' ? [i] : [])),
+        programs: seated,
       },
       giveUp
     );
@@ -127,7 +137,8 @@ export function playAgainst(table: OwnTable, others: Sitter[], own: Own): void {
   const think = async (known: Known, you: number): Promise<unknown> => {
     const position = known.positions[known.positions.length - 1];
     const view = game.viewFor(position, you);
-    if (!('code' in own)) {
+    const own = ownAt(you);
+    if (!hasProgram(own)) {
       const { level, character } = own.habits;
       const deadline = Date.now() + THINKING_LIMIT_MS;
       return game.chooseAction(view, you, level, {
@@ -138,12 +149,12 @@ export function playAgainst(table: OwnTable, others: Sitter[], own: Own): void {
       });
     }
     const turn = turnFor(game, known, you);
-    const answer = await program!.ask(you, turn, game.canLookAhead ? view : null);
+    const answer = await programs!.ask(you, turn, game.canLookAhead ? view : null);
     try {
       return readAnswer(game, view, you, answer);
     } catch (error) {
       if (!(error instanceof Foul)) throw error;
-      giveUp({ message: error.message, line: null, turn });
+      giveUp({ message: error.message, line: null, turn }, you);
       return null;
     }
   };
@@ -172,7 +183,7 @@ export function playAgainst(table: OwnTable, others: Sitter[], own: Own): void {
     leave: () => {
       clearTimeout(timer);
       now++;
-      program?.stop();
+      programs?.stop();
     },
   };
   useOwnComputer.setState({ mistake: null });

@@ -12,13 +12,16 @@ import type { Habits } from '../character';
 import type { OpenMap, OpenTurn } from '../format';
 import type { TableReport } from '../series';
 
-/** Somebody's own computer, or one of the app's */
-export type Sitter = 'own' | Level;
+/** What a computer of somebody's own plays by: a program, or habits */
+export type Own = { code: string } | { habits: Habits };
+
+/** Who plays: somebody's own computer, each with what it plays by, or one of the app's */
+export type Sitter = Own | Level;
+
+export const hasProgram = (sitter: Sitter): sitter is { code: string } =>
+  typeof sitter === 'object' && 'code' in sitter;
 
 export interface SeriesRequest {
-  code: string;
-  /** What to play by instead of the program */
-  habits?: Habits;
   gameId: string;
   /** One of the boards of a game that has several */
   board?: string;
@@ -52,14 +55,13 @@ export type FromReferee =
   | { type: 'moves'; gameNumber: number; moves: Move[] }
   | { type: 'game'; gameNumber: number; report: TableReport; mistake: Mistake | null };
 
-/** The program takes seats in a game that the page itself runs: one worker for each */
+/** Programs take seats in a game that the page itself runs: one worker for each */
 export interface SittingRequest {
-  code: string;
   gameId: string;
   board?: string;
   players: number;
   map: OpenMap;
-  seats: number[];
+  programs: { seat: number; code: string }[];
 }
 
 export type FromFrame =
@@ -68,7 +70,7 @@ export type FromFrame =
   /** The programs have their seats and can be asked */
   | { type: 'seated' }
   | { type: 'answer'; seat: number; answer: unknown }
-  | { type: 'mistake'; mistake: Mistake }
+  | { type: 'mistake'; seat: number; mistake: Mistake }
   | { type: 'done' };
 
 export type ToFrame =

@@ -4,13 +4,25 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MOST, balance, nameTrait, pointsOf, traitsOf } from '../../bots/character';
-import { useOwnComputer } from '../../store/ownComputer';
+import {
+  Character,
+  MOST,
+  Trait,
+  balance,
+  nameTrait,
+  pointsOf,
+  traitsOf,
+} from '../../bots/character';
 import { COLORS } from '../../ui/theme';
 
-export const Habits: React.FC<{ gameId: string }> = ({ gameId }) => {
-  const { characters, setTrait } = useOwnComputer();
-  const character = balance(gameId, characters[gameId]);
+interface HabitsProps {
+  gameId: string;
+  character?: Character;
+  onTurn: (trait: Trait, value: number) => void;
+}
+
+export const Habits: React.FC<HabitsProps> = ({ gameId, character: kept, onTurn }) => {
+  const character = balance(gameId, kept);
   return (
     <View style={styles.habits}>
       {traitsOf(gameId).map(trait => {
@@ -25,7 +37,7 @@ export const Habits: React.FC<{ gameId: string }> = ({ gameId }) => {
               min={0}
               max={MOST}
               value={value}
-              onChange={event => setTrait(gameId, trait, Number(event.target.value))}
+              onChange={event => onTurn(trait, Number(event.target.value))}
               style={SLIDER}
             />
             <Text style={styles.value}>{value}</Text>

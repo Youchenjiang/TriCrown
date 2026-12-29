@@ -3,21 +3,16 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type { Habits } from '../../bots/character';
 import { Series, countLanes, startSeries } from '../../bots/sandbox/host';
 import type { Mistake, Sitter } from '../../bots/sandbox/messages';
+import type { PlaceMistake } from '../../store/ownComputer';
 import { Course, Outcome } from './course';
+import { findMissing } from './sitters';
 import type { OwnTable } from './tables';
 
 const NOTHING_TO_RUN: Mistake = { message: '先貼上程式，或選一個範例', line: null, turn: null };
 
-/** What a computer of one's own is made of: a program, or habits */
-export type Own = { code: string } | { habits: Habits };
-
-export const isMissing = (own: Own, sitters: Sitter[]): boolean =>
-  sitters.includes('own') && 'code' in own && own.code.trim() === '';
-
-export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
+export function useContest(table: OwnTable, sitters: Sitter[]) {
   const [isRunning, setIsRunning] = useState(false);
   /** By game, in the order they began */
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
@@ -25,7 +20,7 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
   const [total, setTotal] = useState(0);
   /** Changes with every time they are begun */
   const [run, setRun] = useState(0);
-  const [mistake, setMistake] = useState<Mistake | null>(null);
+  const [mistake, setMistake] = useState<PlaceMistake | null>(null);
   const [isUnreachable, setIsUnreachable] = useState(false);
   /** Everything about them, too much for drawing anew with every move */
   const courses = useRef<Course[]>([]);
@@ -53,16 +48,14 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
   const start = (games: number) => {
     stop();
     setIsUnreachable(false);
-    const isEmpty = isMissing(own, sitters);
-    setMistake(isEmpty ? NOTHING_TO_RUN : null);
-    if (isEmpty) return;
+    const missing = findMissing(sitters);
+    setMistake(missing >= 0 ? { ...NOTHING_TO_RUN, place: missing } : null);
+    if (missing >= 0) return;
     const { game, board, players } = table;
     setIsRunning(true);
     /** The last games stay in sight until the first new one, so that the page keeps its height */
     const known: Course[] = [];
     const request = {
-      code: '',
-      ...own,
       gameId: game.id,
       board,
       sitters,
@@ -87,7 +80,10 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
         course.outcome = foul !== null ? 'foul' : winner === null ? 'draw' : course.placeOf(winner);
         course.reason = reason;
         showOutcomes();
-        if (message.mistake) setMistake(first => first ?? message.mistake);
+        if (message.mistake) {
+          const wrong = { ...message.mistake, place: course.placeOf(foul!) };
+          setMistake(first => first ?? wrong);
+        }
       } else if (message.type === 'done' || message.type === 'unreachable') {
         setIsUnreachable(message.type === 'unreachable');
         end();
@@ -97,14 +93,14 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
 
   // What was counted belongs to whoever played, and to the game
   const { game, players } = table;
-  const [who, what] = [sitters.join(), JSON.stringify(own)];
+  const who = JSON.stringify(sitters);
   useEffect(() => {
     stop();
     courses.current = [];
     setOutcomes([]);
     setMistake(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, players, who, what]);
+  }, [game, players, who]);
   useEffect(() => () => series.current?.stop(), []);
 
   return { isRunning, outcomes, total, run, courses, mistake, isUnreachable, start, stop };

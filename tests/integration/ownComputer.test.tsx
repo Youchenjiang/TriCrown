@@ -21,14 +21,13 @@ import { findRoomGame } from '../../src/store/roomGames';
 import { useScores } from '../../src/store/scoreStore';
 import { createRandom } from '../games/checkGame';
 import { OwnComputerScreen } from '../../src/screens/OwnComputerScreen.web';
-import { useOwnComputer } from '../../src/store/ownComputer';
+import { OwnComputer, useOwnComputer } from '../../src/store/ownComputer';
 import { findTable } from '../../src/web/ownComputer/tables';
 import { GAMES } from '../../src/ui/games';
 
 const mockSeries: { request: SeriesRequest; tell: (message: any) => void; stop: jest.Mock }[] = [];
-const mockPrograms: { request: SittingRequest; fail: (mistake: any) => void; stop: jest.Mock }[] =
-  [];
-/** What the pasted program answers */
+const mockPrograms: { request: SittingRequest; stop: jest.Mock }[] = [];
+/** What the pasted programs answer */
 let mockAnswer: (turn: OpenTurn) => unknown = () => 0;
 jest.mock('../../src/bots/sandbox/host', () => ({
   countLanes: () => 2,
@@ -37,9 +36,9 @@ jest.mock('../../src/bots/sandbox/host', () => ({
     mockSeries.push({ request, tell, stop });
     return { stop };
   },
-  seatProgram: (request: any, fail: any) => {
+  seatPrograms: (request: any) => {
     const stop = jest.fn();
-    mockPrograms.push({ request, fail, stop });
+    mockPrograms.push({ request, stop });
     return { stop, ask: async (_: number, turn: OpenTurn) => mockAnswer(turn) };
   },
 }));
@@ -63,6 +62,13 @@ function playGame(gameNumber: number, end: Partial<TableReport> = {}, mistake: u
   );
 }
 const rate = (place: number) => screen.getByTestId(`rate-${place}`).props.accessibilityLabel;
+const own = (what: Partial<OwnComputer> = {}): OwnComputer => ({
+  isProgram: false,
+  brain: 'hard',
+  code: 'function play() {}',
+  characters: {},
+  ...what,
+});
 const begin = () => fireEvent.press(screen.getByText('開打'));
 const change = (label: string, value: string) =>
   fireEvent(screen.getByLabelText(label), 'change', { target: { value } });
@@ -94,9 +100,12 @@ it('should count who wins, and let anybody look at any game', async () => {
   begin();
   expect(latest().request).toMatchObject({
     gameId: 'three-kingdoms',
-    sitters: ['own', 'own', 'normal'],
+    sitters: [
+      { habits: { level: 'hard', character: {} } },
+      { habits: { level: 'hard', character: {} } },
+      'normal',
+    ],
     games: 30,
-    habits: { level: 'hard', character: {} },
   });
   // In the second game everybody sits one seat further
   playGame(0, { winner: 1 });
@@ -154,7 +163,10 @@ it('should stop and forget the count when something else is chosen', async () =>
   fireEvent.press(screen.getByText('兩人'));
   expect(screen.queryByTestId('rate-0')).toBeNull();
   begin();
-  expect(latest().request).toMatchObject({ gameId: 'classic', sitters: ['own', 'normal'] });
+  expect(latest().request).toMatchObject({
+    gameId: 'classic',
+    sitters: [{ habits: {} }, 'normal'],
+  });
   const { stop: stopLater } = latest();
   screen.unmount();
   expect(stopLater).toHaveBeenCalled();
@@ -168,14 +180,56 @@ it('should show the first mistake', async () => {
     board: 'six',
   });
   begin();
-  expect(latest().request).toMatchObject({ code: 'function play() {}', board: 'six' });
-  expect(latest().request.habits).toBeUndefined();
+  expect(latest().request).toMatchObject({
+    sitters: [{ code: 'function play() {}' }, 'normal', 'normal'],
+    board: 'six',
+  });
   playGame(0, { foul: 0 }, { message: '壞了', line: 4, turn: null });
   playGame(1, { foul: 1 }, { message: '壞了', line: 7, turn: null });
   tell({ type: 'done' });
   expect(screen.getByText('第 4 行：壞了')).toBeTruthy();
   expect(screen.getByLabelText('第 1 場，出錯')).toBeTruthy();
   expect(screen.getByText('複製錯誤，請 AI 修')).toBeTruthy();
+});
+
+it('should make every one of them by itself', async () => {
+  await open();
+  // With one there is nothing to choose between
+  expect(screen.queryByLabelText('正在調')).toBeNull();
+  change('座位3', 'own');
+  change('座位2', 'own');
+  const isMaking = (name: string) =>
+    screen.getByRole('radio', { name }).props.accessibilityState.checked;
+  // The latest is the next to be made
+  expect(isMaking('自訂二')).toBe(true);
+  fireEvent.press(screen.getByText('簡單', { exact: true }));
+  change('愛吃子', '10');
+  fireEvent.press(screen.getByRole('radio', { name: '自訂三' }));
+  expect(screen.getByLabelText('愛吃子').props.value).toBe(5);
+  fireEvent.press(screen.getByText('寫程式'));
+  change('程式碼', 'function play() { return 1 }');
+  begin();
+  expect(latest().request.sitters).toEqual([
+    { habits: { level: 'hard', character: {} } },
+    { habits: { level: 'easy', character: expect.objectContaining({ greed: 10 }) } },
+    { code: 'function play() { return 1 }' },
+  ]);
+
+  // In the second game the third sits where the second did: the mistake is shown with whose it is
+  fireEvent.press(screen.getByRole('radio', { name: '自訂一' }));
+  playGame(0, { winner: 0 });
+  playGame(1, { foul: 0 }, { message: '壞了', line: 1, turn: null });
+  expect(isMaking('自訂三')).toBe(true);
+  expect(screen.getByText('第 1 行：壞了')).toBeTruthy();
+  fireEvent.press(screen.getByRole('radio', { name: '自訂二' }));
+  expect(screen.queryByText('第 1 行：壞了')).toBeNull();
+  expect(screen.getByLabelText('愛吃子').props.value).toBe(10);
+
+  // Nobody of one's own, nothing to make
+  ['座位1', '座位2', '座位3'].forEach(seat => change(seat, 'easy'));
+  expect(screen.queryByText('自訂的')).toBeNull();
+  begin();
+  expect(latest().request.sitters).toEqual(['easy', 'easy', 'easy']);
 });
 
 it('should not start without a program, and say when the sandbox did not open', async () => {
@@ -264,6 +318,27 @@ describe('against the person', () => {
     if (isProgram) expect(mockPrograms[1].stop).toHaveBeenCalled();
   });
 
+  it('should let each opponent play its own way, wherever they sit', async () => {
+    const [first, second] = [
+      own({ isProgram: true, code: 'A' }),
+      own({ isProgram: true, code: 'B' }),
+    ];
+    await open({
+      gameId: 'tan-qi',
+      joins: true,
+      sitters: ['own', 'own', 'easy'],
+      owns: [first, second],
+    });
+    fireEvent.press(screen.getByText('開始下'));
+    const { phones } = useOnlineStore.getState();
+    const { request } = mockPrograms[0];
+    expect(request.programs.map(({ seat, code }) => [phones[seat], code]).sort()).toEqual([
+      [1, 'A'],
+      [2, 'B'],
+    ]);
+    act(() => useOnlineStore.getState().leave());
+  });
+
   it('should go back to the program when it cannot go on', async () => {
     await open({ gameId: 'three-reversi', players: 2, joins: true, isProgram: true });
     mockAnswer = () => ({ place: 99 });
@@ -298,15 +373,20 @@ it('should have a table for every game on the home screen, and keep what was cho
     gameId: 'tan-qi',
     characters: { 'tan-qi': { greed: 9, care: 1 }, classic: { care: 99 } },
   });
-  expect(useOwnComputer.getState()).toMatchObject({
-    gameId: 'tan-qi',
-    characters: { 'tan-qi': { greed: 9, care: 1, chase: 5 } },
-  });
-  expect(useOwnComputer.getState().characters.classic).toBeUndefined();
-  act(() => useOwnComputer.getState().setTrait('tan-qi', 'care', 0));
+  expect(useOwnComputer.getState().gameId).toBe('tan-qi');
+  // What was kept when all places shared one belongs to each of them
+  const before = { 'tan-qi': { greed: 9, care: 1, chase: 5 } };
+  expect(useOwnComputer.getState().owns.map(({ characters }) => characters)).toEqual([
+    before,
+    before,
+    before,
+  ]);
+  act(() => useOwnComputer.getState().setTrait(1, 'tan-qi', 'care', 0));
   const [key, text] = (AsyncStorage.setItem as jest.Mock).mock.calls.slice(-1)[0];
   expect(key).toBe('@tricrown:own-computer');
-  expect(JSON.parse(text).characters['tan-qi']).toEqual({ greed: 10, care: 0, chase: 5 });
+  const after = { 'tan-qi': { greed: 10, care: 0, chase: 5 } };
+  const kept = JSON.parse(text).owns.map(({ characters }: OwnComputer) => characters);
+  expect(kept).toEqual([before, after, before]);
 });
 
 it('should not be offered on a phone, where there is nothing to lock a program in', async () => {

@@ -1,16 +1,15 @@
 /**
- * OwnComputerScreen - Make a computer of one's own, from the habits of a level or from a
- * program, and play against it or see how it does against others
+ * OwnComputerScreen - Make computers of one's own, each from the habits of a level or from a
+ * program, and play against them or see how they do against others
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import type { Sitter } from '../bots/sandbox/messages';
 import { Button } from '../components/Button';
 import { ChoiceRow } from '../components/ChoiceRow';
 import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import type { Level } from '../games/types';
-import { useOwnComputer } from '../store/ownComputer';
+import { Sitter, useOwnComputer } from '../store/ownComputer';
 import { LEVELS } from '../store/seats';
 import { LEVEL_NAMES } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, WIDE_SCREEN } from '../ui/theme';
@@ -27,9 +26,9 @@ import { Swap } from '../web/ownComputer/Swap';
 import { WinRates } from '../web/ownComputer/WinRates';
 import { playAgainst } from '../web/ownComputer/opponent';
 import { createSample } from '../web/ownComputer/sample';
-import { nameSitters } from '../web/ownComputer/sitters';
+import { findMissing, nameSitters, toPlaying } from '../web/ownComputer/sitters';
 import { findTable } from '../web/ownComputer/tables';
-import { Own, isMissing, useContest } from '../web/ownComputer/useContest';
+import { useContest } from '../web/ownComputer/useContest';
 
 const PLAYER_CHOICES = [
   { value: '3', label: '三人' },
@@ -50,19 +49,21 @@ const BRAINS = LEVELS.map((level): { value: Level; label: string } => ({
 
 export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onHome }) => {
   const { gameId, players, board, joins, sitters: kept, games } = useOwnComputer();
-  const { isProgram, brain, code, characters, mistake: lastMistake } = useOwnComputer();
-  const { change, isRestored, restore } = useOwnComputer();
+  const { owns, place: lastPlace, mistake: lastMistake } = useOwnComputer();
+  const { change, seat, changeOwn, setTrait, isRestored, restore } = useOwnComputer();
   const isWide = useWindowDimensions().width >= WIDE_SCREEN;
   const table = useMemo(() => findTable(gameId, players, board), [gameId, players, board]);
   const { game } = table;
-  const own: Own = isProgram
-    ? { code }
-    : { habits: { level: brain, character: characters[game.id] ?? {} } };
   /** Beside the person there is one place less */
   const sitters = kept.slice(0, joins ? players - 1 : players);
-  const contest = useContest(table, sitters, own);
+  const playing = toPlaying(sitters, owns, game.id);
+  const contest = useContest(table, playing);
   const { isRunning, outcomes, total, run, courses, isUnreachable, start, stop } = contest;
   const mistake = contest.mistake ?? lastMistake;
+  const wrongPlace = contest.mistake?.place;
+  useEffect(() => {
+    if (wrongPlace !== undefined) useOwnComputer.setState({ place: wrongPlace });
+  }, [wrongPlace]);
 
   /** The game on the board. Until somebody chooses one, they are shown one after the other. */
   const [shown, setShown] = useState({ number: 0, isChosen: false });
@@ -101,9 +102,11 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
   }, [restore]);
   if (!isRestored) return null;
 
-  const seat = (place: number, sitter: Sitter) =>
-    change({ sitters: kept.map((other, i) => (i === place ? sitter : other)) });
   const names = nameSitters(sitters);
+  /** The places of one's own, and the one of them that is being made */
+  const ownPlaces = sitters.flatMap((sitter, i) => (sitter === 'own' ? [i] : []));
+  const place = ownPlaces.includes(lastPlace) ? lastPlace : ownPlaces[0];
+  const own = owns[place];
 
   return (
     <View style={[styles.screen, isWide && styles.wideScreen]}>
@@ -136,41 +139,63 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
             />
           )}
           <ChoiceRow
-            label="自訂的"
-            value={isProgram ? 'program' : 'habits'}
-            choices={WAYS}
-            onChange={way => change({ isProgram: way === 'program' })}
-          />
-          {isProgram ? (
-            <ProgramEditor game={game} players={players} mistake={mistake} />
-          ) : (
-            <>
-              <ChoiceRow
-                label="大腦"
-                value={brain}
-                choices={BRAINS}
-                onChange={level => change({ brain: level })}
-              />
-              <Habits gameId={game.id} />
-            </>
-          )}
-        </View>
-        <View style={[styles.part, isWide && styles.half]}>
-          <ChoiceRow
             label="誰下"
             value={joins ? 'join' : 'watch'}
             choices={WHO}
             onChange={who => change({ joins: who === 'join' })}
           />
           <Seats label={joins ? '對手' : '座位'} sitters={sitters} onChange={seat} />
+          {ownPlaces.length > 1 && (
+            <ChoiceRow
+              label="正在調"
+              value={String(place)}
+              choices={ownPlaces.map(i => ({ value: String(i), label: names[i] }))}
+              onChange={chosen => useOwnComputer.setState({ place: Number(chosen) })}
+            />
+          )}
+          {own && (
+            <ChoiceRow
+              label="自訂的"
+              value={own.isProgram ? 'program' : 'habits'}
+              choices={WAYS}
+              onChange={way => changeOwn(place, { isProgram: way === 'program' })}
+            />
+          )}
+          {own?.isProgram && (
+            <ProgramEditor
+              key={place}
+              game={game}
+              players={players}
+              code={own.code}
+              onChange={code => changeOwn(place, { code })}
+              mistake={mistake?.place === place ? mistake : null}
+            />
+          )}
+          {own && !own.isProgram && (
+            <>
+              <ChoiceRow
+                label="大腦"
+                value={own.brain}
+                choices={BRAINS}
+                onChange={brain => changeOwn(place, { brain })}
+              />
+              <Habits
+                gameId={game.id}
+                character={own.characters[game.id]}
+                onTurn={(trait, value) => setTrait(place, game.id, trait, value)}
+              />
+            </>
+          )}
+        </View>
+        <View style={[styles.part, isWide && styles.half]}>
           {joins ? (
             <Button
               kind="primary"
               label="開始下"
               onPress={() => {
                 // Says what is missing
-                if (isMissing(own, sitters)) start(1);
-                else playAgainst(table, sitters, own);
+                if (findMissing(playing) >= 0) start(1);
+                else playAgainst(table, playing);
               }}
             />
           ) : (
