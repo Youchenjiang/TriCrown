@@ -19,20 +19,14 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 4096 -gpu swiftshader_indirect > emu.log 2>&1 &
 timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'; sleep 8
 adb root; sleep 3; adb wait-for-device
-app=com.youchenjiang.tricrown; abi=""; say="abis $(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
-if [[ $say == *arm64-v8a* ]]; then abi="--abi arm64-v8a"; fi
-adb install $abi old.apk
-adb shell "mkdir -p /data/data/$app/files; echo KEPT > /data/data/$app/files/record"
-try() {
-  out=$(adb install -r $abi "$2" 2>&1) && r=ok || r="REFUSED $(grep -o 'INSTALL_[A-Z_]*' <<< "$out" | head -n 1)"
-  say="$say | $1: $r ($(adb shell cat /data/data/$app/files/record | tr -d '\r'))"
+app=com.youchenjiang.tricrown; say=""
+start() { # name, file, abi: does it open and stay open
+  adb uninstall $app > /dev/null 2>&1 || true
+  if ! adb install --abi "$3" "$2" > /dev/null 2>&1; then say="$say | $1 $3: not installable"; return; fi
+  adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 20
+  say="$say | $1 $3: pid $(adb shell pidof $app | tr -d '\r' || true) $(adb logcat -d | grep -oE 'Fatal signal [0-9]+ \([A-Z]+\)|FATAL EXCEPTION.*' | sort | uniq -c | head -n 2 | tr '\n' ' ' || true)"
 }
-try '1.7.3 -> new key' new.apk
-adb shell dumpsys package $app | grep -m1 versionName
-try 'fake with test key over it' fake.apk
-if [ -n "$abi" ]; then
-  adb shell wm size 540x1200; adb shell wm density 210; adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 25
-  say="$say | runs: pid $(adb shell pidof $app | tr -d '\r' || echo none), crashes $(adb logcat -d | grep -c 'FATAL EXCEPTION\|Fatal signal' || true)"
-  adb exec-out screencap -p > s.png; echo PICTURE; base64 -w 800 s.png; echo ENDPICTURE
-fi
+start 1.8.1 new.apk x86_64
+adb exec-out screencap -p > s.png; echo PICTURE; base64 -w 800 s.png; echo ENDPICTURE
+if [[ $(adb shell getprop ro.product.cpu.abilist) == *arm64-v8a* ]]; then start 1.8.1 new.apk arm64-v8a; start 1.7.3 old.apk arm64-v8a; fi
 echo "::notice title=Android $api::$say"
