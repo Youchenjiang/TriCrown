@@ -6,7 +6,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const { raise, raiseVersion } = require('../../../scripts/raise-version');
+const { propose, raise, raiseVersion } = require('../../../scripts/raise-version');
 const root = path.join(__dirname, '../../..');
 const FILES = ['version.json', 'package.json', 'package-lock.json', 'CHANGELOG.md'];
 const read = (folder: string, name: string) => fs.readFileSync(path.join(folder, name), 'utf8');
@@ -59,12 +59,19 @@ describe('Raising it', () => {
     [[], ['一', '二', '三', '四', '五'], ['長'.repeat(31)]].forEach(lines => {
       write(lines);
       const before = FILES.map(name => read(folder, name));
-      expect(() => raiseVersion(folder, 'last', '2027-01-02')).toThrow();
+      expect(() => raiseVersion(folder, '98.0.0', '2027-01-02')).toThrow();
       expect(FILES.map(name => read(folder, name))).toEqual(before);
     });
 
     write(['修好 $& 了']);
-    const version = raiseVersion(folder, 'last', '2027-01-02');
+    // A word only says which number it would be, for the owner to agree to
+    const untouched = FILES.map(name => read(folder, name));
+    const version = propose(folder, 'last');
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(() => raiseVersion(folder, 'last', '2027-01-02')).toThrow('agreed to');
+    expect(FILES.map(name => read(folder, name))).toEqual(untouched);
+
+    expect(raiseVersion(folder, version, '2027-01-02')).toBe(version);
     expect(JSON.parse(read(folder, 'version.json'))).toEqual({ version, news: ['修好 $& 了'] });
     expect(JSON.parse(read(folder, 'package.json')).version).toBe(version);
     expect(JSON.parse(read(folder, 'package-lock.json')).version).toBe(version);
