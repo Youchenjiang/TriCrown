@@ -7,7 +7,7 @@ import type { ThinkingOptions } from '../types';
 import { State, engine, isAllowed, playerCountOf } from './engine';
 import { judge } from './judge';
 import type { Shot } from './physics';
-import { Aims, findIdeas, shaken } from './shots';
+import { Aims, findIdeas, findWays, shaken } from './shots';
 
 /** Its own next shot: from all sides */
 const OWN_AIMS: Aims = {
@@ -15,21 +15,49 @@ const OWN_AIMS: Aims = {
   pulls: [1, 0.75, 0.5],
   drops: [60, 130, 210],
 };
-/** What comes later: a rough look is enough */
-const LATER_AIMS: Aims = { sides: [0, -0.45, 0.45], pulls: [1], drops: [130] };
 
-/** Shots tried out, and how many of them it thinks on about */
+/** How closely it looks at what comes after its shot */
+interface Care {
+  aims: Aims;
+  /** Shots it thinks on about */
+  favourites: number;
+  /** Times it does, each time with another small mistake of the hand */
+  rounds: number;
+  /** Answers it looks at for each of the others, and shots of its own after them */
+  answers: number;
+  followUps: number;
+  /** How much it believes that the others find the best answer */
+  belief: number;
+  /** Whether it also thinks of going anywhere else, not only to a rival or to the middle */
+  roams: boolean;
+}
+/** While many are left, a rough look is enough, and there is no time for more */
+const MANY: Care = {
+  aims: { sides: [0, -0.45, 0.45], pulls: [1], drops: [130] },
+  favourites: 8,
+  rounds: 4,
+  answers: 6,
+  followUps: 5,
+  belief: 0.7,
+  roams: false,
+};
+/** With only a few left, one shot decides: whoever takes a bait at the edge is thrown out next */
+const FEW: Care = {
+  aims: { sides: [0, -0.3, 0.3, -0.6, 0.6], pulls: [1, 0.7], drops: [60, 130, 210] },
+  favourites: 12,
+  rounds: 5,
+  answers: 14,
+  followUps: 6,
+  belief: 0.85,
+  roams: true,
+};
+const FEW_PIECES = 5;
+
+/** Shots tried out */
 const TRIES = 50;
-const FAVOURITES = 8;
-/** Times it thinks on about them, each time with another small mistake of the hand... */
-const ROUNDS = 4;
-/** ...and with this part of them, the best so far, but two at least */
+/** It thinks on about this part of them the next time, the best so far, but two at least */
 const KEPT = 0.6;
-/** Answers it looks at for each of the others, and shots of its own after them */
-const ANSWERS = 6;
-const FOLLOW_UPS = 5;
-/** How much it believes that the others find the best answer, and that it can go on as planned */
-const BELIEF = 0.7;
+/** How much it believes that it can go on as planned */
 const PLAN = 0.9;
 
 type Options = Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>;
@@ -47,12 +75,13 @@ const valueOf = ({ sum, times }: Favourite) => sum / times;
 function findBest(
   state: State,
   player: number,
+  aims: Aims,
   tries: number,
   worth: (after: State) => number,
   isPastDeadline: () => boolean
 ): { after: State; value: number } | null {
   let best: { after: State; value: number } | null = null;
-  for (const shot of findIdeas(state, player, LATER_AIMS, tries)) {
+  for (const shot of findIdeas(state, player, aims, tries)) {
     if (best && isPastDeadline()) break;
     const after = engine.apply(state, player, shot);
     const value = worth(after);
@@ -71,6 +100,8 @@ export function thinkAhead(
   hand: number,
   { random, isPastDeadline, style = {} }: Options
 ): Shot | null {
+  const isLate = state.spots.filter(Boolean).length <= FEW_PIECES;
+  const { aims, favourites: most, rounds, answers, followUps, belief, roams } = isLate ? FEW : MANY;
   const worthOf = ({ spots }: State) => judge(state, player, spots, style);
 
   /** What a position is worth once everybody had their turn */
@@ -82,29 +113,32 @@ export function thinkAhead(
       if (turn === player && i > 0) break;
       const from = now;
       const worthForThem = ({ spots }: State) => judge(from, turn, spots, {});
-      const answer = findBest(now, turn, ANSWERS, worthForThem, isPastDeadline);
+      const answer = findBest(now, turn, aims, answers, worthForThem, isPastDeadline);
       if (!answer) break;
       now = answer.after;
     }
     let value = worthOf(now);
     if (now.turn === player && !engine.result(now)) {
-      const next = findBest(now, player, FOLLOW_UPS, worthOf, isPastDeadline);
+      const next = findBest(now, player, aims, followUps, worthOf, isPastDeadline);
       if (next) value += PLAN * Math.max(0, next.value - value);
     }
-    return BELIEF * value + (1 - BELIEF) * worthOf(after);
+    return belief * value + (1 - belief) * worthOf(after);
   };
 
   const tried: Favourite[] = [];
-  for (const shot of findIdeas(state, player, OWN_AIMS, TRIES, true)) {
+  for (const shot of [
+    ...findIdeas(state, player, OWN_AIMS, TRIES, true),
+    ...(roams ? findWays(state, player) : []),
+  ]) {
     if (tried.length > 0 && isPastDeadline()) break;
     const after = engine.apply(state, player, shot);
     tried.push({ shot, after, sum: worthOf(after), times: 1 });
   }
   if (tried.length === 0) return null;
   const byValue = (a: Favourite, b: Favourite) => valueOf(b) - valueOf(a);
-  let favourites = tried.sort(byValue).slice(0, FAVOURITES);
+  let favourites = tried.sort(byValue).slice(0, most);
 
-  for (let round = 0; round < ROUNDS && !isPastDeadline(); round++) {
+  for (let round = 0; round < rounds && !isPastDeadline(); round++) {
     const thought: Favourite[] = [];
     for (const { shot, after, sum, times } of favourites) {
       if (thought.length > 0 && isPastDeadline()) break;
@@ -119,8 +153,8 @@ export function thinkAhead(
         times: round === 0 ? 1 : times + 1,
       });
     }
-    const most = Math.max(2, Math.ceil(favourites.length * KEPT));
-    favourites = thought.sort(byValue).slice(0, most);
+    const kept = Math.max(2, Math.ceil(favourites.length * KEPT));
+    favourites = thought.sort(byValue).slice(0, kept);
   }
   return favourites[0].shot;
 }

@@ -122,6 +122,10 @@ function knockAt(state: State, piece: number, other: number, { sides, pulls }: A
   });
 }
 
+/** The part of a full pull that sends a piece so far */
+const pullFor = (kind: number, way: number) =>
+  kind === CATAPULT ? way / FLIGHT_LENGTH : Math.sqrt(way * 2 * FRICTION) / UNITS[kind].speed;
+
 /** Back towards the middle, some of the way or all of it */
 function goBack({ spots, kinds, radius }: State, piece: number): Idea[] {
   const [x, y] = spots[piece]!;
@@ -130,9 +134,7 @@ function goBack({ spots, kinds, radius }: State, piece: number): Idea[] {
   const kind = kinds[piece];
   return WAYS_BACK.map(part => {
     const way = away * part;
-    const pull =
-      kind === CATAPULT ? way / FLIGHT_LENGTH : Math.sqrt(way * 2 * FRICTION) / UNITS[kind].speed;
-    const strength = (-Math.min(1, pull) * FULL_PULL) / away;
+    const strength = (-Math.min(1, pullFor(kind, way)) * FULL_PULL) / away;
     return { shot: toShot(piece, x * strength, y * strength), hope: 0.6 + (0.4 * away) / radius };
   });
 }
@@ -158,4 +160,37 @@ export function findIdeas(
     .sort((a, b) => b.hope - a.hope)
     .slice(0, most)
     .map(({ shot }) => shot);
+}
+
+/** Eight ways, as parts of the arena */
+const WAYS: readonly Spot[] = [
+  [1, 0],
+  [0.7, 0.7],
+  [0, 1],
+  [-0.7, 0.7],
+  [-1, 0],
+  [-0.7, -0.7],
+  [0, -1],
+  [0.7, -0.7],
+];
+/** To the middle and to places around it, wherever that is, for whoever gets out of the way */
+export function findWays(state: State, player: number): Shot[] {
+  const places: Spot[] = [
+    [0, 0],
+    ...[0.3, 0.6].flatMap(part =>
+      WAYS.map(([x, y]): Spot => [x * part * state.radius, y * part * state.radius])
+    ),
+  ];
+  return state.spots
+    .flatMap((spot, piece) => {
+      if (!spot || ownerOf(piece) !== player) return [];
+      const kind = state.kinds[piece];
+      return places.map(([toX, toY]) => {
+        const [x, y] = [toX - spot[0], toY - spot[1]];
+        const way = lengthOf(x, y) || 1;
+        const strength = (Math.min(1, pullFor(kind, way)) * FULL_PULL) / way;
+        return toShot(piece, x * strength, y * strength);
+      });
+    })
+    .filter(shot => isAllowed(state, player, shot));
 }

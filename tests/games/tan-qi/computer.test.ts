@@ -81,6 +81,31 @@ describe('The computer', () => {
     });
   });
 
+  it('should not take a bait at the edge that leaves it to be thrown out next', () => {
+    // One piece against two: a rider at the edge to be had, and an elephant that waits behind it
+    const spots: (Spot | null)[] = Array.from({ length: 10 }, () => null);
+    [spots[0], spots[1], spots[5]] = [
+      [-340, -490],
+      [-42, -98],
+      [-33, 199],
+    ];
+    const state: State = {
+      ...engine.start(2, () => 0),
+      ready: [true, true],
+      spots,
+      kinds: [1, 2, 0, 0, 0, 4, 0, 0, 0, 0],
+      turn: 1,
+      round: 13,
+      radius: 700,
+      count: 40,
+    };
+    [1, 2, 3, 4, 5].forEach(seed => {
+      let now = engine.apply(state, 1, chooseAction(state, 1, 'hard', options(seed)));
+      if (now.turn === 0) now = engine.apply(now, 0, chooseAction(now, 0, 'hard', options(seed)));
+      expect(now.spots[5]).not.toBeNull();
+    });
+  });
+
   it('should find something to do when nobody is within reach', () => {
     const state = position({ 2: [0, 0], 7: [0, 980], 10: [980, 0] });
     const action = chooseAction(state, 0, 'hard', options(1));
