@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ComputerLevel } from '../core/ComputerPlayer';
+import type { AnyLevel } from '../games/types';
 import { Seat, isComputer } from '../store/seats';
 import { LEVEL_NAMES } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
@@ -19,10 +19,11 @@ export const spokenSeatName = (seat: Seat): string =>
   `${isComputer(seat) ? '電腦' : ''}${seatName(seat)}`;
 
 /** One for each level, so that everybody sees how strong a computer is */
-export const BOT_ICONS: Record<ComputerLevel, IconName> = {
+export const BOT_ICONS: Record<AnyLevel, IconName> = {
   easy: 'botEasy',
   normal: 'botNormal',
   hard: 'botHard',
+  master: 'botMaster',
 };
 const OTHER_ICONS = { you: 'person', friend: 'person', guest: 'phone', empty: 'plus' } as const;
 export const seatIcon = (seat: Seat): IconName =>

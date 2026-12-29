@@ -4,8 +4,9 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { AnyLevel } from '../games/types';
 import { canPlayOnline } from '../store/onlineStore';
-import { LEVELS, OwnSeat, Seat, needsRoom } from '../store/seats';
+import { ALL_LEVELS, LEVELS, OwnSeat, Seat, needsRoom } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 import { ICON_BUTTON_SIZE, IconButton } from './IconButton';
 import { SeatDialog } from './SeatDialog';
@@ -14,9 +15,9 @@ import { SEAT_WIDTH, SeatView } from './SeatView';
 const PLACES = ['左邊：', '右邊：'];
 
 /** A computer for whoever only wants to watch */
-const OWN_CHOICES: OwnSeat[] = ['you', ...LEVELS];
-const otherChoices = (canBeEmpty: boolean): Seat[] => [
-  ...LEVELS,
+const ownChoices = (levels: AnyLevel[]): OwnSeat[] => ['you', ...levels];
+const otherChoices = (levels: AnyLevel[], canBeEmpty: boolean): Seat[] => [
+  ...levels,
   'friend',
   ...(canPlayOnline ? (['guest'] as const) : []),
   ...(canBeEmpty ? (['empty'] as const) : []),
@@ -34,6 +35,8 @@ interface SeatsLayoutProps {
   others: Seat[];
   /** Whether two can play it */
   canBeEmpty: boolean;
+  /** Whether there is a computer above the hard one */
+  hasMaster?: boolean;
   onChange: (index: number, seat: Seat) => void;
   onSwap: () => void;
   onHome: () => void;
@@ -49,6 +52,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   onOwnChange,
   others,
   canBeEmpty,
+  hasMaster = false,
   onChange,
   onSwap,
   onHome,
@@ -58,6 +62,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   const { width, height } = useWindowDimensions();
   const isShort = height < SHORT_SCREEN;
   const isWide = width >= WIDE_SCREEN && !isShort;
+  const levels = hasMaster ? ALL_LEVELS : LEVELS;
   /** Seat being changed */
   const [openSeat, setOpenSeat] = useState<number | 'own' | null>(null);
 
@@ -118,7 +123,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
       {openSeat === 'own' && (
         <SeatDialog
           seat={own}
-          choices={OWN_CHOICES}
+          choices={ownChoices(levels)}
           onChoose={seat => {
             onOwnChange(seat);
             setOpenSeat(null);
@@ -129,7 +134,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
       {openSeat !== null && openSeat !== 'own' && (
         <SeatDialog
           seat={others[openSeat]}
-          choices={otherChoices(canBeEmpty && others[1 - openSeat] !== 'empty')}
+          choices={otherChoices(levels, canBeEmpty && others[1 - openSeat] !== 'empty')}
           onChoose={seat => {
             onChange(openSeat, seat);
             setOpenSeat(null);

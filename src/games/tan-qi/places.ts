@@ -68,8 +68,9 @@ export const TEAMS: readonly Team[] = [
   ],
 ];
 
-/** Those that won most when the strongest computers played each other a few thousand times */
-export const BEST_TEAMS: readonly Team[] = [TEAMS[0], TEAMS[2], TEAMS[4]];
+/** The circle on the other side of each one, left for right */
+const ACROSS = [2, 1, 0, 6, 5, 4, 3, 11, 10, 9, 8, 7];
+export const mirror = (team: Team): Team => team.map(([circle, kind]) => [ACROSS[circle], kind]);
 
 export const countKind = (team: readonly Member[], kind: number): number =>
   team.filter(([, other]) => other === kind).length;

@@ -133,6 +133,8 @@ export const GameViewer: React.FC<GameViewerProps> = ({ width, course, sitters, 
             game!,
             play.state,
             names,
+            // One's own computers have habits instead
+            [],
             game!.engine.playersToAct(play.state),
             setDetail
           )}
