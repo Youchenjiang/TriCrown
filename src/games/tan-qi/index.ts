@@ -14,9 +14,11 @@ import {
   engine,
   groundOf,
   isLiningUp,
+  isPreparing,
   playerCountOf,
 } from './engine';
 import { showingOf } from './film';
+import { personalityOf } from './personalities';
 import { Shot, simulate } from './physics';
 import { rules } from './ruleCards';
 import { sidesOf } from './sides';
@@ -42,6 +44,11 @@ const game: GameDefinition<State, Action> = {
   engine,
   chooseAction,
   hasMaster: true,
+  // What everybody brings is a secret until all are ready
+  describeComputer: (state, player, level) =>
+    (level === 'hard' || level === 'master') && !isPreparing(state)
+      ? (personalityOf(state, player)?.word ?? null)
+      : null,
 
   describePlayer: (state, player) => ({
     color: sidesOf(playerCountOf(state))[player],

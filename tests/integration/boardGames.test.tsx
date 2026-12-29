@@ -304,6 +304,27 @@ describe('The master of 彈棋', () => {
     expect(screen.queryByText('大師')).toBeNull();
   });
 
+  it('should have what it is like on its card, and nobody else', () => {
+    const game = findGame('tan-qi')!;
+    let state = game.engine.start(3, () => 0);
+    [0, 1, 2].forEach(player => {
+      const options = { random: () => 0.3, isPastDeadline: () => false, recent: [] };
+      const action = game.chooseAction(state, player, 'master', options);
+      state = game.engine.apply(state, player, action);
+    });
+    const play: Play = {
+      id: 1,
+      gameId: 'tan-qi',
+      seats: ['you', 'master', 'normal'],
+      state,
+      steps: [],
+    };
+    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    const habit = /愛進攻|躲中間|穩重派|丟石頭|撿便宜/;
+    expect(screen.getAllByText(habit)).toHaveLength(1);
+    expect(screen.getByTestId('player-1').props.accessibilityLabel).toMatch(habit);
+  });
+
   it('should show what it would have done, when somebody asks while looking back', () => {
     const game = findGame('tan-qi')!;
     const steps: Step[] = [];

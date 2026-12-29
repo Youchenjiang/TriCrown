@@ -68,7 +68,14 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
             <PlayerCards
               isColumn={isSideways}
               seats={play.seats}
-              players={cardsOf(game, state, names, game.engine.playersToAct(state), setShownPlayer)}
+              players={cardsOf(
+                game,
+                state,
+                names,
+                play.seats,
+                game.engine.playersToAct(state),
+                setShownPlayer
+              )}
             />
             <StatusLine
               lead={`${step}／${last} 步`}

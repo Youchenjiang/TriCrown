@@ -44,13 +44,13 @@ describe('The computer', () => {
     [2, 3].forEach(playerCount => {
       const start = engine.start(playerCount, () => 0);
       (['hard', 'master'] as const).forEach(level => {
-        const chosen = Array.from({ length: 60 }, (_, seed) => {
+        const chosen = Array.from({ length: 80 }, (_, seed) => {
           const action = chooseAction(start, 1, level, options(seed * 1e6)) as LineUp;
           expect(isTeam(action.team)).toBe(true);
           return engine.apply(start, 1, action);
         });
         const ids = chosen.map(state => personalityOf(state, 1)!.id);
-        expect(new Set(ids)).toEqual(new Set(['bold', 'central', 'steady']));
+        expect(new Set(ids)).toEqual(new Set(['bold', 'central', 'steady', 'distant', 'patient']));
         expect(new Set(chosen.map(({ spots }) => JSON.stringify(spots))).size).toBeGreaterThan(12);
       });
     });

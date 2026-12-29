@@ -7,7 +7,7 @@
 import type { ThinkingOptions } from '../types';
 import { State, engine, isAllowed, playerCountOf } from './engine';
 import { foresee } from './mind';
-import { Personality, likingOf } from './personalities';
+import { Personality, isLate, likingOf } from './personalities';
 import type { Shot } from './physics';
 import { Aims, findIdeas, findWays, shaken } from './shots';
 
@@ -76,12 +76,13 @@ export function thinkAsMaster(
     return BELIEF * chances[player] + (1 - BELIEF) * plain;
   };
 
+  const own = isLate(state) ? null : personality;
   const tried: Favourite[] = [];
   const shots = [...findIdeas(state, player, OWN_AIMS, TRIES, true), ...findWays(state, player)];
   for (const shot of shots) {
     if (tried.length > 0 && isPastDeadline()) break;
     const after = engine.apply(state, player, shot);
-    const liking = personality ? LIKING * likingOf(personality, state, after, player) : 0;
+    const liking = own ? LIKING * likingOf(own, state, after, player) : 0;
     tried.push({ shot, after, liking, sum: foresee(after)[player], times: 1 });
   }
   if (tried.length === 0) return null;

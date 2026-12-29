@@ -197,6 +197,11 @@ export interface GameDefinition<S = unknown, A = unknown> {
   engine: GameEngine<S, A>;
   /** Whether there is a computer above the hard one */
   hasMaster?: boolean;
+  /**
+   * What a computer is like in this game, in three characters, such as 愛進攻; null when there is
+   * nothing to say, or not yet
+   */
+  describeComputer?(state: S, player: number, level: AnyLevel): string | null;
   /** Gets only `viewFor(state, player)`, so a computer cannot peek. */
   chooseAction(view: S, player: number, level: AnyLevel, options: ThinkingOptions): A;
 

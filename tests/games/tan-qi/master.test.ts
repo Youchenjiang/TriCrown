@@ -1,3 +1,4 @@
+import game from '../../../src/games/tan-qi';
 import { State, engine } from '../../../src/games/tan-qi/engine';
 import { foresee } from '../../../src/games/tan-qi/mind';
 import { PERSONALITIES, likingOf, personalityOf } from '../../../src/games/tan-qi/personalities';
@@ -76,14 +77,29 @@ describe('Personalities', () => {
     );
   });
 
-  it('should be none for whoever begins with something else', () => {
+  it('should be told by the first piece, and only in games from now on', () => {
     const state = position({ 0: [0, 0], 5: [100, 0] }, 0);
-    expect(personalityOf(state, 0)!.id).toBe('central');
-    expect(personalityOf({ ...state, kinds: state.kinds.map(() => 4) }, 0)).toBeNull();
+    const words = PERSONALITIES.map(({ word, favourite }) => {
+      const now = { ...state, kinds: state.kinds.map(() => favourite) };
+      expect(personalityOf(now, 1)!.word).toBe(word);
+      return word;
+    });
+    expect(new Set(words).size).toBe(5);
+    words.forEach(word => expect(word).toHaveLength(3));
+    expect(personalityOf({ ...state, soldier: undefined }, 0)).toBeNull();
+  });
+
+  it('should be on the card of a strong computer once everybody has lined up', () => {
+    const state = position({ 0: [0, 0], 5: [100, 0] }, 0);
+    const wordFor = game.describeComputer!;
+    expect(wordFor(state, 0, 'master')).toBe('躲中間');
+    expect(wordFor(state, 0, 'hard')).toBe('躲中間');
+    expect(wordFor(state, 0, 'normal')).toBeNull();
+    expect(wordFor({ ...state, ready: [true, false] }, 0, 'master')).toBeNull();
   });
 
   it('should like different things', () => {
-    const [bold, central, steady] = PERSONALITIES;
+    const [bold, central, steady, distant, patient] = PERSONALITIES;
     const before = position({ 0: [0, 500], 1: [0, 300], 5: [0, -900] }, 0);
     const knocked = position({ 0: [0, 500], 1: [0, 300] }, 1);
     const lost = position({ 0: [0, 500], 5: [0, -900] }, 1);
@@ -95,5 +111,14 @@ describe('Personalities', () => {
     expect(gain(steady, lost)).toBeLessThan(0);
     expect(gain(central, back)).toBeGreaterThan(0);
     expect(gain(bold, back)).toBe(0);
+    // Pushed about, but still there; and who did it
+    const pushed = position({ 0: [0, 500], 1: [0, 300], 5: [50, -950] }, 1);
+    expect(gain(patient, pushed)).toBeLessThan(0);
+    expect(gain(patient, knocked)).toBe(0);
+    const by = (piece: number): State => ({
+      ...pushed,
+      last: { piece, dx: 0, dy: -100, radius: 1000, isFenced: false, spots: before.spots },
+    });
+    expect(gain(distant, by(3))).toBeGreaterThan(gain(distant, by(1)));
   });
 });

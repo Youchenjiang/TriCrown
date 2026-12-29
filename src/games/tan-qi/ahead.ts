@@ -6,7 +6,7 @@
 import type { ThinkingOptions } from '../types';
 import { State, engine, isAllowed, playerCountOf } from './engine';
 import { judge } from './judge';
-import { Personality, likingOf } from './personalities';
+import { Personality, isLate, likingOf } from './personalities';
 import type { Shot } from './physics';
 import { Aims, findIdeas, findWays, shaken } from './shots';
 
@@ -52,8 +52,6 @@ const FEW: Care = {
   belief: 0.85,
   roams: true,
 };
-const FEW_PIECES = 5;
-
 /** Shots tried out */
 const TRIES = 50;
 /** It thinks on about this part of them the next time, the best so far, but two at least */
@@ -102,11 +100,18 @@ export function thinkAhead(
   personality: Personality | null,
   { random, isPastDeadline, style = {} }: Options
 ): Shot | null {
-  const isLate = state.spots.filter(Boolean).length <= FEW_PIECES;
-  const { aims, favourites: most, rounds, answers, followUps, belief, roams } = isLate ? FEW : MANY;
+  const {
+    aims,
+    favourites: most,
+    rounds,
+    answers,
+    followUps,
+    belief,
+    roams,
+  } = isLate(state) ? FEW : MANY;
+  const own = isLate(state) ? null : personality;
   const worthOf = (after: State) =>
-    judge(state, player, after.spots, style) +
-    (personality ? likingOf(personality, state, after, player) : 0);
+    judge(state, player, after.spots, style) + (own ? likingOf(own, state, after, player) : 0);
 
   /** What a position is worth once everybody had their turn */
   const thinkOn = (after: State): number => {

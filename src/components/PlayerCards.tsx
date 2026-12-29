@@ -21,6 +21,8 @@ export interface PlayerCardItem {
   text: string;
   /** The same for screen readers, when there is more to say */
   spoken?: string;
+  /** What a computer is like, in three characters */
+  habit?: string;
   isTurn: boolean;
   isOut: boolean;
   /** Games won and lost before this one, from the second in a row on */
@@ -55,7 +57,8 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
   return (
     <View style={[styles.strip, isColumn && styles.column]}>
       {players.map((player, index) => {
-        const { color, name, text, spoken, isTurn, isOut, tally, leads, hint, onPress } = player;
+        const { color, name, text, spoken, habit, isTurn, isOut, tally, leads, hint, onPress } =
+          player;
         const seat = seats[index];
         const ink = color ? FACTION_INK[color] : COLORS.textMuted;
         const side = color ? factionName(color) : '未定';
@@ -68,6 +71,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
             accessibilityLabel={[
               side,
               name,
+              habit,
               isOut ? '出局' : (spoken ?? text),
               tally && describeTally(tally),
             ]
@@ -114,6 +118,15 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                 >
                   {isOut ? '出局' : text}
                 </Text>
+                {habit && !isOut && (
+                  <Text
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    {...ONE_LINE}
+                    style={[styles.name, styles.habit, isTurn && styles.onInk]}
+                  >
+                    {habit}
+                  </Text>
+                )}
                 {leads && (
                   <Text
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -164,6 +177,7 @@ const styles = StyleSheet.create({
   side: { fontSize: 17, fontWeight: 'bold' },
   name: { flexShrink: 1, fontSize: 12.5, color: COLORS.text },
   left: { fontSize: 14, color: COLORS.text },
+  habit: { marginLeft: 3, fontWeight: 'bold', color: COLORS.accent },
   leads: { flexShrink: 1, fontSize: 12.5, color: COLORS.warning, fontWeight: 'bold' },
   wins: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 4 },
   crown: { width: 16, height: 11 },
