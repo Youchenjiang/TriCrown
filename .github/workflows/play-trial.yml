@@ -1,6 +1,6 @@
 # For now only: tries the bundle for Google Play on emulated phones. Publishes nothing.
 name: Play trial
-on: { push: { branches: [claude/google-play-trial] } }
+on: { push: { branches: [claude/google-play-trial], paths: [trial/phone.py, trial/prepare.sh, trial/run-id] } }
 permissions: { contents: read, actions: read }
 concurrency: { group: play-trial, cancel-in-progress: true }
 jobs:

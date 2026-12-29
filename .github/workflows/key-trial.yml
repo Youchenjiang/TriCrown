@@ -1,0 +1,14 @@
+# For now only: tries Google's tool that encrypts a signing key (PEPK), with keys made here and
+# thrown away. It reads no secret. The owner said yes to this on 2026-12-29.
+name: Key trial
+on: { push: { branches: [claude/google-play-trial], paths: ['trial/key/**', .github/workflows/key-trial.yml] } }
+permissions: { contents: read }
+jobs:
+  key:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - run: bash trial/key/try.sh
