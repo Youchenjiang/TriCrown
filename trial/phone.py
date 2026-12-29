@@ -55,7 +55,7 @@ def start(): adb(f'shell monkey -p {APP} -c android.intent.category.LAUNCHER 1')
 def stop(): adb(f'shell am force-stop {APP}'); time.sleep(1)
 def crashes(): return len(re.findall(r'FATAL EXCEPTION|Fatal signal', adb('logcat -d', 90)))
 def pieces():
-    return [d or t for t, d, r, b in words() if r.startswith('cell-')]
+    print([d or t for t, d, r, b in words() if r.startswith('cell-')]); return [d or t for t, d, r, b in words() if r.startswith('cell-')]
 def install(f, extra=''):
     r = sh(f'adb install -r {extra} {f}', timeout=200); return 'ok' if 'Success' in r.stdout else 'REFUSED ' + (r.stdout + r.stderr)[-200:]
 def play_some():
@@ -133,13 +133,13 @@ def shots():
         adb(f'shell am broadcast -a com.android.systemui.demo -e command {c}')
     start()
     def watch(name, seconds, level='困難'):
-        tap(name)
-        tap('你', need=False) or tap('你', exact=False); tap(level, exact=False)
+        tap(name); tap('新的一局', tries=2, need=False)
+        tap('你', tries=3, need=False) or tap('你', exact=False, tries=3, need=False) or tap('困難', exact=False); tap(level, exact=False)
         picture(f'shot-{name}-{level}-seats'); tap('看電腦下'); tap('開始玩', tries=1, need=False)
         for at in range(seconds[0]):
             time.sleep(seconds[1]); picture(f'shot-{name}-{level}-{at}')
         stop(); start()
-    for name, seconds, level in (('彈棋', (14, 4), '困難'), ('彈棋', (8, 5), '大師'), ('暗棋', (1, 6), '困難')):
+    for name, seconds, level in (('彈棋', (6, 4), '大師'),):
         try: watch(name, seconds, level)
         except Exception as e:
             note(f'{name} {level}: {e}'); picture(f'shot-{name}-{level}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
