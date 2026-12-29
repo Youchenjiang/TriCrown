@@ -26,7 +26,9 @@ start() { # name, file, abi: does it open and stay open
   adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null; sleep 20
   say="$say | $1 $3: pid $(adb shell pidof $app | tr -d '\r' || true) $(adb logcat -d | grep -oE 'Fatal signal [0-9]+ \([A-Z]+\)|FATAL EXCEPTION.*' | sort | uniq -c | head -n 2 | tr '\n' ' ' || true)"
 }
+unzip -l new.apk | grep -oE 'lib/[^/]+/' | sort | uniq -c | tr '\n' ' ' > libs; say="$say libs 1.8.1: $(cat libs)"
+unzip -l old.apk | grep -oE 'lib/[^/]+/' | sort | uniq -c | tr '\n' ' ' > libs; say="$say libs 1.7.3: $(cat libs)"
 start 1.8.1 new.apk x86_64
-adb exec-out screencap -p > s.png; echo PICTURE; base64 -w 800 s.png; echo ENDPICTURE
-if [[ $(adb shell getprop ro.product.cpu.abilist) == *arm64-v8a* ]]; then start 1.8.1 new.apk arm64-v8a; start 1.7.3 old.apk arm64-v8a; fi
+why=$(adb logcat -d | grep -A12 'FATAL EXCEPTION' | grep -oE "(Error|Exception|dlopen|couldn).{0,160}" | head -n 2 | tr '\n' ' ' || true); say="$say ($why)"
+start 1.7.3 old.apk x86_64
 echo "::notice title=Android $api::$say"
