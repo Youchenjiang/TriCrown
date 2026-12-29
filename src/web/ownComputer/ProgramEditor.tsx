@@ -10,7 +10,6 @@ import { guideFor } from '../../bots/guide';
 import type { OpenGame } from '../../bots/openGame';
 import type { Mistake } from '../../bots/sandbox/messages';
 import { Button } from '../../components/Button';
-import { useOwnComputer } from '../../store/ownComputer';
 import { COLORS } from '../../ui/theme';
 import { Select } from './Select';
 
@@ -61,11 +60,13 @@ const describeMistake = (guide: string, code: string, { line, message, turn }: M
 interface ProgramEditorProps {
   game: OpenGame;
   players: number;
+  code: string;
+  onChange: (code: string) => void;
   mistake: Mistake | null;
 }
 
-export const ProgramEditor: React.FC<ProgramEditorProps> = ({ game, players, mistake }) => {
-  const { code, change } = useOwnComputer();
+export const ProgramEditor: React.FC<ProgramEditorProps> = props => {
+  const { game, players, code, onChange, mistake } = props;
   const numbers = useRef<HTMLDivElement>(null);
 
   return (
@@ -75,7 +76,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ game, players, mis
         value={EXAMPLES.find(known => known.code === code)?.id ?? ''}
         choices={EXAMPLES}
         placeholder="選一個"
-        onChange={id => change({ code: EXAMPLES.find(known => known.id === id)!.code })}
+        onChange={id => onChange(EXAMPLES.find(known => known.id === id)!.code)}
       />
       <div style={BOX}>
         <div ref={numbers} aria-hidden style={NUMBERS}>
@@ -93,7 +94,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ game, players, mis
           autoComplete="off"
           autoCorrect="off"
           value={code}
-          onChange={event => change({ code: event.target.value })}
+          onChange={event => onChange(event.target.value)}
           onScroll={({ currentTarget }) => {
             if (numbers.current) numbers.current.scrollTop = currentTarget.scrollTop;
           }}

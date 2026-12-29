@@ -2,7 +2,9 @@
  * Who sits at the table: somebody's own computer, or one of the app's
  */
 
-import type { Sitter } from '../../bots/sandbox/messages';
+import type { Sitter as Playing } from '../../bots/sandbox/messages';
+import { hasProgram } from '../../bots/sandbox/messages';
+import type { OwnComputer, Sitter } from '../../store/ownComputer';
 import type { Player } from '../../store/seats';
 import { LEVEL_NAMES } from '../../ui/labels';
 
@@ -18,6 +20,18 @@ export function nameSitters(sitters: Sitter[]): string[] {
     return SITTER_NAMES[sitter] + (isAlone ? '' : NUMBERS[before]);
   });
 }
+
+/** With what each of one's own plays this game by */
+export const toPlaying = (sitters: Sitter[], owns: OwnComputer[], gameId: string): Playing[] =>
+  sitters.map((sitter, place) => {
+    if (sitter !== 'own') return sitter;
+    const { isProgram, code, brain, characters } = owns[place];
+    return isProgram ? { code } : { habits: { level: brain, character: characters[gameId] ?? {} } };
+  });
+
+/** The first place with a program that is empty, or -1 */
+export const findMissing = (sitters: Playing[]): number =>
+  sitters.findIndex(sitter => hasProgram(sitter) && sitter.code.trim() === '');
 
 /** As the rest of the app knows them: whoever is none of its computers comes from outside */
 export const toPlayers = (sitters: Sitter[]): Player[] =>

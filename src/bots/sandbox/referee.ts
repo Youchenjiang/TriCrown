@@ -10,6 +10,7 @@ import { toStyle } from '../character';
 import { Challenger, Computer, playTable, seatOf } from '../series';
 import { Asker, Failure, createAsker } from './asking';
 import { ANSWER_LIMIT_MS, START_LIMIT_MS } from './limits';
+import { hasProgram } from './messages';
 import type { FromReferee, Mistake, Move, ToProgram, ToReferee } from './messages';
 
 const scope = globalThis as unknown as {
@@ -59,7 +60,7 @@ scope.onmessage = async ({ data }) => {
   }
 
   const { request, gameNumber, ports } = data;
-  const { board, sitters, habits } = request;
+  const { board, sitters } = request;
   const game = findOpenGame(request.gameId, board)!;
   const random = Math.random;
   askers = ports.map(createAsker);
@@ -67,11 +68,11 @@ scope.onmessage = async ({ data }) => {
   const seated: (Challenger | Computer)[] = [];
   sitters.forEach((sitter, place) => {
     seated[seatOf(gameNumber, sitters.length, place)] =
-      sitter !== 'own'
+      typeof sitter === 'string'
         ? { level: sitter }
-        : habits
-          ? { level: habits.level, style: toStyle(game.id, habits.character) }
-          : createProgramPlayer(waiting.shift()!, game, board);
+        : hasProgram(sitter)
+          ? createProgramPlayer(waiting.shift()!, game, board)
+          : { level: sitter.habits.level, style: toStyle(game.id, sitter.habits.character) };
   });
 
   let untold: Move[] = [];

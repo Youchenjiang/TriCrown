@@ -5,6 +5,7 @@
 import { ANSWER_LIMIT_MS, START_LIMIT_MS } from './limits';
 import { Asker, Failure, createAsker } from './asking';
 import { cleanCode, countLinesBefore, toOwnLine, toWorkerText } from './lines';
+import { hasProgram } from './messages';
 import type {
   FromFrame,
   FromReferee,
@@ -65,11 +66,15 @@ let stop: (() => void) | null = null;
 let answer: ((message: Extract<ToFrame, { type: 'ask' }>) => void) | null = null;
 
 function start(request: SeriesRequest): void {
-  const text = toWorkerText(__PROGRAM__, cleanCode(request.code));
   // Habits need no worker of their own
-  const programCount = request.habits
-    ? 0
-    : request.sitters.filter(sitter => sitter === 'own').length;
+  const texts = request.sitters
+    .filter(hasProgram)
+    .map(({ code }) => toWorkerText(__PROGRAM__, cleanCode(code)));
+  /** Whoever holds the game needs to know where the programs sit, not what is in them */
+  const table = {
+    ...request,
+    sitters: request.sitters.map(sitter => (hasProgram(sitter) ? { code: '' } : sitter)),
+  };
   const running = new Set<Running>();
   let next = 0;
   let finished = 0;
@@ -98,7 +103,7 @@ function start(request: SeriesRequest): void {
         return;
       }
       // New workers each game: nothing is left over from the one before
-      programs = Array.from({ length: programCount }, () =>
+      programs = texts.map(text =>
         startProgram(text, failure => {
           const broken: ToReferee = { type: 'broken', ...failure };
           referee.worker.postMessage(broken);
@@ -109,7 +114,7 @@ function start(request: SeriesRequest): void {
       const gameNumber = next++;
       const play: ToReferee = {
         type: 'play',
-        request: { ...request, code: '' },
+        request: table,
         gameNumber,
         ports,
       };
@@ -137,10 +142,10 @@ function start(request: SeriesRequest): void {
 }
 
 /** The page runs the game and only wants answers */
-function sit({ code, seats, ...table }: SittingRequest): void {
-  const text = toWorkerText(__PROGRAM__, cleanCode(code));
+function sit({ programs, ...table }: SittingRequest): void {
   const askers = new Map<number, { asker: Asker; begun: Promise<unknown>; number: number }>();
-  const running = seats.map(seat => {
+  const running = programs.map(({ seat, code }) => {
+    const text = toWorkerText(__PROGRAM__, cleanCode(code));
     const program = startProgram(text, failure => asker.breakOff(failure));
     const asker = createAsker(program.port);
     const begun = asker.ask({ type: 'begin', ...table }, START_LIMIT_MS);
@@ -159,7 +164,7 @@ function sit({ code, seats, ...table }: SittingRequest): void {
       const said = await player.asker.ask({ type: 'turn', number, turn, view }, ANSWER_LIMIT_MS);
       tell({ type: 'answer', seat, answer: said });
     } catch (error) {
-      tell({ type: 'mistake', mistake: { ...(error as Failure), turn } });
+      tell({ type: 'mistake', seat, mistake: { ...(error as Failure), turn } });
     }
   };
 }

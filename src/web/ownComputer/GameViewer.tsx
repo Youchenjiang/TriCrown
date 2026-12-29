@@ -6,7 +6,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DarkState } from '../../bots/games/darkChess';
-import type { Sitter } from '../../bots/sandbox/messages';
 import { seatOf } from '../../bots/series';
 import { IconButton } from '../../components/IconButton';
 import { PlayDetail, cardsOf } from '../../components/PlayDetail';
@@ -19,6 +18,7 @@ import { GAME_MODES } from '../../core/GameModes';
 import type { Match } from '../../core/types';
 import { findGame } from '../../games';
 import { useGameStore } from '../../store/gameStore';
+import type { Sitter } from '../../store/ownComputer';
 import type { Play } from '../../store/play';
 import { describeLastAction } from '../../ui/labels';
 import { PlaybackSpeedContext } from '../../ui/playbackSpeed';
