@@ -36,7 +36,7 @@ import {
 } from '../store/play';
 import { ownScore, useScores } from '../store/scoreStore';
 import { isWatched as isWatchedBy, playsHere } from '../store/seats';
-import { gameStyles, sidewaysStyles, useBoardArea, useIsLow } from '../ui/gameLayout';
+import { gameStyles, sidewaysStyles, useBoardArea, useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { factionName } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
@@ -131,6 +131,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     : play;
   const { seats, state, steps } = shown;
   const isLow = useIsLow();
+  const isVeryLow = useIsVeryLow();
   const isSideways = isLow && !!game.turns;
   const { area, isMeasured, onLayout } = useBoardArea(isSideways);
   const [showRules, setShowRules] = useState(false);
@@ -386,7 +387,13 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         />
       ) : (
         <>
-          <View style={[gameStyles.side, isSideways && sidewaysStyles.side]}>
+          <View
+            style={[
+              gameStyles.side,
+              isSideways && sidewaysStyles.side,
+              isSideways && isVeryLow && sidewaysStyles.lowSide,
+            ]}
+          >
             <PlayerCards
               isColumn={isSideways}
               seats={seats}
