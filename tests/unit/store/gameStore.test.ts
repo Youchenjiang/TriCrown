@@ -572,6 +572,21 @@ it('should keep a record for each mix of levels', () => {
   expect(recordKey('three-kingdoms', ['you', 'hard', 'hard'])).toBe('three-kingdoms:hard');
   expect(recordKey('three-kingdoms', ['hard', 'easy'], true)).toBe('three-kingdoms:easy+hard:team');
   expect(recordKey('classic', ['normal', 'empty'])).toBe('classic:normal');
+  expect(recordKey('classic', ['master', 'empty'])).toBe('classic:master');
+});
+
+it('should let the master play where it sits', () => {
+  store().setOther(0, 'master');
+  store().setOther(1, 'master');
+  store().setOwn('master');
+  store().newMatch();
+  expect(store().seats).toEqual(['master', 'master', 'master']);
+  for (let turn = 1; turn <= 12; turn++) {
+    store().playComputerTurn();
+    expect(store().match!.turnCount).toBe(turn);
+  }
+  store().setOwn('you');
+  store().setOther(1, 'normal');
 });
 
 describe('Saved by an older version', () => {

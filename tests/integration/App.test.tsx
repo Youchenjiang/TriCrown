@@ -1005,6 +1005,27 @@ describe('Ending', () => {
     expect(screen.getByText(/^0／3 步/)).toBeTruthy();
   });
 
+  it('should show what the master would have done, when somebody asks while looking back', async () => {
+    await openGame(
+      midGame(GAME_MODES.classic, { 0: piece('Rook', 'red'), 6: piece('Pawn', 'black') })
+    );
+    tap(0);
+    tap(1);
+    tap(6);
+    tap(2);
+    tap(1);
+    tap(2);
+    waitForResult();
+    fireEvent.press(screen.getByText('回顧'));
+    const bulb = () => screen.getByLabelText('大師會怎麼做');
+    expect(bulb().props.accessibilityState).toEqual({ disabled: true }); // Nothing left to do
+    fireEvent.press(screen.getByLabelText('上一步'));
+    fireEvent.press(bulb());
+    expect(screen.getByText('2／3 步　大師會這樣：俥吃卒')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('下一步'));
+    expect(screen.getByText('3／3 步　玩家一俥吃卒')).toBeTruthy();
+  });
+
   it('should let players look at the final board, which no longer reacts', async () => {
     await openGame(lastCapture());
     tap(0);

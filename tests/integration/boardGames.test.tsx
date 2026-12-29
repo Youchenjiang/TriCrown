@@ -291,7 +291,7 @@ describe('Looking back', () => {
   });
 });
 
-describe('The master of 彈棋', () => {
+describe('The master', () => {
   it('should only sit at tables that have one', async () => {
     await openTable('彈棋', ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
@@ -303,6 +303,12 @@ describe('The master of 彈棋', () => {
     await openTable('跳棋', ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
     expect(screen.queryByText('大師')).toBeNull();
+    screen.unmount();
+
+    await openTable('軍棋', ['normal', 'normal']);
+    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
+    fireEvent.press(screen.getByText('大師'));
+    expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
   });
 
   it('should have what it is like on its card, and nobody else', () => {
@@ -324,6 +330,33 @@ describe('The master of 彈棋', () => {
     const habit = /愛進攻|躲中間|穩重派|丟石頭|撿便宜/;
     expect(screen.getAllByText(habit)).toHaveLength(1);
     expect(screen.getByTestId('player-1').props.accessibilityLabel).toMatch(habit);
+  });
+
+  it('should tell in the review of 軍棋 too, from a button beside the others', () => {
+    const game = findGame('three-luzhanqi')!;
+    const steps: Step[] = [];
+    let state = game.engine.start(2, () => 0) as object;
+    for (let i = 0; i < 4; i++) {
+      const [player] = game.engine.playersToAct(state);
+      const [action] = game.engine.legalActions(state, player);
+      steps.push({ player, action, before: state });
+      state = game.engine.apply(state, player, action) as object;
+    }
+    const play: Play = {
+      id: 1,
+      gameId: 'three-luzhanqi',
+      seats: ['you', 'master'],
+      state,
+      steps,
+    };
+    render(<PlayReplay game={game} play={play} firstStep={1} buttons={[]} />);
+    const bulb = () => screen.getByLabelText('大師會怎麼做');
+    expect(bulb().props.accessibilityState).toEqual({ disabled: true }); // Still setting up
+    pressIcon('下一步');
+    fireEvent.press(bulb());
+    expect(screen.getByText(/大師會這樣：/)).toBeTruthy();
+    pressIcon('下一步');
+    expect(bulb().props.accessibilityState).toEqual({ disabled: true }); // The computer's turn
   });
 
   it('should leave out the games won on a card without room for both', () => {
