@@ -68,8 +68,105 @@ export const TEAMS: readonly Team[] = [
   ],
 ];
 
-/** Those that won most when the strongest computers played each other a few thousand times */
-export const BEST_TEAMS: readonly Team[] = [TEAMS[0], TEAMS[2], TEAMS[4]];
+/**
+ * What the hard computers bring, by number of players: those that won most when they played each
+ * other with thousands of teams. With two, stones and riders decide; with three, whoever cannot be
+ * pushed off lasts.
+ */
+export const BEST_TEAMS: Record<number, readonly Team[]> = {
+  2: [
+    [
+      [1, GENERAL],
+      [2, CATAPULT],
+      [4, RIDER],
+      [7, CATAPULT],
+      [9, RIDER],
+    ],
+    [
+      [0, RIDER],
+      [1, GENERAL],
+      [4, CATAPULT],
+      [5, RIDER],
+      [9, CATAPULT],
+    ],
+    [
+      [0, CATAPULT],
+      [1, GENERAL],
+      [3, RIDER],
+      [6, RIDER],
+      [9, CATAPULT],
+    ],
+    [
+      [1, GENERAL],
+      [3, RIDER],
+      [4, RIDER],
+      [6, CATAPULT],
+      [8, CATAPULT],
+    ],
+    [
+      [0, GENERAL],
+      [1, GENERAL],
+      [3, CATAPULT],
+      [6, RIDER],
+      [9, CATAPULT],
+    ],
+    [
+      [0, CATAPULT],
+      [1, SOLDIER],
+      [3, RIDER],
+      [6, RIDER],
+      [9, CATAPULT],
+    ],
+  ],
+  3: [
+    [
+      [1, ELEPHANT],
+      [2, ELEPHANT],
+      [5, RIDER],
+      [6, SOLDIER],
+      [7, RIDER],
+    ],
+    [
+      [0, ELEPHANT],
+      [1, ELEPHANT],
+      [2, CATAPULT],
+      [3, GENERAL],
+      [6, GENERAL],
+    ],
+    [
+      [0, ELEPHANT],
+      [1, ELEPHANT],
+      [2, GENERAL],
+      [6, CATAPULT],
+      [7, GENERAL],
+    ],
+    [
+      [0, RIDER],
+      [1, ELEPHANT],
+      [2, ELEPHANT],
+      [4, CATAPULT],
+      [8, CATAPULT],
+    ],
+    [
+      [0, ELEPHANT],
+      [1, GENERAL],
+      [2, ELEPHANT],
+      [4, CATAPULT],
+      [9, GENERAL],
+    ],
+    [
+      [1, ELEPHANT],
+      [2, ELEPHANT],
+      [5, CATAPULT],
+      [6, RIDER],
+      [7, SOLDIER],
+    ],
+  ],
+};
+
+/** The circle on the other side of each one, left for right */
+const ACROSS = [2, 1, 0, 6, 5, 4, 3, 11, 10, 9, 8, 7];
+export const mirror = (team: Team): Team => team.map(([circle, kind]) => [ACROSS[circle], kind]);
 
 export const countKind = (team: readonly Member[], kind: number): number =>
   team.filter(([, other]) => other === kind).length;

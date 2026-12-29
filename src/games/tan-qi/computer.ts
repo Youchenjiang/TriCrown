@@ -6,10 +6,10 @@
 
 import type { Level, ThinkingOptions } from '../types';
 import { thinkAhead } from './ahead';
-import { Action, State, engine, groundOf, isAllowed, isPreparing } from './engine';
+import { Action, State, engine, groundOf, isAllowed, isPreparing, playerCountOf } from './engine';
 import { judge } from './judge';
 import { FLIGHT_LENGTH, FRICTION, FULL_PULL, Shot, simulate } from './physics';
-import { BEST_TEAMS, CIRCLES, TEAMS, Team, countKind } from './places';
+import { BEST_TEAMS, CIRCLES, TEAMS, Team, countKind, mirror } from './places';
 import { shaken, toShot } from './shots';
 import { CATAPULT, MOST_OF_A_KIND, SIZE, UNITS, ownerOf } from './units';
 
@@ -87,10 +87,14 @@ function anyTeam(random: () => number): Team {
 }
 
 /** The easy one takes what comes, the others know what goes well together */
-function chooseTeam(level: Level, random: () => number): Team {
+function chooseTeam(level: Level, playerCount: number, random: () => number): Team {
   if (level === 'easy') return anyTeam(random);
-  const known = level === 'hard' ? BEST_TEAMS : TEAMS;
-  return known[Math.floor(random() * known.length)].map(([circle, kind]) => [circle, kind]);
+  const known = level === 'hard' ? BEST_TEAMS[playerCount] : TEAMS;
+  const team: Team = known[Math.floor(random() * known.length)].map(([circle, kind]) => [
+    circle,
+    kind,
+  ]);
+  return level === 'hard' && random() < 0.5 ? mirror(team) : team;
 }
 
 /** Tries a few shots out, whichever come to mind, and takes the best one */
@@ -125,7 +129,7 @@ export function chooseAction(
 ): Action {
   const { random } = options;
   if (isPreparing(view)) {
-    return { team: chooseTeam(level, random) };
+    return { team: chooseTeam(level, playerCountOf(view), random) };
   }
   const { tries, hand } = SKILLS[level];
   const best =
