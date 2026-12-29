@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
+  Platform,
   Pressable,
   StyleSheet,
   Vibration,
@@ -47,7 +48,11 @@ const BUZZES: Record<EndingKind, number | number[]> = {
 };
 /** For whoever wants less motion, only the last picture */
 const CALM_MS = 1600;
-const RAYS = require('../../assets/endings/rays.png');
+/** The largest picture of all: a browser draws it from lines, sharp at every size */
+const RAYS =
+  Platform.OS === 'web'
+    ? require('../../assets/endings/rays.svg')
+    : require('../../assets/endings/rays.png');
 
 const GOLD = '#F6B51E';
 const CREAM = '#FFF1D2';
