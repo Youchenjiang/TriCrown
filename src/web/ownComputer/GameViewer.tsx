@@ -61,13 +61,15 @@ export function showCourse(course: Course, step: number, sitters: Sitter[]) {
 }
 
 interface GameViewerProps {
+  /** For the board */
+  width: number;
   course: Course;
   sitters: Sitter[];
   /** The last position has been seen, and nobody stopped it before */
   onEnd: () => void;
 }
 
-export const GameViewer: React.FC<GameViewerProps> = ({ course, sitters, onEnd }) => {
+export const GameViewer: React.FC<GameViewerProps> = ({ width, course, sitters, onEnd }) => {
   const speed = useGameStore(state => state.playbackSpeed);
   const [step, setStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -138,7 +140,7 @@ export const GameViewer: React.FC<GameViewerProps> = ({ course, sitters, onEnd }
       )}
       <StatusLine lead={`${step}／${last} 步`} text={said} />
       <PlaybackSpeedContext.Provider value={speed}>
-        <Board play={play} matches={matches} viewer={viewer} />
+        <Board width={width} play={play} matches={matches} viewer={viewer} />
       </PlaybackSpeedContext.Provider>
       <View style={styles.controls}>
         <IconButton

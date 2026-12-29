@@ -23,6 +23,8 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   /** Games to play, as it was when they began */
   const [total, setTotal] = useState(0);
+  /** Changes with every time they are begun */
+  const [run, setRun] = useState(0);
   const [mistake, setMistake] = useState<Mistake | null>(null);
   const [isUnreachable, setIsUnreachable] = useState(false);
   /** Everything about them, too much for drawing anew with every move */
@@ -50,15 +52,14 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
 
   const start = (games: number) => {
     stop();
-    courses.current = [];
-    setOutcomes([]);
     setIsUnreachable(false);
     const isEmpty = isMissing(own, sitters);
     setMistake(isEmpty ? NOTHING_TO_RUN : null);
     if (isEmpty) return;
     const { game, board, players } = table;
-    setTotal(games);
     setIsRunning(true);
+    /** The last games stay in sight until the first new one, so that the page keeps its height */
+    const known: Course[] = [];
     const request = {
       code: '',
       ...own,
@@ -69,10 +70,14 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
       lanes: countLanes(),
     };
     series.current = startSeries(request, message => {
-      const known = courses.current;
       if (message.type === 'begin') {
         const { gameNumber } = message;
         known[gameNumber] = new Course(game, players, gameNumber, message.start);
+        if (known[0] && courses.current !== known) {
+          courses.current = known;
+          setTotal(games);
+          setRun(before => before + 1);
+        }
         showOutcomes();
       } else if (message.type === 'moves') {
         known[message.gameNumber].moves.push(...message.moves);
@@ -102,5 +107,5 @@ export function useContest(table: OwnTable, sitters: Sitter[], own: Own) {
   }, [game, players, who, what]);
   useEffect(() => () => series.current?.stop(), []);
 
-  return { isRunning, outcomes, total, courses, mistake, isUnreachable, start, stop };
+  return { isRunning, outcomes, total, run, courses, mistake, isUnreachable, start, stop };
 }

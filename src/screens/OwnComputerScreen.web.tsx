@@ -23,6 +23,7 @@ import { Habits } from '../web/ownComputer/Habits';
 import { ProgramEditor } from '../web/ownComputer/ProgramEditor';
 import { Seats } from '../web/ownComputer/Seats';
 import { Select } from '../web/ownComputer/Select';
+import { Swap } from '../web/ownComputer/Swap';
 import { WinRates } from '../web/ownComputer/WinRates';
 import { playAgainst } from '../web/ownComputer/opponent';
 import { createSample } from '../web/ownComputer/sample';
@@ -60,26 +61,24 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
   /** Beside the person there is one place less */
   const sitters = kept.slice(0, joins ? players - 1 : players);
   const contest = useContest(table, sitters, own);
-  const { isRunning, outcomes, total, courses, isUnreachable, start, stop } = contest;
+  const { isRunning, outcomes, total, run, courses, isUnreachable, start, stop } = contest;
   const mistake = contest.mistake ?? lastMistake;
 
   /** The game on the board. Until somebody chooses one, they are shown one after the other. */
   const [shown, setShown] = useState({ number: 0, isChosen: false });
-  const [isSeen, setIsSeen] = useState(false);
+  /** The one that was shown to its end last */
+  const [seenId, setSeenId] = useState(0);
   const results = useRef<HTMLDivElement>(null);
   const show = useCallback((number: number, isChosen: boolean) => {
     setShown({ number, isChosen });
-    setIsSeen(false);
   }, []);
   const choose = useCallback((number: number) => show(number, true), [show]);
   const isNone = outcomes.length === 0;
+  const [boardWidth, setBoardWidth] = useState(0);
   useEffect(() => {
-    if (isNone) {
-      show(0, false);
-      return;
-    }
+    show(0, false);
     // On a phone, what happens is further down than the button that began it
-    if (isWide) return;
+    if (isNone || isWide) return;
     const timer = setTimeout(
       () => results.current?.scrollIntoView({ behavior: 'smooth' }),
       LAID_OUT_MS
@@ -87,7 +86,10 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
     return () => clearTimeout(timer);
     // Turning the phone is no news
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNone, show]);
+  }, [run, isNone, show]);
+  // The first one, when there are new games and none has been chosen yet
+  const course = isNone ? undefined : (courses.current[shown.number] ?? courses.current[0]);
+  const isSeen = course !== undefined && course.id === seenId;
   const hasNext = shown.number + 1 < outcomes.length;
   useEffect(() => {
     if (isSeen && hasNext && !shown.isChosen) show(shown.number + 1, false);
@@ -102,7 +104,6 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
   const seat = (place: number, sitter: Sitter) =>
     change({ sitters: kept.map((other, i) => (i === place ? sitter : other)) });
   const names = nameSitters(sitters);
-  const course = isNone ? undefined : courses.current[shown.number];
 
   return (
     <View style={[styles.screen, isWide && styles.wideScreen]}>
@@ -192,16 +193,23 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
           {!isNone && (
             <GameStrip outcomes={outcomes} names={names} shown={shown.number} onShow={choose} />
           )}
-          {course ? (
-            <GameViewer
-              key={course.id}
-              course={course}
-              sitters={sitters}
-              onEnd={() => setIsSeen(true)}
-            />
-          ) : (
-            <Board {...showCourse(sample, sample.moves.length, SAMPLE_SITTERS.slice(0, players))} />
-          )}
+          <View onLayout={({ nativeEvent: { layout } }) => setBoardWidth(layout.width)}>
+            <Swap id={course?.id ?? game.id + players}>
+              {course ? (
+                <GameViewer
+                  width={boardWidth}
+                  course={course}
+                  sitters={sitters}
+                  onEnd={() => setSeenId(course.id)}
+                />
+              ) : (
+                <Board
+                  width={boardWidth}
+                  {...showCourse(sample, sample.moves.length, SAMPLE_SITTERS.slice(0, players))}
+                />
+              )}
+            </Swap>
+          </View>
         </View>
       </ScrollView>
     </View>
