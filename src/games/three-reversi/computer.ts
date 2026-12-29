@@ -7,7 +7,7 @@
  * there it plays the rest out many times and takes what wins most often.
  */
 
-import type { Level, Style, ThinkingOptions } from '../types';
+import type { AnyLevel, Style, ThinkingOptions } from '../types';
 import {
   EMPTY,
   Placement,
@@ -18,6 +18,7 @@ import {
   getGrid,
 } from './engine';
 import type { Grid } from './grid';
+import { thinkAsMaster } from './master';
 
 /** Random score added by the easier levels */
 const NOISE = { easy: 5, normal: 10 };
@@ -250,15 +251,17 @@ function playOut(search: Search, player: number, random: () => number): number {
 }
 
 export function chooseAction(
-  { playerCount, stones }: ReversiState,
+  state: ReversiState,
   player: number,
-  level: Level,
+  level: AnyLevel,
   {
     random,
     isPastDeadline,
     style = {},
   }: Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>
 ): ReversiAction {
+  if (level === 'master') return { cell: thinkAsMaster(state, player, { isPastDeadline }) };
+  const { playerCount, stones } = state;
   const grid = getGrid(playerCount);
   const search: Search = {
     playerCount,
