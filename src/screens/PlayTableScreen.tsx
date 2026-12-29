@@ -55,6 +55,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
         onOwnChange={seat => setOwn(game.id, seat)}
         others={others}
         canBeEmpty={game.playerCounts.includes(2)}
+        hasMaster={game.hasMaster}
         onChange={(index, seat) => setOther(game.id, index, seat)}
         onSwap={() => swapOthers(game.id)}
         onHome={onHome}

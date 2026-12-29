@@ -390,10 +390,12 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             <PlayerCards
               isColumn={isSideways}
               seats={seats}
-              players={cardsOf(game, view, names, acting, setShownPlayer).map((card, player) => ({
-                ...card,
-                tally: knownTallies.current?.[player],
-              }))}
+              players={cardsOf(game, view, names, seats, acting, setShownPlayer).map(
+                (card, player) => ({
+                  ...card,
+                  tally: knownTallies.current?.[player],
+                })
+              )}
             />
             <StatusLine
               lead={

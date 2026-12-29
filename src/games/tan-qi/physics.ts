@@ -5,7 +5,7 @@
  * exact to the last digit everywhere (Math.sin and its like are not), and fixed steps of time.
  */
 
-import { CATAPULT, UNITS } from './units';
+import { CATAPULT, FORMER_SOLDIER, SOLDIER, UNITS } from './units';
 
 /** Across and down from the middle of the arena */
 export type Spot = [x: number, y: number];
@@ -21,6 +21,8 @@ export interface Ground {
   radius: number;
   /** For the first few shots nothing can fall off */
   isFenced: boolean;
+  /** Radius of the soldiers. Left out in games from before they became smaller. */
+  soldier?: number;
 }
 
 /** Longest pull, as the length of a shot */
@@ -32,7 +34,7 @@ const MOST_STEPS = STEPS_A_SECOND * 8;
 /** Speed lost on sand, units a second every second: they are heavy, and slide for a while */
 export const FRICTION = 620;
 /** Speed kept in a knock, and against the fence */
-const BOUNCE = 0.86;
+export const BOUNCE = 0.86;
 const FENCE_BOUNCE = 0.35;
 /** A stone thrown through the air is this long on its way, however far that is */
 export const FLIGHT_STEPS = 48;
@@ -40,7 +42,7 @@ export const FLIGHT_STEPS = 48;
 export const FLIGHT_LENGTH = 1500;
 /** Where it lands, everybody this near is pushed away */
 export const BLAST_RADIUS = 290;
-const BLAST_SPEED = 1010;
+export const BLAST_SPEED = 1010;
 
 /** Something to see and to hear: a knock, a landing, or a fall */
 export interface Event {
@@ -66,7 +68,7 @@ export function simulate(
   spots: (Spot | null)[],
   kinds: readonly number[],
   { piece, dx, dy }: Shot,
-  { radius, isFenced }: Ground,
+  { radius, isFenced, soldier = FORMER_SOLDIER }: Ground,
   watch?: Watcher
 ): Outcome {
   const count = spots.length;
@@ -75,7 +77,7 @@ export function simulate(
   const vx = spots.map(() => 0);
   const vy = spots.map(() => 0);
   const isOn = spots.map(spot => spot !== null);
-  const size = kinds.map(kind => UNITS[kind].radius);
+  const size = kinds.map(kind => (kind === SOLDIER ? soldier : UNITS[kind].radius));
   const mass = kinds.map(kind => UNITS[kind].mass);
   const events: Event[] = [];
 

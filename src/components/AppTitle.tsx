@@ -4,8 +4,10 @@
 
 import React from 'react';
 import { Image, useWindowDimensions } from 'react-native';
+import { sharpPicture } from '../ui/sharpPicture';
 import { SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 
+const TITLE = require('../../assets/title/title-zh.png');
 /** Size it is drawn at */
 const WIDTH = 280;
 const HEIGHT = 93;
@@ -17,7 +19,7 @@ export const AppTitle: React.FC = () => {
   const width = Math.min(widest, screen.width * 0.78);
   return (
     <Image
-      source={require('../../assets/title/title-zh.png')}
+      source={sharpPicture(TITLE, width)}
       accessible
       accessibilityRole="header"
       accessibilityLabel="三人成棋"

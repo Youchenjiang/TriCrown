@@ -16,6 +16,7 @@ import {
   State,
   countPieces,
   engine,
+  groundOf,
   isAllowed,
   isFenced,
   isLiningUp,
@@ -81,8 +82,7 @@ function outcomeOf(state: State, { piece, dx, dy }: Shot): State['spots'] {
   const key = `${piece} ${dx} ${dy}`;
   const found = known.get(key);
   if (found) return found;
-  const ground = { radius: state.radius, isFenced: isFenced(state) };
-  const { spots } = simulate(state.spots, state.kinds, { piece, dx, dy }, ground);
+  const { spots } = simulate(state.spots, state.kinds, { piece, dx, dy }, groundOf(state));
   known.set(key, spots);
   return spots;
 }
@@ -166,6 +166,7 @@ export const tanQi: OpenGame<State, Action> = {
   name: '彈棋',
   playerCounts: [3, 2],
   stateVersion: 2,
+  roomVersions: [3],
   canLookAhead: true,
   mostSteps: 300,
   start: engine.start,

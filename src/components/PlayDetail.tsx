@@ -4,6 +4,7 @@
 
 import React from 'react';
 import type { AnyGame } from '../games';
+import { Player, isComputer } from '../store/seats';
 import { factionName } from '../ui/labels';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -31,17 +32,22 @@ export const PlayDetail: React.FC<PlayDetailProps> = ({ game, state, player, nam
   );
 };
 
+const describeSeat = (game: AnyGame, state: unknown, player: number, seat: Player) =>
+  (isComputer(seat) && game.describeComputer?.(state, player, seat)) || undefined;
+
 /** Everybody's card above the board */
 export const cardsOf = (
   game: AnyGame,
   state: unknown,
   names: string[],
+  seats: Player[],
   acting: number[],
   onShow: (player: number) => void
 ) =>
   names.map((name, player) => ({
     ...game.describePlayer(state, player),
     name,
+    habit: describeSeat(game, state, player, seats[player]),
     isTurn: acting.includes(player),
     isOut: game.engine.isOut(state, player),
     hint: '看更多',
