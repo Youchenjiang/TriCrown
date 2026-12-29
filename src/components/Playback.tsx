@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useGameStore } from '../store/gameStore';
-import { gameStyles, sidewaysStyles, useBoardArea, useIsLow } from '../ui/gameLayout';
+import { gameStyles, sidewaysStyles, useBoardArea, useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { AgainButton } from './AgainButton';
 import { IconButton, IconName } from './IconButton';
@@ -54,6 +54,7 @@ export const Playback: React.FC<Props> = ({
   const [step, setStep] = useState(firstStep);
   const [isPlaying, setIsPlaying] = useState(autoPlays);
   const isLow = useIsLow();
+  const isVeryLow = useIsVeryLow();
   const isSideways = isLow && turns;
   const { area, isMeasured, onLayout } = useBoardArea(isSideways);
 
@@ -117,7 +118,13 @@ export const Playback: React.FC<Props> = ({
         <SpeedButton />
       </View>
 
-      <View style={[gameStyles.side, isSideways && sidewaysStyles.side]}>
+      <View
+        style={[
+          gameStyles.side,
+          isSideways && sidewaysStyles.side,
+          isSideways && isVeryLow && sidewaysStyles.lowSide,
+        ]}
+      >
         {renderTop(step, isSideways)}
         {again && isSideways && <AgainButton {...again} />}
       </View>

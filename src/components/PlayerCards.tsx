@@ -8,6 +8,7 @@ import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'r
 import type { FactionColor } from '../core/types';
 import { Player, isComputer } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
+import { useIsVeryLow } from '../ui/gameLayout';
 import { describeTally, factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
@@ -37,6 +38,9 @@ export interface PlayerCardItem {
 /** Heights at normal text size: fixed, so that no word that appears moves the board */
 const NAME_ROW = 25;
 const COUNT_ROW = 21;
+/** The same beside the board of a very low window */
+const LOW_NAME_ROW = 22;
+const LOW_COUNT_ROW = 18;
 /** Below this width the picture of a computer stands for the word too */
 const NARROW_SCREEN = 375;
 /** What a number, what a computer is like and the games won need next to each other */
@@ -61,7 +65,10 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
   const share = (screen.width - MARGINS - GAP * (players.length - 1)) / players.length;
   // Where not all of it fits, nobody's games won: they are shown before and after every game
   const hasTallies = isColumn || share >= FULL_ROW * scale || !players.some(({ habit }) => habit);
-  const height = Math.round(NAME_ROW * scale) + Math.round(COUNT_ROW * scale) + 8;
+  const isSmall = useIsVeryLow() && isColumn;
+  const nameRow = Math.round((isSmall ? LOW_NAME_ROW : NAME_ROW) * scale);
+  const countRow = Math.round((isSmall ? LOW_COUNT_ROW : COUNT_ROW) * scale);
+  const height = nameRow + countRow + (isSmall ? 4 : 8);
   return (
     <View style={[styles.strip, isColumn && styles.column]}>
       {players.map((player, index) => {
@@ -98,7 +105,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
               isOut && styles.out,
             ]}
           >
-            <View style={[styles.row, { height: Math.round(NAME_ROW * scale) }]}>
+            <View style={[styles.row, { height: nameRow }]}>
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
                 {...ONE_LINE}
@@ -118,7 +125,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
               </Text>
             </View>
             {(isOut || !!text.trim() || leads || tally || onPress) && (
-              <View style={[styles.row, { height: Math.round(COUNT_ROW * scale) }]}>
+              <View style={[styles.row, { height: countRow }]}>
                 <Text
                   maxFontSizeMultiplier={MAX_FONT_SCALE}
                   {...ONE_LINE}
