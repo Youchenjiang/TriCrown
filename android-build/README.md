@@ -17,8 +17,16 @@ I-accept-the-Android-SDK-License-Agreement
 
 ## 出新版本
 
+先看建議的號碼，這一步什麼都不會改：
+
 ```
 node scripts/raise-version.js last
+```
+
+把號碼和理由給專案的擁有者確認，同意後再給那個號碼，才會真的改：
+
+```
+node scripts/raise-version.js 1.9.2
 ```
 
 - `middle`：多一種全新的棋或玩法，或一起玩的手機都要更新才能連，中間的數字加一
