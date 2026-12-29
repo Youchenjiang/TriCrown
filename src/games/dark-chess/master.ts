@@ -27,7 +27,7 @@ import {
 /** Lines it follows at most; a quick phone gets that far, a slow one stops when time is up */
 const LINES = 160;
 /** How curious it is about actions that did not look best at first */
-const CURIOSITY = 0.5;
+const CURIOSITY = 0.2;
 /** How much worse an action may look, as a chance to win, and still be tried soon */
 const NARROWNESS = 0.025;
 /** What the first look counts for, next to each line that was followed */
