@@ -1,7 +1,8 @@
-import type { Level } from '../../../src/games/types';
+import type { Level, Style } from '../../../src/games/types';
 import { chooseAction } from '../../../src/games/tan-qi/computer';
-import { Action, State, engine, isLiningUp } from '../../../src/games/tan-qi/engine';
+import { Action, LineUp, State, engine, isLiningUp } from '../../../src/games/tan-qi/engine';
 import type { Spot } from '../../../src/games/tan-qi/physics';
+import { BEST_TEAMS, isTeam, mirror } from '../../../src/games/tan-qi/places';
 import { createRandom } from '../checkGame';
 
 const options = (seed: number, isPastDeadline = () => false) => ({
@@ -38,6 +39,19 @@ describe('The computer', () => {
     expect(new Set(chosen.map(action => JSON.stringify(action))).size).toBeGreaterThan(1);
   });
 
+  it('should bring one of the best teams when it is a hard one, for two as well', () => {
+    [2, 3].forEach(playerCount => {
+      const best = [...BEST_TEAMS[playerCount], ...BEST_TEAMS[playerCount].map(mirror)];
+      best.forEach(team => expect(isTeam(team)).toBe(true));
+      const start = engine.start(playerCount, () => 0);
+      const chosen = Array.from({ length: 40 }, (_, seed) =>
+        chooseAction(start, 1, 'hard', options(seed * 1e6))
+      );
+      chosen.forEach(action => expect(best).toContainEqual((action as LineUp).team));
+      expect(new Set(chosen.map(action => JSON.stringify(action))).size).toBeGreaterThan(6);
+    });
+  });
+
   it('should push somebody off when it can', () => {
     const state = position({ 0: [0, 0], 5: [0, -880], 6: [400, 0], 10: [-400, 300] });
     const pushed = [1, 2, 3, 4, 5].filter(seed => {
@@ -46,6 +60,60 @@ describe('The computer', () => {
       return [5, 6, 10].some(piece => spots[piece] === null);
     });
     expect(pushed.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('should think of what the others will answer', () => {
+    // Whoever only looks at the own shot loses both pieces here nearly every time
+    const state = position({
+      0: [-507, -748],
+      2: [226, -774],
+      6: [185, -237],
+      7: [-493, -8],
+      11: [69, -597],
+    });
+    [1, 2, 3, 4, 5].forEach(seed => {
+      let now = engine.apply(state, 0, chooseAction(state, 0, 'hard', options(seed)));
+      while (now.turn !== 0) {
+        now = engine.apply(now, now.turn, chooseAction(now, now.turn, 'hard', options(seed)));
+      }
+      expect(now.spots[0]).not.toBeNull();
+      expect(now.spots[2]).not.toBeNull();
+    });
+  });
+
+  it('should find something to do when nobody is within reach', () => {
+    const state = position({ 2: [0, 0], 7: [0, 980], 10: [980, 0] });
+    const action = chooseAction(state, 0, 'hard', options(1));
+    expect(engine.isAllowed!(state, 0, action)).toBe(true);
+  });
+
+  it('should stop within the time it has, however little that is', () => {
+    let state = engine.start(3, () => 0);
+    [0, 1, 2].forEach(player => {
+      state = engine.apply(state, player, chooseAction(state, player, 'hard', options(player)));
+    });
+    [1, 10, 60, 90, 150].forEach(most => {
+      let asked = 0;
+      const isLate = () => ++asked > most;
+      const action = chooseAction(state, state.turn, 'hard', options(1, isLate));
+      expect(engine.isAllowed!(state, state.turn, action)).toBe(true);
+      // Hardly anything is tried once the time is up
+      expect(asked).toBeLessThan(most + 12);
+    });
+  });
+
+  it('should play as usual with every habit in the middle, and otherwise with others', () => {
+    const state = position({
+      0: [0, 0],
+      2: [500, 700],
+      5: [0, -880],
+      6: [640, 80],
+      10: [-700, 300],
+    });
+    const choose = (style?: Style, seed = 1) =>
+      chooseAction(state, 0, 'hard', { ...options(seed), style });
+    expect(choose({ greed: 1, care: 1, chase: 1 })).toEqual(choose());
+    expect(choose({ greed: 0.1, care: 4 })).not.toEqual(choose({ greed: 4, care: 0.1 }));
   });
 
   it('should answer at once when there is no time', () => {
@@ -65,6 +133,7 @@ describe('The computer', () => {
         i % 2 === 0 ? winnerOf([own, other], i + 1) === 0 : winnerOf([other, own], i + 1) === 1
       ).filter(Boolean).length;
     expect(wins('normal', 'easy')).toBeGreaterThan(15);
-    expect(wins('hard', 'easy')).toBeGreaterThan(18);
+    expect(wins('hard', 'normal')).toBeGreaterThan(20);
+    expect(wins('hard', 'easy')).toBeGreaterThan(20);
   });
 });
