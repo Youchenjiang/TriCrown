@@ -60,10 +60,12 @@ fi
 case $output in
   *.apk)
     zipalign -c 4 "$input" || fail 'The file is not aligned.'
-    # The old key may hand over what is installed, and nothing else. It can never take the app back.
+    # The old key hands over what is installed and the permission that the app declares for itself.
+    # Without the second, Android refuses the update (INSTALL_FAILED_DUPLICATE_PERMISSION). The old
+    # key can never take the app back.
     apksigner rotate --out "$private/lineage" \
       --old-signer --ks "$old_key" --ks-pass pass:android \
-      --set-installed-data true --set-shared-uid false --set-permission false \
+      --set-installed-data true --set-shared-uid false --set-permission true \
       --set-rollback false --set-auth false \
       --new-signer --ks "$key" --ks-key-alias tricrown --ks-pass env:ANDROID_KEYSTORE_PASSWORD
     apksigner sign --lineage "$private/lineage" --rotation-min-sdk-version 28 --out "$output" \
