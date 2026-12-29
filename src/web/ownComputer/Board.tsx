@@ -2,7 +2,7 @@
  * Board - A position on the real board, to look at only
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BoardView } from '../../components/BoardView';
 import type { Match } from '../../core/types';
@@ -15,6 +15,11 @@ const ignore = () => {};
 const LOOK_ONLY = { inert: '' };
 
 interface BoardProps {
+  /**
+   * Measured by whoever shows one board after the other: a board that had to measure for itself
+   * would have no height at first, and everything below and the scroll bar would jump
+   */
+  width: number;
   play: Play;
   /** The same of dark chess, which draws from its own kind of position */
   matches: Match[] | null;
@@ -22,16 +27,12 @@ interface BoardProps {
   viewer: number;
 }
 
-export const Board: React.FC<BoardProps> = ({ play, matches, viewer }) => {
-  const [width, setWidth] = useState(0);
+export const Board: React.FC<BoardProps> = ({ width, play, matches, viewer }) => {
   const height = Math.min(TALLEST, Math.round(width * 1.2));
   const game = findGame(play.gameId);
   const area = { width, height };
   return (
-    <View
-      onLayout={({ nativeEvent: { layout } }) => setWidth(layout.width)}
-      style={[styles.space, { height }]}
-    >
+    <View style={[styles.space, { height }]}>
       {width > 0 && (
         <div {...LOOK_ONLY} aria-hidden style={CENTRED}>
           {game ? (

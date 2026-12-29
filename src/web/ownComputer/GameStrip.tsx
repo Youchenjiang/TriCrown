@@ -70,7 +70,8 @@ const STRIP: React.CSSProperties = {
   position: 'relative',
   display: 'flex',
   gap: 6,
-  overflowX: 'auto',
+  // Always there with a mouse: were it to come with the first games too many, the page would jump
+  overflowX: 'scroll',
   paddingBottom: 6,
   scrollbarWidth: 'thin',
 };
