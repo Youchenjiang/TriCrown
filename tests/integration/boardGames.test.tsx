@@ -14,7 +14,7 @@ import { useGameStore } from '../../src/store/gameStore';
 import { useOnlineStore } from '../../src/store/onlineStore';
 import { useScores } from '../../src/store/scoreStore';
 import type { SeatState } from '../../src/net/room';
-import type { Step } from '../../src/store/play';
+import type { Play, Step } from '../../src/store/play';
 import type { Player, Seat } from '../../src/store/seats';
 import type { State } from '../helpers/secretGame';
 
@@ -287,6 +287,47 @@ describe('Looking back', () => {
     pressIcon('播放');
     wait((ms + 800) / 2 + 20);
     expect(screen.getByText(`5／${last} 步`)).toBeTruthy();
+  });
+});
+
+describe('The master of 彈棋', () => {
+  it('should only sit at tables that have one', async () => {
+    await openTable('彈棋', ['normal', 'normal']);
+    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
+    fireEvent.press(screen.getByText('大師'));
+    expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
+    expect(useBoardGames.getState().others['tan-qi']).toEqual(['master', 'normal']);
+    screen.unmount();
+
+    await openTable('跳棋', ['normal', 'normal']);
+    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
+    expect(screen.queryByText('大師')).toBeNull();
+  });
+
+  it('should show what it would have done, when somebody asks while looking back', () => {
+    const game = findGame('tan-qi')!;
+    const steps: Step[] = [];
+    let state = game.engine.start(2, () => 0) as object;
+    for (let i = 0; i < 6; i++) {
+      const [player] = game.engine.playersToAct(state);
+      const [action] = game.engine.legalActions(state, player);
+      steps.push({ player, action, before: state });
+      state = game.engine.apply(state, player, action) as object;
+    }
+    const play: Play = { id: 1, gameId: 'tan-qi', seats: ['you', 'master'], state, steps };
+    const own = steps.findIndex(({ player }, i) => i > 1 && player === 0);
+    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    expect(screen.queryByLabelText('大師會怎麼做')).toBeNull(); // Nobody shoots yet
+    screen.unmount();
+    render(<PlayReplay game={game} play={play} firstStep={own} buttons={[]} />);
+    expect(screen.queryByTestId(/^suggested-/)).toBeNull();
+    pressIcon('大師會怎麼做');
+    wait(10_000);
+    expect(screen.getByTestId(/^suggested-[0-4]$/)).toBeTruthy();
+    expect(screen.getByText(/大師會這樣：/)).toBeTruthy();
+    pressIcon('下一步');
+    wait(10_000);
+    expect(screen.queryByTestId(/^suggested-/)).toBeNull();
   });
 });
 

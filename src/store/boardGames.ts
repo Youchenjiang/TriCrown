@@ -158,10 +158,12 @@ function think(
 }
 
 /** The strongest there is, without a liking of its own, for whoever asks for help */
-const advise = (game: AnyGame, play: Play, player: number): unknown => {
-  const level = game.hasMaster ? 'master' : 'hard';
-  return think(game, play, player, level, THINKING_LIMIT_MS, {});
-};
+export const advise = (
+  game: AnyGame,
+  play: Play,
+  player: number,
+  limitMs = THINKING_LIMIT_MS
+): unknown => think(game, play, player, game.hasMaster ? 'master' : 'hard', limitMs, {});
 
 /** What comes after an action. Throws when it is not legal. */
 const after = ({ engine }: AnyGame, play: Play, player: number, action: unknown): Play => ({
