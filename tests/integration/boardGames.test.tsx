@@ -300,7 +300,7 @@ describe('The master of 彈棋', () => {
     expect(useBoardGames.getState().others['tan-qi']).toEqual(['master', 'normal']);
     screen.unmount();
 
-    await openTable('跳棋', ['normal', 'normal']);
+    await openTable('軍棋', ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
     expect(screen.queryByText('大師')).toBeNull();
   });

@@ -4,7 +4,8 @@
  * A position is judged by who holds the corners and edges, which stones are safe, how many places
  * each player can go, and, near the end, stones. Hard looks a few turns ahead with alpha-beta,
  * treating everyone else as one opponent. Against two rivals that is too gloomy near the end, so
- * there it plays the rest out many times and takes what wins most often.
+ * there it plays the rest out many times and takes what wins most often. How the master thinks is in
+ * master.ts.
  */
 
 import type { AnyLevel, Style, ThinkingOptions } from '../types';
