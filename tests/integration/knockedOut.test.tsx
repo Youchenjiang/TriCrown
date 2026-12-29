@@ -13,6 +13,7 @@ import { executeAction } from '../../src/core/GameEngine';
 import { GAME_MODES } from '../../src/core/GameModes';
 import type { Action, Match } from '../../src/core/types';
 import { BOARD_GAMES, findGame } from '../../src/games';
+import { State, countPieces } from '../../src/games/tan-qi/engine';
 import { useBoardGames } from '../../src/store/boardGames';
 import { useGameStore } from '../../src/store/gameStore';
 import { Tally, countGames, useScores } from '../../src/store/scoreStore';
@@ -76,6 +77,10 @@ function darkChessBeforeOut(): { match: Match; action: Action } {
   throw new Error('Never out');
 }
 
+/**
+ * A position in which player 0 is about to go out. Pieces that are shot can be gone soon, so there
+ * have to be enough of them left for the others to play on for a while.
+ */
 function playBeforeOut(id: string, start: () => unknown) {
   const { engine, chooseAction } = findGame(id)!;
   const options = { random: countOn(4), isPastDeadline: () => true, recent: [] };
@@ -91,7 +96,9 @@ function playBeforeOut(id: string, start: () => unknown) {
         : chooseAction(engine.viewFor(state, player), player, 'easy', options);
       const next = engine.apply(state, player, action);
       if (engine.isOut(next, 0)) {
-        if (engine.result(next)) break;
+        const isNearlyOver =
+          id === 'tan-qi' && [1, 2].some(side => countPieces(next as State, side) < 2);
+        if (engine.result(next) || isNearlyOver) break;
         return { state, player, action };
       }
       state = next;
