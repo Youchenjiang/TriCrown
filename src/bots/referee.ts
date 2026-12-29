@@ -6,7 +6,7 @@
  * nothing but their own view, and what they answer is checked against the rules.
  */
 
-import type { GameResult, Level } from '../games/types';
+import type { GameResult, Level, Style } from '../games/types';
 import { OpenAnswer, OpenEvent, OpenMove, OpenTurn, VERSION } from './format';
 import type { OpenGame } from './openGame';
 
@@ -157,7 +157,8 @@ export class Referee {
   step = 0;
   /** The latest action, for drawing */
   last: { player: number; action: unknown } | null = null;
-  private state: unknown;
+  /** The full position: for whoever only shows the game, never for a player */
+  state: unknown;
   private readonly news: OpenEvent[][];
   private readonly history: unknown[] = [];
 
@@ -206,11 +207,12 @@ export class Referee {
   }
 
   /** Let one of the app's own computers play */
-  playComputer(player: number, level: Level, milliseconds: number): void {
+  playComputer(player: number, level: Level, milliseconds: number, style?: Style): void {
     const deadline = Date.now() + milliseconds;
     const action = this.game.chooseAction(this.viewFor(player), player, level, {
       random: this.random,
       isPastDeadline: () => Date.now() >= deadline,
+      style,
       recent: this.history.slice(-RECENT_VIEWS).map(state => this.game.viewFor(state, player)),
     });
     this.play(player, action);

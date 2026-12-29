@@ -5,9 +5,7 @@
 
 import type { OpenGame } from './openGame';
 import { Referee } from './referee';
-
-/** What a program may think about one move before it has lost the game */
-export const ANSWER_LIMIT_MS = 1000;
+import { ANSWER_LIMIT_MS } from './sandbox/limits';
 
 const bullets = (lines: string[]) => lines.map(line => `- ${line}`).join('\n');
 

@@ -8,7 +8,7 @@
  *   others less to jump over
  */
 
-import type { Level, ThinkingOptions } from '../types';
+import type { Level, Style, ThinkingOptions } from '../types';
 import { Move, Position, State, findMoves, isHome, sideOf, starOf } from './engine';
 import type { Star } from './star';
 
@@ -30,23 +30,28 @@ const VARIETY = 0.3;
  * so nobody is left behind, and a little away from the middle line, where there is most to jump
  * over.
  */
-function weigh({ holes, middle, distance }: Star, goalTip: number): number[] {
+function weigh(
+  { holes, middle, distance }: Star,
+  goalTip: number,
+  { rush = 1, together = 1 }: Style
+): number[] {
   const tip = holes[goalTip];
   // Two of the three coordinates are alike on the line from the home to the goal
   const [a, b] = (['x', 'y', 'z'] as const).filter(axis => Math.abs(tip[axis]) !== middle * 2);
   return holes.map(hole => {
     const steps = distance(hole.index, goalTip);
-    return steps + 0.04 * steps * steps + 0.08 * Math.abs(hole[a] - hole[b]);
+    const isBehind = 0.04 * steps * steps * together;
+    return steps * rush + isBehind + 0.08 * Math.abs(hole[a] - hole[b]);
   });
 }
 
-/** Worked out once for each board and goal */
+/** Worked out once for each board, goal and style */
 const weights = new Map<string, number[]>();
-function costsOf(position: Position, player: number): number[] {
+function costsOf(position: Position, player: number, style: Style = {}): number[] {
   const star = starOf(position);
   const { goalTip } = sideOf(position, player);
-  const key = `${star.size}:${goalTip}`;
-  const costs = weights.get(key) ?? weigh(star, goalTip);
+  const key = [star.size, goalTip, style.rush, style.together].join(':');
+  const costs = weights.get(key) ?? weigh(star, goalTip, style);
   weights.set(key, costs);
   return costs;
 }
@@ -111,7 +116,7 @@ export function chooseAction(
   options: ThinkingOptions
 ): Move {
   const { random } = options;
-  const costs = costsOf(view, player);
+  const costs = costsOf(view, player, options.style);
   const { distance } = starOf(view);
   let plans = rankMoves(view, player, costs);
 

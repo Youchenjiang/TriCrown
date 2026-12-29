@@ -3,7 +3,7 @@
  * marks, and all they go by is what can be told from the board and from earlier clashes.
  */
 
-import { Level, ThinkingOptions } from '../types';
+import { Level, Style, ThinkingOptions } from '../types';
 import { Chances, readChances, sampleArmies } from './beliefs';
 import {
   ArmyAction,
@@ -57,6 +57,8 @@ export interface Skill {
   tries: number;
   /** Weight of what came out */
   trust: number;
+  /** What pieces of the strongest rival count for, next to those of the other one */
+  chase: number;
 }
 
 const NORMAL: Skill = {
@@ -70,6 +72,7 @@ const NORMAL: Skill = {
   worlds: 0,
   tries: 1,
   trust: 0,
+  chase: 1,
 };
 
 export const SKILLS: Record<Level, Skill> = {
@@ -79,6 +82,14 @@ export const SKILLS: Record<Level, Skill> = {
 };
 /** How the hard computer expects the others to answer */
 const REPLIES: Skill = { ...NORMAL, noise: 1 };
+
+/** A level with habits of its own; the usual ones change nothing */
+const withStyle = (skill: Skill, { greed = 1, care = 1, chase = 1 }: Style = {}): Skill => ({
+  ...skill,
+  greed: skill.greed * greed,
+  care: Math.max(0, skill.care + (care - 1) * 0.6),
+  chase,
+});
 
 /** How eagerly each kind goes forward */
 const EAGERNESS = [0.5, 0.9, 1, 1, 0.9, 0.8, 0.8, 0.7, 0.4, 0.5, 0, 0];
@@ -182,6 +193,8 @@ interface Thoughts {
   dangers: Map<number, number>;
   /** Answers of gainOf, once worked out */
   gains: number[];
+  /** The rival with the most pieces, or -1 while several have as many */
+  strongest: number;
 }
 
 /** How likely each kind is to attack a piece it does not know, in the order of KINDS */
@@ -228,9 +241,10 @@ function judge(thoughts: Thoughts, { from, to }: Move): number {
 
   if (target !== NOBODY) {
     let loss = 0;
+    const greed = skill.greed * (sideOf(target) === thoughts.strongest ? skill.chase : 1);
     for (let k = 0; k < K; k++) {
       const [own, theirs] = LOSSES[kind][k];
-      score += chances[target][k] * (theirs * WORTH[k] * skill.greed - own * WORTH[kind]);
+      score += chances[target][k] * (theirs * WORTH[k] * greed - own * WORTH[kind]);
       loss += chances[target][k] * own;
     }
     survives = 1 - loss;
@@ -317,6 +331,15 @@ function countWins({ clashes, armies }: ArmyState): number[] {
   return wins;
 }
 
+function findStrongest({ board, out }: ArmyState, me: number): number {
+  const counts = out.map(() => 0);
+  board.forEach(piece => {
+    if (piece !== NOBODY && sideOf(piece) !== me) counts[sideOf(piece)]++;
+  });
+  const most = Math.max(...counts);
+  return counts.indexOf(most) === counts.lastIndexOf(most) ? counts.indexOf(most) : -1;
+}
+
 type Ranked = { action: Move; score: number };
 
 function rank(thoughts: Thoughts, options: ThinkingOptions): Ranked[] {
@@ -353,6 +376,7 @@ export function chooseWith(
     wins: countWins(view),
     dangers: new Map(),
     gains: [],
+    strongest: findStrongest(view, me),
   };
   const ranked = rank(thoughts, options).sort((a, b) => b.score - a.score);
   if (skill.worlds === 0) return ranked[0].action;
@@ -391,6 +415,7 @@ function tryOut(thoughts: Thoughts, ranked: Ranked[], options: ThinkingOptions):
       wins,
       dangers: new Map(),
       gains: gains[state.turn],
+      strongest: -1,
     };
     return best(rank(rival, { ...options, isPastDeadline: () => false }));
   };
@@ -423,4 +448,4 @@ export const chooseAction = (
   player: number,
   level: Level,
   options: ThinkingOptions
-): ArmyAction => chooseWith(SKILLS[level], view, player, options);
+): ArmyAction => chooseWith(withStyle(SKILLS[level], options.style), view, player, options);

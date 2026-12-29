@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   Platform,
@@ -72,7 +72,12 @@ export default function App() {
   const game = findGame(gameId);
   /** Past game being played back */
   const [replayed, setReplayed] = useState<ReplayGame | Play | null>(null);
+  /** Where a game was begun, and where it leads back to */
+  const [origin, setOrigin] = useState<'home' | 'own-computer'>('home');
   const goHome = () => setScreen('home');
+  const latestScreen = useRef(screen);
+  latestScreen.current = screen;
+  const leaveGame = () => setScreen(origin);
 
   useEffect(() => {
     // Wait, so the menu does not jump when the saved game turns up
@@ -81,6 +86,7 @@ export default function App() {
   }, [restore, restoreGames, restoreScore]);
 
   const play = (id: string) => {
+    setOrigin('home');
     setGameId(id);
     setLastGame(id);
     setScreen('game');
@@ -109,8 +115,15 @@ export default function App() {
     if (!isPlayingOnline || onlineGameId === null) return;
     setGameId(onlineGameId);
     setLastGame(onlineGameId);
+    setOrigin(latestScreen.current === 'own-computer' ? 'own-computer' : 'home');
     setScreen('game');
   }, [isPlayingOnline, onlineGameId, setLastGame]);
+  // A program that cannot go on ends its game, and what went wrong stands where it is written
+  useEffect(() => {
+    if (!isPlayingOnline && latestScreen.current === 'game' && origin === 'own-computer') {
+      setScreen(origin);
+    }
+  }, [isPlayingOnline, origin]);
   const openRoom = () => {
     const others = game
       ? seatsAtTable(game, useBoardGames.getState().others[game.id])
@@ -141,9 +154,9 @@ export default function App() {
         {turns && <FreeToTurn isSideways={isSideways} />}
         {!isReady ? null : screen === 'game' ? (
           game ? (
-            <PlayScreen game={game} onHome={goHome} />
+            <PlayScreen game={game} onHome={leaveGame} />
           ) : (
-            <GameScreen onHome={goHome} />
+            <GameScreen onHome={leaveGame} />
           )
         ) : screen === 'table' ? (
           game ? (
