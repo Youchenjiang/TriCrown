@@ -60,12 +60,18 @@ export interface GameEngine<S, A> {
   revealed(before: S, action: A): boolean;
 }
 
+/** Habits that a computer can have on top of its level. Each game knows some of them. */
+export type Trait = 'greed' | 'care' | 'chase' | 'curious' | 'rush' | 'together';
+/** How much of each; 1, also for what is left out, is the level as it is */
+export type Style = Partial<Record<Trait, number>>;
+
 export interface ThinkingOptions {
   random: () => number;
   /** Ask often: once true, answer at once with the best action so far */
   isPastDeadline: () => boolean;
   /** Earlier views, newest last, for not repeating positions */
   recent: unknown[];
+  style?: Style;
 }
 
 /** What just happened, for the status line, the sounds and the marks */

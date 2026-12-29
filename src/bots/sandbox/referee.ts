@@ -2,79 +2,45 @@
  * The worker that holds the game and the app's computers, and asks the program for its moves
  */
 
-import { ANSWER_LIMIT_MS } from '../guide';
 import { findOpenGame } from '../games';
+import type { OpenGame } from '../openGame';
 import type { OpenTurn } from '../format';
 import { Foul, Referee } from '../referee';
-import { Challenger, createCharacterPlayer, playGame, seatOf } from '../series';
-import type { FromProgram, FromReferee, Mistake, ToProgram, ToReferee } from './messages';
+import { toStyle } from '../character';
+import { Challenger, Computer, playTable, seatOf } from '../series';
+import { Asker, Failure, createAsker } from './asking';
+import { ANSWER_LIMIT_MS, START_LIMIT_MS } from './limits';
+import type { FromReferee, Mistake, Move, ToProgram, ToReferee } from './messages';
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<ToReferee>) => void;
   postMessage(message: FromReferee): void;
 };
 
-/** Starting a worker takes a moment that is not the program's fault */
-const START_LIMIT_MS = 3000;
-/** Only some positions are shown: no faster than anybody can look, or the board can follow */
-const SNAPSHOT_MS = 450;
-const LONGEST_MESSAGE = 300;
+/** Whoever looks on needs no more than this; every move by itself would be thousands of messages */
+const TELL_EVERY_MS = 300;
 
-let breakOff: ((foul: Foul, line: number | null) => void) | null = null;
-let isBroken: { message: string; line: number | null } | null = null;
+/** Of the game being played, one for every seat a program has */
+let askers: Asker[] = [];
+let mistake: Mistake = { message: '', line: null, turn: null };
 
-scope.onmessage = async ({ data }) => {
-  if (data.type === 'broken') {
-    isBroken = data;
-    breakOff?.(new Foul(data.message), data.line);
-    return;
-  }
-
-  const { request, gameNumber, shows, port } = data;
-  const { board, players, level } = request;
-  const game = findOpenGame(request.gameId, board)!;
-  const seat = seatOf(gameNumber, players);
-  isBroken = null;
-  const latest: { mistake: Mistake } = { mistake: { message: '', line: null, turn: null } };
+/** A program in its worker, at one seat of one game */
+function createProgramPlayer(asker: Asker, game: OpenGame, board: string | undefined): Challenger {
   let number = 0;
-  let shownAt = 0;
-
-  /** Send something and wait for the reply with the same number, but not for long */
-  const ask = (message: ToProgram, turn: OpenTurn | null, limit: number) =>
-    new Promise<unknown>((resolve, reject) => {
-      const settle = () => {
-        clearTimeout(timer);
-        port.onmessage = null;
-        breakOff = null;
-      };
-      const fail = (foul: Foul, line: number | null) => {
-        settle();
-        latest.mistake = { message: foul.message, line, turn };
-        reject(foul);
-      };
-      const timer = setTimeout(
-        () => fail(new Foul(`想太久，超過 ${limit / 1000} 秒`), null),
-        limit
-      );
-      port.onmessage = ({ data: said }: MessageEvent<FromProgram>) => {
-        // Whatever it sends, only a reply to what was asked counts
-        if (said?.number !== number) return;
-        if (said.type === 'error') {
-          const text = String(said.message).slice(0, LONGEST_MESSAGE);
-          fail(new Foul(text), typeof said.line === 'number' ? said.line : null);
-        } else {
-          settle();
-          latest.mistake = { message: '', line: null, turn };
-          resolve(said.type === 'answer' ? said.answer : null);
-        }
-      };
-      breakOff = fail;
-      if (isBroken) fail(new Foul(isBroken.message), isBroken.line);
-      else port.postMessage(message);
-    });
-
-  const challenger: Challenger = {
-    begin: async () => {
+  const ask = async (message: ToProgram, turn: OpenTurn | null, limitMs: number) => {
+    try {
+      const answer = await asker.ask(message, limitMs);
+      // An answer that is against the rules turns up only after it has been taken in
+      mistake = { message: '', line: null, turn };
+      return answer;
+    } catch (error) {
+      const failure = error as Failure;
+      mistake = { ...failure, turn };
+      throw new Foul(failure.message);
+    }
+  };
+  return {
+    begin: async (_, players) => {
       const map = game.map(players);
       await ask({ type: 'begin', gameId: game.id, board, players, map }, null, START_LIMIT_MS);
     },
@@ -84,25 +50,56 @@ scope.onmessage = async ({ data }) => {
       return ask({ type: 'turn', number, turn, view: shown }, turn, ANSWER_LIMIT_MS);
     },
   };
+}
 
-  const onStep = (referee: Referee) => {
-    const isOver = referee.result !== null;
-    // Nobody has anything to show for it while everybody prepares
-    if (!shows || referee.step <= players) return;
-    if (!isOver && Date.now() - shownAt < SNAPSHOT_MS) return;
-    shownAt = Date.now();
-    const { last } = referee;
-    scope.postMessage({
-      type: 'snapshot',
-      snapshot: { gameId: game.id, players, seat, gameNumber, view: referee.viewFor(seat), last },
-    });
+scope.onmessage = async ({ data }) => {
+  if (data.type === 'broken') {
+    askers.forEach(asker => asker.breakOff(data));
+    return;
+  }
+
+  const { request, gameNumber, ports } = data;
+  const { board, sitters, habits } = request;
+  const game = findOpenGame(request.gameId, board)!;
+  const random = Math.random;
+  askers = ports.map(createAsker);
+  const waiting = [...askers];
+  const seated: (Challenger | Computer)[] = [];
+  sitters.forEach((sitter, place) => {
+    seated[seatOf(gameNumber, sitters.length, place)] =
+      sitter !== 'own'
+        ? { level: sitter }
+        : habits
+          ? { level: habits.level, style: toStyle(game.id, habits.character) }
+          : createProgramPlayer(waiting.shift()!, game, board);
+  });
+
+  let untold: Move[] = [];
+  let toldAt = Date.now();
+  const tellMoves = () => {
+    if (untold.length > 0) scope.postMessage({ type: 'moves', gameNumber, moves: untold });
+    untold = [];
+    toldAt = Date.now();
+  };
+  const onStep = ({ last, state }: Referee) => {
+    if (!last) {
+      scope.postMessage({ type: 'begin', gameNumber, start: state });
+      return;
+    }
+    untold.push(last);
+    if (Date.now() - toldAt >= TELL_EVERY_MS) tellMoves();
   };
 
-  const random = Math.random;
-  const { character } = request;
-  const player = character ? createCharacterPlayer(character, random) : challenger;
-  const report = await playGame(player, { game, players, level, seat, random, onStep });
-  // An answer that is against the rules turns up only after it has been taken in
-  const mistake = report.outcome === 'foul' ? { ...latest.mistake, message: report.reason } : null;
-  scope.postMessage({ type: 'game', report, mistake });
+  const report = await playTable(seated, {
+    game,
+    random,
+    onStep,
+  });
+  tellMoves();
+  scope.postMessage({
+    type: 'game',
+    gameNumber,
+    report,
+    mistake: report.foul === null ? null : { ...mistake, message: report.reason },
+  });
 };

@@ -13,7 +13,6 @@ import {
   homeOf,
   kindOf,
   ownerOf,
-  reachOf,
 } from '../../games/three-xiangqi/engine';
 import {
   FILES,
@@ -128,15 +127,6 @@ export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
       out: after.fallen.map(({ side }) => side),
     };
   },
-
-  threats: ({ sides, board }) =>
-    board.flatMap((cell, from) =>
-      cell === EMPTY
-        ? []
-        : reachOf(getGeometry(sides), board, from).flatMap(to =>
-            board[to] === EMPTY ? [] : [{ from, to }]
-          )
-    ),
 
   draw({ sides, board, out }, player) {
     const grounds = Array.from({ length: sides }, (_, i) => (player + i) % sides).map(side => {

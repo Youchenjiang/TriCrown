@@ -11,6 +11,7 @@
  */
 
 import { Action, Board, Match, Piece, PieceType } from './types';
+import type { Style } from '../games/types';
 import { DRAW_COUNTER_START, getLegalMoves } from './GameEngine';
 
 export type ComputerLevel = 'easy' | 'normal' | 'hard';
@@ -154,6 +155,8 @@ class Position {
   private readonly values: number[];
   /** What a piece of each faction is worth to the side the search plays for */
   private readonly weights: number[];
+  /** What being one capture ahead is worth */
+  private readonly leadWeight: number;
   /** The faction two computers have teamed up against, or -1 */
   private readonly target: number;
   /** Factions in the order they play */
@@ -174,7 +177,8 @@ class Position {
     match: Match,
     factionId: string,
     targetFactionId: string | null,
-    private readonly isSharp: boolean
+    private readonly isSharp: boolean,
+    { greed = 1, care = 1, chase = 1 }: Style = {}
   ) {
     const { rows, cols } = match.mode.gridDimensions;
     const factionIds = match.factions.map(f => f.id);
@@ -185,11 +189,6 @@ class Position {
     this.self = factionIds.indexOf(factionId);
     this.target = targetFactionId === null ? -1 : factionIds.indexOf(targetFactionId);
     const rivalWeight = match.mode.playerCount > 2 ? THREE_PLAYER_RIVAL_WEIGHT : 1;
-    this.weights = factionIds.map((_, f) => {
-      if (f === this.self) return 1;
-      if (this.target < 0) return -rivalWeight;
-      return f === this.target ? -TARGET_WEIGHT : PARTNER_WEIGHT;
-    });
     this.order = Object.keys(match.playerFactionMap)
       .map(player => match.playerFactionMap[Number(player)])
       .filter((id): id is string => id !== null && match.activeFactions.includes(id))
@@ -197,6 +196,14 @@ class Position {
     this.worth = factionIds.map(() => 0);
     this.pieceCount = factionIds.map(() => 0);
     this.captured = factionIds.map(id => match.capturedByFaction[id].length);
+    const [first, second] = this.captured.filter((_, f) => f !== this.self).sort((a, b) => b - a);
+    this.weights = factionIds.map((_, f) => {
+      if (f === this.self) return care;
+      const isAhead = this.captured[f] === first && first !== second;
+      if (this.target < 0) return -rivalWeight * greed * (isAhead ? chase : 1);
+      return f === this.target ? -TARGET_WEIGHT : PARTNER_WEIGHT;
+    });
+    this.leadWeight = CAPTURE_LEAD_WEIGHT * greed;
 
     let hidden = 0;
     this.cells = match.board.map(piece => {
@@ -229,7 +236,7 @@ class Position {
       if (this.isOnOurSide(f) || this.pieceCount[f] === 0) continue;
       bestRival = Math.max(bestRival, this.captured[f]);
     }
-    return score + (this.captured[this.self] - bestRival) * CAPTURE_LEAD_WEIGHT;
+    return score + (this.captured[this.self] - bestRival) * this.leadWeight;
   }
 
   /** Small extra for having more places to go than the others */
@@ -529,6 +536,8 @@ export interface ComputerOptions {
   peeks?: boolean;
   /** Answer true once thinking has taken long enough */
   isPastDeadline?: () => boolean;
+  /** Habits on top of the level */
+  style?: Style;
 }
 
 /** Choose an action for the player whose turn it is */
@@ -541,6 +550,7 @@ export function chooseComputerAction(
     targetFactionId = null,
     peeks = false,
     isPastDeadline = () => false,
+    style,
   }: ComputerOptions = {}
 ): Action {
   const legal = getLegalMoves(match);
@@ -555,7 +565,7 @@ export function chooseComputerAction(
   // Teaming up only makes sense while the target and a partner are both still playing
   const canTeamUp = targetFactionId !== null && match.activeFactions.length > 2;
   const target = canTeamUp && random() < TEAM_CHANCE ? targetFactionId : null;
-  const position = new Position(match, factionId, target, isSharp);
+  const position = new Position(match, factionId, target, isSharp, style);
   const self = match.factions.findIndex(f => f.id === factionId);
   const isCounted = match.mode.ruleSet.mostCapturesWin;
   const countRun = 1 - (match.movesWithoutCapture ?? DRAW_COUNTER_START) / DRAW_COUNTER_START;
@@ -609,7 +619,8 @@ export function chooseComputerAction(
           (sum, { cell, count }) => sum + scoreAs(pieceIndex, cell, judge) * count,
           0
         );
-        const bonus = isSharp ? SHARP_FLIP_BONUS : FLIP_BONUS;
+        const urge = ((style?.curious ?? 1) - 1) * CURIOUS_WORTH;
+        const bonus = (isSharp ? SHARP_FLIP_BONUS : FLIP_BONUS) + urge;
         return { pieceIndex, score: total / legal.flips.length + bonus };
       });
   };
@@ -696,6 +707,8 @@ const MAX_FLIP_URGE = 8;
 const FLIP_BONUS = 0.3;
 /** Turning a piece over helps two rivals and only one self */
 const SHARP_FLIP_BONUS = -1.5;
+/** What a flip is worth on top of that to whoever is twice as curious */
+const CURIOUS_WORTH = 2.5;
 /** Whoever peeks can wait for a flip that is worth it */
 const PEEKED_FLIP_BONUS = -1;
 
