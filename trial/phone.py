@@ -135,20 +135,16 @@ def shots():
     def watch(name, seconds, *levels):
         tap(name)
         tap('你', need=False) or tap('你', exact=False); tap('困難', exact=False)
-        picture(f'shot-{name}-seats'); tap('看電腦下'); tap('開始玩', tries=3, need=False)
-        for _ in range(4):
-            if see('4×', tries=1): break
-            tap('速度', exact=False, tries=2, need=False)
-        for at in seconds:
-            time.sleep(at); picture(f'shot-{name}-{at}')
-        tap('選單', need=False); tap('離開', tries=2, need=False)
-    for name, seconds in (('暗棋', (40, 25)), ('象棋', (30, 25)), ('跳棋', (25, 15)), ('黑白棋', (25, 15)), ('彈棋', (20, 7, 9, 11))):
+        picture(f'shot-{name}-seats'); tap('看電腦下'); tap('開始玩', tries=1, need=False)
+        for at in range(seconds[0]):
+            time.sleep(seconds[1]); picture(f'shot-{name}-{at}')
+        stop(); start()
+    for name, seconds in (('暗棋', (12, 6)), ('象棋', (10, 7)), ('跳棋', (12, 5)), ('黑白棋', (10, 6)), ('彈棋', (10, 4))):
         try: watch(name, seconds)
         except Exception as e:
             note(f'{name}: {e}'); picture(f'shot-{name}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
     tap('軍棋'); tap('開始'); tap('開始玩', tries=4, need=False); tap('開戰'); time.sleep(8); picture('shot-軍棋'); tap('選單')
-    tap('彈棋'); tap('開始', tries=2, need=False) or tap('新的一局', need=False); tap('開始玩', tries=2, need=False); tap('開戰', need=False); time.sleep(8); picture('shot-彈棋'); stop()
-    start(); picture('shot-home'); stop()
+    stop(); start(); picture('shot-home'); stop()
 
 ok = True
 for part in (shots,) if only else ((fresh, rooms) if 'ps16k' in kind else (fresh,)):
