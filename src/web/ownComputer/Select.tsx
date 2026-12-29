@@ -34,7 +34,10 @@ export const Select: React.FC<SelectProps> = ({ label, value, choices, placehold
   </View>
 );
 
-const LIST = {
+/** What a field of the browser looks like here */
+export const FONT =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+export const LIST = {
   minHeight: 46,
   minWidth: 120,
   padding: '0 10px',
@@ -42,8 +45,9 @@ const LIST = {
   border: `1px solid ${COLORS.line}`,
   backgroundColor: COLORS.surface,
   color: COLORS.text,
-  fontFamily: 'inherit',
+  fontFamily: FONT,
   fontSize: 16,
+  boxSizing: 'border-box' as const,
 };
 
 const styles = StyleSheet.create({

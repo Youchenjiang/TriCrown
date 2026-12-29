@@ -89,7 +89,8 @@ npm run build:web   # 產生 dist/
 合併到 `main` 後，`.github/workflows/deploy-web.yml` 會同時跑測試和產生網頁，兩邊都過了才更新 GitHub Pages。自己複製一份專案時，要先在 Settings > Pages 把 Source 改成 GitHub Actions。
 
 - 只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`。
-- 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。
+- 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。「我來下」走的是聯機那條路：自訂電腦坐在別支手機的位子，只看得到那支手機看得到的。
+- 滑桿是 `ThinkingOptions.style`，每種棋的 `computer.ts` 自己決定怎麼用；全部是 1 時，走法必須跟原本一樣（`tests/bots/character.test.ts`）。
 - 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方。
 - 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框。
 

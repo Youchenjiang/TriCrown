@@ -56,8 +56,6 @@ export interface OpenGame<S = any, A = any> {
   readAnswer?(answer: Partial<OpenMove>): A | null;
   /** In games with countless actions, where the list holds only some: may this be done? */
   isAllowed?(view: S, player: number, action: A): boolean;
-  /** Every capture that anybody could make if it were their turn, in games of capturing */
-  threats?(view: S): { from: number; to: number }[];
   /** The board in letters */
   draw(view: S, player: number): string;
   /** The rules in words, one line each */

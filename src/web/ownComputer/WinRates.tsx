@@ -1,61 +1,66 @@
 /**
- * WinRates - How often it won against each level, next to what an equal one would
+ * WinRates - How often each of them won, next to what it would be if all were equal
  */
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../../ui/theme';
-import { LEVELS, LEVEL_NAMES, Tallies } from './useContest';
+import type { Outcome } from './course';
 
-export const WinRates: React.FC<{ tallies: Tallies; players: number }> = ({ tallies, players }) => {
-  const even = Math.round(100 / players);
+interface WinRatesProps {
+  outcomes: Outcome[];
+  /** Games there are to be */
+  total: number;
+  names: string[];
+}
+
+export const WinRates: React.FC<WinRatesProps> = ({ outcomes, total, names }) => {
+  const count = (outcome: Outcome) => outcomes.filter(other => other === outcome).length;
+  const played = outcomes.length - count('playing') - count('stopped');
+  const draws = count('draw');
+  const even = Math.round(100 / names.length);
   return (
     <View style={styles.rates}>
-      {LEVELS.map(level => {
-        const { played, won, drawn } = tallies[level] ?? { played: 0, won: 0, drawn: 0 };
-        const part = (count: number) => (played > 0 ? Math.round((count / played) * 100) : 0);
-        const spoken = played > 0 ? `${played} 局贏 ${won}，和 ${drawn}` : '還沒打';
+      <Text accessibilityLiveRegion="polite" style={styles.count}>
+        {`打完 ${played}／${total} 局${draws > 0 ? `，和 ${draws} 局` : ''}`}
+      </Text>
+      {names.map((name, place) => {
+        const won = count(place);
+        const rate = played > 0 ? Math.round((won / played) * 100) : 0;
         return (
           <View
-            key={level}
+            key={place}
             accessible
-            accessibilityLabel={`${LEVEL_NAMES[level]}，${spoken}`}
-            testID={`rate-${level}`}
+            accessibilityLabel={`${name}，贏 ${won} 局，${rate}%`}
+            testID={`rate-${place}`}
             style={styles.row}
           >
-            <Text style={styles.level}>{LEVEL_NAMES[level]}</Text>
+            <Text style={styles.name}>{name}</Text>
             <View style={styles.track}>
-              <View style={[styles.won, { width: `${part(won)}%` }]} />
-              <View style={[styles.drawn, { width: `${part(drawn)}%` }]} />
+              <View style={[styles.won, { width: `${rate}%` }]} />
               <View style={[styles.even, { left: `${even}%` }]} />
             </View>
-            <Text style={styles.rate}>{played > 0 ? `贏 ${part(won)}%` : ''}</Text>
+            <Text style={styles.rate}>{`贏 ${rate}%`}</Text>
           </View>
         );
       })}
-      <Text style={styles.note}>{`黑線：跟它一樣強（${even}%）`}</Text>
+      <Text style={styles.note}>{`黑線：大家一樣強（${even}%）`}</Text>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   rates: { gap: 12 },
+  count: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    fontVariant: ['tabular-nums'],
+    color: COLORS.text,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  level: { fontSize: 16, color: COLORS.text },
-  track: {
-    flex: 1,
-    height: 22,
-    flexDirection: 'row',
-    borderRadius: 6,
-    backgroundColor: COLORS.surface,
-  },
-  won: {
-    height: 22,
-    borderTopLeftRadius: 6,
-    borderBottomLeftRadius: 6,
-    backgroundColor: COLORS.accent,
-  },
-  drawn: { height: 22, backgroundColor: COLORS.line },
+  name: { width: 48, fontSize: 16, color: COLORS.text },
+  track: { flex: 1, height: 22, borderRadius: 6, backgroundColor: COLORS.surface },
+  won: { height: 22, borderRadius: 6, backgroundColor: COLORS.accent },
   even: { position: 'absolute', top: -4, bottom: -4, width: 2, backgroundColor: COLORS.text },
   rate: {
     width: 76,

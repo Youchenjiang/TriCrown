@@ -4,6 +4,7 @@
 
 import { getCaptureLeader, getPieceReach } from '../core/GameEngine';
 import { getPieceGlyph } from '../core/glyphs';
+import { phoneNetwork } from '../net/phoneNetwork';
 import { countPiecesLeft } from '../core/PublicView';
 import type { Cheat } from '../store/gameStore';
 import type { Problem } from '../store/onlineStore';
@@ -28,6 +29,10 @@ export function factionName(color: FactionColor): string {
   return FACTION_NAMES[color];
 }
 
+/** Without a way to other phones, only a computer of one's own can come from outside */
+const GUEST = phoneNetwork ? '對手' : '自訂';
+const WITH_GUESTS = phoneNetwork ? '聯機' : '自訂電腦';
+
 /**
  * What to call each player. A person alone with this phone is 你; people who share it get
  * numbers, because 你 would mean whoever holds it. In a room `phones` has the number of each one's
@@ -37,7 +42,7 @@ export function getPlayerNames(seats: Player[], phones: number[] = []): string[]
   const numbers = ['一', '二', '三'];
   const own = ownPlayer(seats);
   const kindOf = (seat: Player) =>
-    isComputer(seat) ? '電腦' : seat === 'guest' ? '對手' : own === null ? '玩家' : '你';
+    isComputer(seat) ? '電腦' : seat === 'guest' ? GUEST : own === null ? '玩家' : '你';
   // Counted in the order of play, starting from the person
   const order = seats
     .map((_, i) => ((own ?? 0) + i) % seats.length)
@@ -143,7 +148,7 @@ function describePlayers(seats: Player[]): string[] {
   const computers = computersIn(seats);
   return [
     ...(isWatched(seats) ? ['觀戰'] : []),
-    ...(seats.includes('guest') ? ['聯機'] : seats.includes('friend') ? ['朋友'] : []),
+    ...(seats.includes('guest') ? [WITH_GUESTS] : seats.includes('friend') ? ['朋友'] : []),
     ...LEVELS.filter(level => computers.includes(level)).map(level => LEVEL_NAMES[level]),
   ];
 }

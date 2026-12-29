@@ -109,7 +109,7 @@ interface BoardGamesState {
    */
   apart: ApartPlay | null;
   /** Start a game with other phones that this phone runs, with 'you' at any place in the order */
-  startApart: (gameId: string, seats: Player[]) => void;
+  startApart: (gameId: string, seats: Player[], variant?: string) => void;
   /** Follow a game that another phone runs, from its beginning or from any later point */
   follow: (followed: FollowedPlay) => void;
   /** Play for someone on another phone, who chose after so many steps; false when it cannot be */
@@ -343,12 +343,12 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     rematch: gameId =>
       withPlay(gameId, (game, { seats, state }) => begin(game, seats, game.variantOf?.(state))),
 
-    startApart: (gameId, seats) => {
+    startApart: (gameId, seats, chosen) => {
       const game = findGame(gameId);
       if (!game) return;
       lastPlayId += 1;
       // Other phones learn from the state which board it is
-      const variant = variantAtTable(game, get().variants[gameId]);
+      const variant = variantAtTable(game, chosen ?? get().variants[gameId]);
       const state = game.engine.start(seats.length, Math.random, variant);
       set({
         apart: {
