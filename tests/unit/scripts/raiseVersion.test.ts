@@ -38,6 +38,15 @@ describe('Raising it', () => {
     expect(() => raise('1.2.3', 'minor')).toThrow('Say which number');
   });
 
+  it('should pass over numbers that were published before', () => {
+    const used = (number: string) => ['1.9.0', '1.8.1'].includes(number);
+    expect(raise('1.8.1', 'middle', used)).toBe('1.10.0');
+    expect(raise('1.8.0', 'last', used)).toBe('1.8.2');
+    // Back behind one that only the web version ever had
+    expect(raise('1.9.0', '1.8.2', used)).toBe('1.8.2');
+    expect(() => raise('1.9.0', '1.8.1', used)).toThrow('published before');
+  });
+
   it('should change every place, and nothing when something is wrong', () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'version-'));
     FILES.forEach(name => fs.copyFileSync(path.join(root, name), path.join(folder, name)));
