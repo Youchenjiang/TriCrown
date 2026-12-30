@@ -6,10 +6,12 @@
  * normal: the best single move, long chains of jumps included
  * hard: also plans its own next moves, so it builds ladders of pieces to jump over, and leaves the
  *   others less to jump over
+ * master: see master.ts
  */
 
-import type { Level, Style, ThinkingOptions } from '../types';
+import type { AnyLevel, Style, ThinkingOptions } from '../types';
 import { Move, Position, State, findMoves, isHome, sideOf, starOf } from './engine';
+import { thinkAsMaster } from './master';
 import type { Star } from './star';
 
 /** How many moves the hard computer looks into, at each move of its plan */
@@ -112,9 +114,10 @@ function leftToOthers(position: Position, player: number): number {
 export function chooseAction(
   view: State,
   player: number,
-  level: Level,
+  level: AnyLevel,
   options: ThinkingOptions
 ): Move {
+  if (level === 'master') return thinkAsMaster(view, player, options);
   const { random } = options;
   const costs = costsOf(view, player, options.style);
   const { distance } = starOf(view);
