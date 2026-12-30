@@ -11,7 +11,9 @@ def sh(c, **k): return subprocess.run(c, shell=True, text=True, capture_output=T
 def adb(c, t=60): return sh(f'adb {c}', timeout=t).stdout.replace('\r', '').strip()
 sh("echo 'KERNEL==\"kvm\", GROUP=\"kvm\", MODE=\"0666\", OPTIONS+=\"static_node=kvm\"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm")
 bins = f'{SDK}/cmdline-tools/latest/bin'; img = f'system-images;android-{api};{kind};x86_64'
-r = sh(f'"{bins}/sdkmanager" --install emulator platform-tools "{img}" < /dev/null')
+for _ in range(3):
+    r = sh(f'"{bins}/sdkmanager" --install emulator platform-tools "{img}" < /dev/null')
+    if not r.returncode: break
 if r.returncode: print(r.stdout[-1500:], r.stderr[-1500:]); note('no image'); sys.exit(1)
 sh(f'echo no | "{bins}/avdmanager" create avd -n t -k "{img}" -d pixel_6')
 subprocess.Popen(f'"{SDK}/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 4096 -memory 3072 -gpu swiftshader_indirect > emu.log 2>&1', shell=True)
