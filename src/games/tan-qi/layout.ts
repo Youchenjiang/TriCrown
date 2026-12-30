@@ -4,6 +4,7 @@
  */
 
 import { Platform, ViewStyle } from 'react-native';
+import { isVeryLow } from '../../ui/gameLayout';
 import { ARENA } from './engine';
 import type { Spot } from './physics';
 import { SIZE, UNITS, ownerOf } from './units';
@@ -97,6 +98,8 @@ const WIDEST_TRAY = 440;
 /** Beside it when the phone is turned: the kinds and the buttons in one column */
 const COLUMN = 116;
 const LOW_BUTTONS = 42;
+/** Wider where it is very low, so that the buttons fit beside each other and leave their height */
+const WIDE_COLUMN = 156;
 export const COLUMN_EDGE = 6;
 /** Between two kinds, in dp */
 export const TRAY_GAP = 5;
@@ -110,17 +113,22 @@ export interface Split {
   /** One kind */
   kindHeight: number;
   buttonHeight: number;
+  /** Whether the buttons stand one below the other */
+  areButtonsStacked: boolean;
 }
 export function splitForChoosing(width: number, height: number, isSideways: boolean): Split {
   if (isSideways) {
-    const trayHeight = height - (COLUMN_EDGE + LOW_BUTTONS + GAP) * 2;
+    const areButtonsStacked = !isVeryLow(height);
+    const column = areButtonsStacked ? COLUMN : WIDE_COLUMN;
+    const trayHeight = height - COLUMN_EDGE * 2 - (LOW_BUTTONS + GAP) * (areButtonsStacked ? 2 : 1);
     return {
-      sandWidth: width - COLUMN - GAP,
+      sandWidth: width - column - GAP,
       sandHeight: height,
-      trayWidth: COLUMN,
+      trayWidth: column,
       trayHeight,
       kindHeight: (trayHeight - TRAY_GAP * (UNITS.length - 1)) / UNITS.length,
       buttonHeight: LOW_BUTTONS,
+      areButtonsStacked,
     };
   }
   const tray = Math.min(MOST_TRAY, height * 0.24);
@@ -131,6 +139,7 @@ export function splitForChoosing(width: number, height: number, isSideways: bool
     trayHeight: tray,
     kindHeight: tray,
     buttonHeight: BUTTONS,
+    areButtonsStacked: false,
   };
 }
 
