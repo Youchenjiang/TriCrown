@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { AnyGame, BOARD_GAMES, findGame } from '../games';
+import { hasLearned } from '../games/learning';
 import type { AnyLevel, Style } from '../games/types';
 import {
   PastPlay,
@@ -148,7 +149,8 @@ function think(
 ): unknown {
   const deadline = Date.now() + limitMs;
   const view = (state: unknown) => game.engine.viewFor(state, player);
-  const known = level === 'master' && !game.hasMaster ? 'hard' : level;
+  const canBeMaster = !!game.hasMaster && hasLearned(game.id);
+  const known = level === 'master' && !canBeMaster ? 'hard' : level;
   return game.chooseAction(view(play.state), player, known, {
     random: Math.random,
     isPastDeadline: () => Date.now() > deadline,

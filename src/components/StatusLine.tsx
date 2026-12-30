@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useIsVeryLow } from '../ui/gameLayout';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
 /** Height at normal text size */
@@ -26,6 +27,7 @@ export const StatusLine: React.FC<StatusLineProps> = ({
   isInColumn = false,
 }) => {
   const scale = Math.min(useWindowDimensions().fontScale, MAX_FONT_SCALE);
+  const isVeryLow = useIsVeryLow();
 
   return (
     <View
@@ -36,7 +38,7 @@ export const StatusLine: React.FC<StatusLineProps> = ({
       style={[styles.line, !isInColumn && { height: Math.round(LINE_HEIGHT * scale) }]}
     >
       <Text
-        {...(isInColumn ? { numberOfLines: 4 } : ONE_LINE)}
+        {...(isInColumn ? { numberOfLines: isVeryLow ? 3 : 4 } : ONE_LINE)}
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         testID="hint-text"
         style={styles.text}

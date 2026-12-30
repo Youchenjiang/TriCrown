@@ -46,6 +46,8 @@ import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
 import { gameStyles, useBoardArea } from '../ui/gameLayout';
+import { DARK_CHESS } from '../games';
+import { useLearned } from '../ui/useLearned';
 
 /** Long enough to follow the last move before the computer answers */
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
@@ -54,6 +56,7 @@ const ENDING_DELAY_MS = 1100;
 const UNDO_OFF_AFTER_FLIP = '翻棋不能悔棋';
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
+  useLearned(DARK_CHESS);
   const {
     sounds,
     vibrates,
