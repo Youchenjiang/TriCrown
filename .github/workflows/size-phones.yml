@@ -1,0 +1,27 @@
+# For now only: tries what size-build.yml made on emulated phones. Publishes nothing.
+name: Size trial, phones
+on: { push: { branches: [claude/smaller-apk-trial], paths: [trial/phone.py, trial/prepare.sh, trial/run-id, .github/workflows/size-phones.yml] } }
+permissions: { contents: read, actions: read }
+concurrency: { group: size-phones, cancel-in-progress: true }
+jobs:
+  phone:
+    name: Android ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.what }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: '23', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
+          - { api: '28', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
+          - { api: '33', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
+          - { api: '36', kind: google_apis_ps16k, what: step2-x86_64, parts: fresh rooms }
+          - { api: '35', kind: google_apis, what: step2-arm, parts: sizes upgrade fresh rooms }
+          - { api: '33', kind: google_apis, what: step2-arm, parts: upgrade fresh }
+          - { api: '35', kind: google_apis, what: step1-arm, parts: upgrade fresh rooms }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/packages
+      - run: bash trial/prepare.sh ${{ matrix.what }}
+      - run: python3 trial/phone.py ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.what }} ${{ matrix.parts }}
