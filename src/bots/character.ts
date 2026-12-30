@@ -4,6 +4,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../i18n';
 import type { Level, Style, Trait } from '../games/types';
 
 export type { Trait };
@@ -19,21 +20,12 @@ export const MOST = 10;
 /** Where every slider begins */
 export const USUAL = 5;
 
-/** Where a habit goes by another name */
-const OTHER_NAMES: Record<string, Partial<Record<Trait, string>>> = {
-  'tan-qi': { greed: '愛撞人' },
-  'three-reversi': { greed: '愛翻多' },
-};
-export const nameTrait = (gameId: string, trait: Trait): string =>
-  OTHER_NAMES[gameId]?.[trait] ?? TRAIT_NAMES[trait];
-
-export const TRAIT_NAMES: Record<Trait, string> = {
-  greed: '愛吃子',
-  care: '愛防守',
-  chase: '專打領先',
-  curious: '愛翻棋',
-  rush: '往前衝',
-  together: '不丟下隊友',
+/** What a habit is called; taking pieces is something else in some games */
+export const nameTrait = (gameId: string, trait: Trait): string => {
+  const { traits, greedInTanQi, greedInReversi } = t.ownComputer;
+  if (trait === 'greed' && gameId === 'tan-qi') return greedInTanQi;
+  if (trait === 'greed' && gameId === 'three-reversi') return greedInReversi;
+  return traits[trait];
 };
 
 /** The habits that make a difference in a game, most telling first */

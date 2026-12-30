@@ -3,6 +3,7 @@
  * to see no more than those phones
  */
 
+import { getLanguage, t } from '../../i18n';
 import type { OpenEvent, OpenTurn } from '../../bots/format';
 import type { DarkState } from '../../bots/games/darkChess';
 import type { OpenGame } from '../../bots/openGame';
@@ -26,7 +27,11 @@ const PAUSE_MS = { slow: 1300, normal: 700, fast: 400 };
 /** As for the app's own computers */
 const THINKING_LIMIT_MS = 400;
 const RECENT = 13;
-const UNREACHABLE: Mistake = { message: '沒開起來，請連上網路再試', line: null, turn: null };
+const unreachable = (): Mistake => ({
+  message: t.ownComputer.unreachable,
+  line: null,
+  turn: null,
+});
 
 interface Known {
   seats: Player[];
@@ -108,7 +113,7 @@ export function playAgainst(table: OwnTable, others: Sitter[]): void {
   /** Of somebody who plays: their place among the others, which stays when the seats change */
   const placeOf = (player: number) => useOnlineStore.getState().phones[player] - 1;
   const ownAt = (player: number) => others[placeOf(player)] as Own;
-  const giveUp = (mistake: Mistake = UNREACHABLE, player?: number) => {
+  const giveUp = (mistake: Mistake = unreachable(), player?: number) => {
     const place = player === undefined ? others.findIndex(hasProgram) : placeOf(player);
     useOnlineStore.getState().leave();
     useOwnComputer.setState({ mistake: { ...mistake, place }, place });
@@ -124,6 +129,7 @@ export function playAgainst(table: OwnTable, others: Sitter[]): void {
     if (seated.length === 0) return;
     programs = seatPrograms(
       {
+        language: getLanguage(),
         gameId: game.id,
         board,
         players,

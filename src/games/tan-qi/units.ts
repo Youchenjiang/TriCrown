@@ -5,10 +5,8 @@
  */
 
 export interface Unit {
-  /** The one word it goes by */
+  /** What it is written as in the lists of teams, whatever the language of the app */
   word: string;
-  /** What it is good at, on one short line */
-  skill: string;
   radius: number;
   /** Heavy ones push others far and hardly move themselves */
   mass: number;
@@ -17,11 +15,11 @@ export interface Unit {
 }
 
 export const UNITS: readonly Unit[] = [
-  { word: '將', skill: '撞出別人，再彈一次', radius: 68, mass: 1.1, speed: 1230 },
-  { word: '騎', skill: '衝得最快最遠', radius: 64, mass: 0.95, speed: 1600 },
-  { word: '象', skill: '又大又重，推不太動', radius: 84, mass: 1.7, speed: 880 },
-  { word: '車', skill: '飛過去，落地震開大家', radius: 68, mass: 1.1, speed: 0 },
-  { word: '卒', skill: '個子小，不容易被撞到', radius: 44, mass: 0.92, speed: 1470 },
+  { word: '將', radius: 68, mass: 1.1, speed: 1230 },
+  { word: '騎', radius: 64, mass: 0.95, speed: 1600 },
+  { word: '象', radius: 84, mass: 1.7, speed: 880 },
+  { word: '車', radius: 68, mass: 1.1, speed: 0 },
+  { word: '卒', radius: 44, mass: 0.92, speed: 1470 },
 ];
 
 export const GENERAL = 0;

@@ -4,13 +4,13 @@
 
 import React, { useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { KeepAwake } from '../components/KeepAwake';
 import { RoomSeats } from '../components/RoomSeats';
 import { useOnlineStore } from '../store/onlineStore';
 import { GAMES } from '../ui/games';
-import { ONLINE_PROBLEMS } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE } from '../ui/theme';
 
 export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
@@ -26,7 +26,7 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const header = (
     <View style={styles.header}>
-      <IconButton icon="previous" label="選單" onPress={onBack} />
+      <IconButton icon="previous" label={t.common.menu} onPress={onBack} />
     </View>
   );
 
@@ -59,10 +59,10 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           accessibilityRole="header"
           style={styles.title}
         >
-          房號
+          {t.room.number}
         </Text>
         <TextInput
-          accessibilityLabel="房號"
+          accessibilityLabel={t.room.number}
           autoFocus
           // Digits, and the dots of a whole address
           keyboardType="decimal-pad"
@@ -76,7 +76,7 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         />
         <Button
           kind="primary"
-          label={isBusy ? '正在找房間…' : '加入'}
+          label={isBusy ? t.room.searching : t.home.join}
           disabled={typed === '' || isBusy}
           onPress={enter}
         />
@@ -85,7 +85,7 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           accessibilityLiveRegion="polite"
           style={[styles.note, problem && styles.problem]}
         >
-          {problem ? ONLINE_PROBLEMS[problem] : '手機都連同一個 Wi-Fi'}
+          {problem ? t.room.problems[problem] : t.room.sameWifi}
         </Text>
       </ScrollView>
     </View>

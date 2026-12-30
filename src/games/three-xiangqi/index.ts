@@ -2,6 +2,7 @@
  * Chinese chess for three sides, with the ordinary game for two
  */
 
+import { t } from '../../i18n';
 import type { GameDefinition } from '../types';
 import { Board } from './Board';
 import { Emblem } from './Emblem';
@@ -13,7 +14,9 @@ import { describeAction, describePlayer } from './words';
 
 const game: GameDefinition<XiangqiState, XiangqiAction> = {
   id: 'three-xiangqi',
-  name: '象棋',
+  get name() {
+    return t.games.xiangqi;
+  },
   playerCounts: [3, 2],
   version: 1,
   hasSecrets: false,

@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { t } from '../i18n';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
@@ -28,15 +29,21 @@ export const LeaveDialog: React.FC<LeaveDialogProps> = ({
   onComputer,
 }) => (
   <Dialog
-    title={isOver ? `${missing}離開了` : isLost ? `${missing}還沒回來` : '離開對局？'}
+    title={isOver ? t.room.left(missing) : isLost ? t.room.notBack(missing) : t.room.leaveTitle}
     onClose={isOver ? onLeave : onStay}
     footer={
       <>
-        {!isOver && <Button kind="primary" label={isLost ? '再等等' : '留下'} onPress={onStay} />}
-        {onComputer && (
-          <Button kind={isOver ? 'primary' : 'quiet'} label="讓電腦接手" onPress={onComputer} />
+        {!isOver && (
+          <Button kind="primary" label={isLost ? t.room.wait : t.room.stay} onPress={onStay} />
         )}
-        <Button label={isOver ? '選單' : '離開'} onPress={onLeave} />
+        {onComputer && (
+          <Button
+            kind={isOver ? 'primary' : 'quiet'}
+            label={t.room.letComputerPlay}
+            onPress={onComputer}
+          />
+        )}
+        <Button label={isOver ? t.common.menu : t.room.leave} onPress={onLeave} />
       </>
     }
   />

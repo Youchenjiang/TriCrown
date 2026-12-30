@@ -4,11 +4,12 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { useLatestSpeed } from '../../ui/playbackSpeed';
 import { BoardProps } from '../types';
 import { Button } from '../../components/Button';
 import { COLORS } from '../../ui/theme';
-import { ArmyPiece, SIDE_MARKS } from './ArmyPiece';
+import { ArmyPiece, SIDE_COLORS } from './ArmyPiece';
 import { Ground } from './Ground';
 import {
   ArmyAction,
@@ -23,7 +24,7 @@ import {
 import { Spot, layOut, widthFor } from './geometry';
 import { swap } from './layouts';
 import { ARMY_SIZE, CENTRE, GROUND, SLOT_SPOTS, isBase, isCamp } from './map';
-import { FLAG, KIND_NAMES, MINE, UNKNOWN, canMove, canStartAt } from './pieces';
+import { FLAG, nameKind, MINE, UNKNOWN, canMove, canStartAt } from './pieces';
 import { describeRival } from './notes';
 
 const WOOD = require('../../../assets/game/board.jpg');
@@ -31,11 +32,13 @@ const FRAME = 7;
 const SLIDE_MS = 320;
 const SETUP_HEIGHT = 50;
 
-const SWAP_REASONS: Record<string, string> = {
-  [MINE]: '地雷只能放後兩排',
-  [FLAG]: '軍旗只能放大本營',
-  B: '炸彈不能放最前排',
-};
+/** Why a piece cannot stand somewhere; only these three are bound to a place */
+const whyNotThere = (kind: string): string =>
+  kind === MINE
+    ? t.armyChess.mineBehind
+    : kind === FLAG
+      ? t.armyChess.flagInBase
+      : t.armyChess.bombNotInFront;
 
 export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   state,
@@ -79,7 +82,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
   const board = state.board;
   useEffect(() => {
     setSelected(null);
-    onHint(isSettingUp ? '點兩顆棋可以交換' : null);
+    onHint(isSettingUp ? t.armyChess.swapTwo : null);
   }, [board, isSettingUp, onHint]);
 
   const targets = useMemo(() => {
@@ -104,9 +107,9 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
     const next = swap(layout, a, b);
     if (next) {
       setChanged(next);
-      onHint('點兩顆棋可以交換');
+      onHint(t.armyChess.swapTwo);
     } else {
-      onHint(SWAP_REASONS[canStartAt(layout[a], b) ? layout[b] : layout[a]]);
+      onHint(whyNotThere(canStartAt(layout[a], b) ? layout[b] : layout[a]));
     }
     setSelected(null);
   };
@@ -128,10 +131,10 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
       onHint(describeRival(state, piece, player));
     } else if (!canMove(kindOf(state, piece))) {
       setSelected(null);
-      onHint(`${KIND_NAMES[kindOf(state, piece)]}不能走`);
+      onHint(t.armyChess.cannotMove(nameKind(kindOf(state, piece))));
     } else if (isHeld(state, node)) {
       setSelected(null);
-      onHint('在大本營裡不能走');
+      onHint(t.armyChess.stuckInBase);
     } else {
       setSelected(node);
       onHint(null);
@@ -252,7 +255,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
         {isSettingUp && (
           <View style={[styles.setup, { top: setupTop, left: (innerWidth - 264) / 2 }]}>
             <Button
-              label="換一種"
+              label={t.armyChess.nextSetup}
               onPress={() => {
                 setChanged(null);
                 setSelected(null);
@@ -262,7 +265,7 @@ export const Board: React.FC<BoardProps<ArmyState, ArmyAction>> = ({
             />
             <Button
               kind="primary"
-              label="開戰"
+              label={t.armyChess.begin}
               onPress={() => onAction({ type: 'setup', layout })}
               style={styles.setupButton}
             />
@@ -281,18 +284,26 @@ function describeNode(
   kindShown: (piece: number) => string,
   isTarget: boolean
 ): string {
-  const ground = isCamp(node) ? '行營' : isBase(node) ? '大本營' : node >= CENTRE ? '路口' : '兵站';
-  const owner = node >= CENTRE ? '' : SIDE_MARKS[Math.floor(node / GROUND)];
-  const parts = [`${owner}${ground} ${(node % GROUND) + 1}`];
+  const { place } = t.armyChess;
+  const ground = isCamp(node)
+    ? place.camp
+    : isBase(node)
+      ? place.base
+      : node >= CENTRE
+        ? place.crossing
+        : place.station;
+  const owner = node >= CENTRE ? '' : t.sides.short[SIDE_COLORS[Math.floor(node / GROUND)]];
+  const parts = [place.numbered(owner, ground, (node % GROUND) + 1)];
   if (piece === NOBODY) {
-    parts.push('空的');
-    if (isTarget) parts.push('走得到');
+    parts.push(place.empty);
+    if (isTarget) parts.push(place.canGo);
   } else {
     const kind = kindShown(piece);
-    parts.push(`${SIDE_MARKS[sideOf(piece)]}方${kind === UNKNOWN ? '的棋' : KIND_NAMES[kind]}`);
-    if (isTarget) parts.push('可以攻擊');
+    const side = t.sides.names[SIDE_COLORS[sideOf(piece)]];
+    parts.push(kind === UNKNOWN ? place.hidden(side) : place.piece(side, nameKind(kind)));
+    if (isTarget) parts.push(place.canAttack);
   }
-  return parts.join('，');
+  return parts.join(t.marks.comma);
 }
 
 interface PatchProps {

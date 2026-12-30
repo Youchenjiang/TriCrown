@@ -4,11 +4,12 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
 import { EMPTY, ReversiAction, ReversiState, engine, getGrid } from './engine';
-import { SIDE_COLORS, SIDE_NAMES } from './sides';
+import { SIDE_COLORS } from './sides';
 import { Stone } from './Stone';
 
 const WOOD = require('../../../assets/game/board.jpg');
@@ -51,15 +52,15 @@ export const Board: React.FC<BoardProps<ReversiState, ReversiAction>> = ({
   // What is easy to miss: somebody was passed over, or comes back from nothing
   const notice =
     turn !== null && !stones.includes(turn)
-      ? `${sideName(turn)}沒棋了，可放任何棋旁`
+      ? t.reversi.noStonesLeft(sideName(turn))
       : last && last.skipped.length > 0
-        ? `${last.skipped.map(sideName).join('、')}沒地方下，跳過`
+        ? t.reversi.skipped(last.skipped.map(sideName).join(t.marks.and))
         : null;
   useEffect(() => onHint(notice), [onHint, notice, state]);
 
   const press = (cell: number) => {
     if (open.has(cell)) onAction({ cell });
-    else onHint(stones[cell] === EMPTY ? '要夾住別人的棋才能下' : notice);
+    else onHint(stones[cell] === EMPTY ? t.reversi.mustTrap : notice);
   };
 
   const spot = (cell: number) => ({
@@ -132,11 +133,17 @@ export const Board: React.FC<BoardProps<ReversiState, ReversiAction>> = ({
   );
 };
 
-const sideName = (player: number) => `${SIDE_NAMES[SIDE_COLORS[player]]}方`;
+const sideName = (player: number) => t.sides.names[SIDE_COLORS[player]];
 
 function describeCell(size: number, cell: number, side: number, isOpen: boolean): string {
-  const what = side !== EMPTY ? `${SIDE_NAMES[SIDE_COLORS[side]]}棋` : isOpen ? '可以下' : '空位';
-  return `第${Math.floor(cell / size) + 1}排第${(cell % size) + 1}個，${what}`;
+  const { place, empty } = t.darkChess.cell;
+  const what =
+    side !== EMPTY
+      ? t.sides.piece(t.sides.short[SIDE_COLORS[side]])
+      : isOpen
+        ? t.reversi.canPlace
+        : empty;
+  return place(Math.floor(cell / size) + 1, (cell % size) + 1) + t.marks.comma + what;
 }
 
 interface TurningStoneProps {

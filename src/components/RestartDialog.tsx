@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { t } from '../i18n';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -15,17 +16,17 @@ interface RestartDialogProps {
 
 export const RestartDialog: React.FC<RestartDialogProps> = ({ onConfirm, onCancel }) => (
   <Dialog
-    title="重新開始？"
+    title={t.restart.title}
     onClose={onCancel}
     footer={
       <>
-        <Button kind="primary" label="重新開始" onPress={onConfirm} />
-        <Button label="留著" onPress={onCancel} />
+        <Button kind="primary" label={t.restart.confirm} onPress={onConfirm} />
+        <Button label={t.restart.cancel} onPress={onCancel} />
       </>
     }
   >
     <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-      這一局會不見
+      {t.restart.text}
     </Text>
   </Dialog>
 );

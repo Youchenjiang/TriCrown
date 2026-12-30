@@ -3,6 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../../i18n';
 import { chooseAction } from '../../games/three-xiangqi/computer';
 import {
   EMPTY,
@@ -24,9 +25,9 @@ import {
   toIndex,
   toPoint,
 } from '../../games/three-xiangqi/geometry';
-import { SIDE_COLORS, glyphOf } from '../../games/three-xiangqi/words';
+import { SIDE_COLORS, nameOf } from '../../games/three-xiangqi/words';
 import type { OpenMap, OpenPiece } from '../format';
-import { COLOR_NAMES, OpenGame } from '../openGame';
+import { OpenGame, nameColor } from '../openGame';
 
 const KIND_WORDS = ['General', 'Guard', 'Elephant', 'Horse', 'Chariot', 'Cannon', 'Soldier'];
 const FILE_LETTERS = 'abcdefghi';
@@ -82,11 +83,14 @@ const show = (cell: number): OpenPiece => ({
   kind: KIND_WORDS[kindOf(cell)],
   home: homeOf(cell),
 });
-const write = (cell: number) => COLOR_NAMES[SIDE_COLORS[ownerOf(cell)]] + glyphOf(cell);
+const words = () => t.programs.xiangqi;
+const write = (cell: number) => nameColor(SIDE_COLORS[ownerOf(cell)]) + nameOf(cell);
 
 export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
   id: 'three-xiangqi',
-  name: '象棋',
+  get name() {
+    return t.games.xiangqi;
+  },
   playerCounts: [3, 2],
   stateVersion: 1,
   canLookAhead: true,
@@ -111,19 +115,24 @@ export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
   }),
 
   describeMove({ board }, _player, { from, to }) {
-    const text = `${write(board[from])} ${nameAt(from)} 到 ${nameAt(to)}`;
+    const text = t.programs.goes(write(board[from]), nameAt(from), nameAt(to));
     if (board[to] === EMPTY) return { text, from, to };
-    return { text: `${text}，吃${write(board[to])}`, from, to, takes: show(board[to]) };
+    return {
+      text: t.programs.takes(text, write(board[to])),
+      from,
+      to,
+      takes: show(board[to]),
+    };
   },
 
   describeEvent(before, after, player, action) {
     const event = xiangqi.describeMove(before, player, action);
     if (after.fallen.length === 0) return event;
     const isOver = after.result !== null;
-    const heirs = after.fallen.map(({ side, heir }) => `${side} 號的棋歸 ${heir} 號`).join('、');
+    const heirs = after.fallen.map(({ side, heir }) => words().inherits(side, heir));
     return {
       ...event,
-      text: isOver ? event.text : `${event.text}，${heirs}`,
+      text: isOver ? event.text : event.text + t.marks.comma + heirs.join(t.marks.and),
       out: after.fallen.map(({ side }) => side),
     };
   },
@@ -137,10 +146,10 @@ export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
         });
         return `${row + 1} ${cells.join(' ')}`;
       });
-      const whose = side === player ? '你' : `玩家 ${side}`;
-      const state = out[side] ? '，已出局' : '';
+      const whose = side === player ? t.programs.you : t.programs.player(side);
+      const state = out[side] ? t.programs.isOut : '';
       return [
-        `${whose}的地盤（${COLOR_NAMES[SIDE_COLORS[side]]}${state}），格名開頭是 ${side}，第 5 排在河邊`,
+        words().ground(whose, nameColor(SIDE_COLORS[side]), state, side),
         '   ａ　 ｂ　 ｃ　 ｄ　 ｅ　 ｆ　 ｇ　 ｈ　 ｉ',
         ...rows,
       ].join('\n');
@@ -148,25 +157,9 @@ export const xiangqi: OpenGame<XiangqiState, XiangqiAction> = {
     return grounds.join('\n');
   },
 
-  fields: [
-    `每方一塊地盤，${SIDE_POINTS} 格：編號 = 玩家 * ${SIDE_POINTS} + 排 * ${FILES} + 路。排 0 是自己的底線，排 4 在河邊；路 0 到 8 是從那一方的左邊數起。`,
-    'map.cells[i] 有 near（一步遠的格子）、lines（從這格出發的每條直線，由近到遠）、side、row、file、isPalace（九宮）。',
-    'kind 是 General 帥將、Guard 士、Elephant 象、Horse 馬、Chariot 車、Cannon 炮、Soldier 兵；home 是它原本屬於哪一方，兵用它決定往哪邊走。',
-    '走法有 from、to；吃子時 takes 是被吃的棋。moves 只列出不會讓自己被將軍的走法。',
-    'sides[i].score 是還剩幾顆棋，不會用來算輸贏。',
-  ],
+  get fields() {
+    return words().fields(SIDE_POINTS, FILES);
+  },
 
-  rules: players => [
-    ...(players === 3
-      ? [
-          '紅、黑、綠三方，各有一塊地盤，中間是河。左邊四路過河通到左邊鄰居，右邊四路通到右邊鄰居，中間那一路兩邊都通。',
-          '輪到你時，被將死或沒有合法的走法就出局。將不會真的被吃掉；出局的人剩下的棋，全部歸將死他的那一方。最後留下的贏。',
-        ]
-      : ['就是一般象棋。輪到你時，被將死或沒有合法的走法就輸。']),
-    '車直線走不限距離。炮走法跟車一樣，吃子時中間要剛好隔一顆棋。馬走日字，會被拐馬腳。',
-    '象走田字，會被塞象眼，不能過河。士斜走一格、將直走一格，都不能出九宮。',
-    '兵沒過河只能往前一格；過河後可以往前或往左右一格，不能後退。',
-    '兩個將不能在同一直線上直接對看。',
-    `連續 ${QUIET_LIMIT} 步沒人吃子，或同樣的局面出現第三次，就和棋。`,
-  ],
+  rules: players => words().rules(players, QUIET_LIMIT),
 };

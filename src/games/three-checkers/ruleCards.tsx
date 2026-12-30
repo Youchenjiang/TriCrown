@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { Icon } from '../../components/IconButton';
 import { Actor, Spot as Pixels, Stage } from '../../components/Stage';
 import { COLORS, FACTION_INK } from '../../ui/theme';
@@ -174,42 +175,18 @@ const Home: React.FC<PictureProps & { star: Star }> = ({ star, height, isPlaying
   );
 };
 
-/** Numbers of pieces, in words */
-const COUNTS: Record<number, string> = { 6: '六', 10: '十' };
-
 export function rules(playerCount: number, variant?: string): GameRules {
   const star = getStar(SIZES.find(size => size === variant) ?? SIZES[0]);
-  const count = COUNTS[star.piecesPerPlayer];
+  const words = t.checkers.rules;
   // Where somebody else starts in a goal, they might never leave it
   const canBeBlocked = playerCount === 2 || star.size === 'small';
   return {
     cards: [
-      {
-        line: '走到旁邊的空洞',
-        spoken: '一次走一顆，走到旁邊的空洞',
-        Picture: size => <Holes {...size} {...STEP} />,
-      },
-      {
-        line: '隔一顆棋跳，能一直跳',
-        spoken: '隔壁有棋，後面是空的，就能跳過去；跳完還能跳就可以繼續',
-        Picture: size => <Holes {...size} {...JUMPS} />,
-      },
-      {
-        line: `${count}顆先全到對面就贏`,
-        spoken: `${count}顆棋先全部走到對面的角就贏`,
-        Picture: size => <Home {...size} star={star} />,
-      },
+      { ...words.step, Picture: size => <Holes {...size} {...STEP} /> },
+      { ...words.jump, Picture: size => <Holes {...size} {...JUMPS} /> },
+      { ...words.home(star.piecesPerPlayer), Picture: size => <Home {...size} star={star} /> },
     ],
-    details: [
-      '誰的棋都能跳過，不會被吃',
-      '對面的角圈著你的顏色',
-      '到家的棋不能再出來',
-      '別人的角可以跳過，不能停',
-      ...(canBeBlocked ? ['對手不肯走：角填滿，你過半也算'] : []),
-      `每人 ${star.movesPerPlayer} 步後比到家棋數`,
-      '一樣多就比誰離得近',
-      '誰先走用抽的',
-    ],
+    details: words.details(star.movesPerPlayer, canBeBlocked),
   };
 }
 

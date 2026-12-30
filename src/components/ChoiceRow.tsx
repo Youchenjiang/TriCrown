@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
 interface ChoiceRowProps<T extends string> {
@@ -14,9 +15,9 @@ interface ChoiceRowProps<T extends string> {
 }
 
 /** Choices for something that is on or off */
-export const SWITCH: { value: 'off' | 'on'; label: string }[] = [
-  { value: 'off', label: '關' },
-  { value: 'on', label: '開' },
+export const onOrOff = (): { value: 'off' | 'on'; label: string }[] => [
+  { value: 'off', label: t.common.off },
+  { value: 'on', label: t.common.on },
 ];
 
 export function ChoiceRow<T extends string>({

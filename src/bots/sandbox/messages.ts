@@ -22,6 +22,8 @@ export const hasProgram = (sitter: Sitter): sitter is { code: string } =>
   typeof sitter === 'object' && 'code' in sitter;
 
 export interface SeriesRequest {
+  /** Of the page: the frame shares nothing with it, and says things to people too */
+  language: string;
   gameId: string;
   /** One of the boards of a game that has several */
   board?: string;
@@ -57,6 +59,7 @@ export type FromReferee =
 
 /** Programs take seats in a game that the page itself runs: one worker for each */
 export interface SittingRequest {
+  language: string;
   gameId: string;
   board?: string;
   players: number;
@@ -85,7 +88,14 @@ export type ToReferee =
   | { type: 'broken'; message: string; line: number | null };
 
 export type ToProgram =
-  | { type: 'begin'; gameId: string; board?: string; players: number; map: OpenMap }
+  | {
+      type: 'begin';
+      language: string;
+      gameId: string;
+      board?: string;
+      players: number;
+      map: OpenMap;
+    }
   | { type: 'turn'; number: number; turn: OpenTurn; view: unknown };
 
 /** Anything at all may come from there, whatever this says */

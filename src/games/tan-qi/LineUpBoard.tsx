@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { Button } from '../../components/Button';
 import { COLORS, MAX_FONT_SCALE } from '../../ui/theme';
 import type { BoardProps } from '../types';
@@ -99,14 +100,15 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   }, [layout]);
 
   const kindNow = picked === null ? wanted : team[picked][1];
+  const { units } = t.tanQi;
   const hint = isWaiting
-    ? '等別人排好'
+    ? t.tanQi.waitForOthers
     : (note ??
       (kindNow === null
-        ? '點棋子，換兵種或換位置'
+        ? t.tanQi.pressPiece
         : wanted !== null
-          ? `點要換成${UNITS[wanted].word}的棋子`
-          : `${UNITS[kindNow].word}：${UNITS[kindNow].skill}`));
+          ? t.tanQi.pressToChange(units[wanted].word)
+          : t.tanQi.unit(units[kindNow].word, units[kindNow].skill)));
   useEffect(() => onHint(hint), [hint, onHint]);
 
   const bring = (next: Team) => {
@@ -151,7 +153,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   /** Says so when no more of that kind can come */
   const isFull = (kind: number): boolean => {
     const isMost = countKind(team, kind) >= MOST_OF_A_KIND;
-    if (isMost) setNote(`${UNITS[kind].word}最多帶 ${MOST_OF_A_KIND} 顆`);
+    if (isMost) setNote(t.tanQi.mostOf(units[kind].word, MOST_OF_A_KIND));
     return isMost;
   };
 
@@ -321,7 +323,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
               <View
                 key={member}
                 testID={`member-${member}`}
-                accessibilityLabel={UNITS[kind].word}
+                accessibilityLabel={t.tanQi.units[kind].word}
                 style={[styles.piece, placeOf([x + dx, y + dy], unit)]}
               >
                 <Below {...look} ring={isRinged(member, kind) ? 'own' : null} />
@@ -349,7 +351,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           onResponderRelease={dropKind}
           onResponderTerminate={() => setCarried(null)}
         >
-          {UNITS.map(({ word, skill }, kind) => {
+          {units.map(({ word, skill }, kind) => {
             const count = shown.filter(one => one.kind === kind).length;
             const { width: boxWidth, height: boxHeight } = boxOf(trayUnit);
             return (
@@ -357,7 +359,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
                 key={kind}
                 testID={`kind-${kind}`}
                 accessibilityRole="button"
-                accessibilityLabel={`${word}，${skill}，帶了 ${count} 顆`}
+                accessibilityLabel={[word, skill, t.tanQi.brings(count)].join(t.marks.comma)}
                 disabled={isWaiting || undefined}
                 accessibilityState={{ selected: kindNow === kind }}
                 onPress={() => chooseKind(kind)}
@@ -397,13 +399,13 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           ]}
         >
           <Button
-            label="換一組"
+            label={t.tanQi.nextTeam}
             onPress={offerNext}
             disabled={isWaiting}
             style={[styles.button, isSideways && buttonWidth, { minHeight: split.buttonHeight }]}
           />
           <Button
-            label="開戰"
+            label={t.tanQi.begin}
             kind="primary"
             onPress={goOn}
             disabled={isWaiting}

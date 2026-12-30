@@ -4,6 +4,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
+import { t } from '../i18n';
 import type { AnyGame } from '../games';
 import { SmallAgainButton } from '../components/AgainButton';
 import { GameRulesDialog } from '../components/GameRulesDialog';
@@ -239,9 +240,9 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     // What others prepare in secret does not come to this phone
     const sound = action === null ? 'flip' : game.describeAction(before, player, action).sound;
     const gone = seats.flatMap((_, p) =>
-      engine.isOut(state, p) && !engine.isOut(before, p) ? [`${names[p]}出局`] : []
+      engine.isOut(state, p) && !engine.isOut(before, p) ? [t.players.isOut(names[p])] : []
     );
-    if (gone.length > 0) setNotice(gone.join('，'));
+    if (gone.length > 0) setNotice(gone.join(t.marks.comma));
 
     if (vibrates && sound === 'capture' && !game.showingOf) Vibration.vibrate(25);
     // What takes its time was heard while it was shown
@@ -271,7 +272,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           game={game}
           play={play}
           firstStep={steps.length}
-          buttons={[{ icon: 'home', label: '選單', onPress: goHome }]}
+          buttons={[{ icon: 'home', label: t.common.menu, onPress: goHome }]}
           again={next && { onPress: next, isWaiting: isApart && room.isWaiting }}
         />
         {room.dialog}
@@ -301,13 +302,13 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
     game.describeAction(step.before, step.player, step.action).text;
   const others = recent
     .filter(({ player }) => player !== viewer)
-    .map(step => `${names[step.player]}${describe(step)}`)
-    .reverse()
-    .join('　');
-  const outTitle = people.length === 1 ? '你出局了' : '玩家都出局了';
+    .map(step => t.players.did(names[step.player], describe(step)))
+    .reverse();
+  const othersText = others.join(t.marks.gap);
+  const outTitle = people.length === 1 ? t.play.youAreOut : t.play.allAreOut;
   const own = canAct && boardHint;
   const hint = isEnded
-    ? '結束'
+    ? t.play.ended
     : heldUp
       ? heldUp
       : isOut && isApart
@@ -315,35 +316,39 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         : isShowing
           ? ''
           : isLookingOn
-            ? others || '電腦在想…'
+            ? othersText || t.play.computerThinks
             : !canAct
               ? // Boards also say what just changed, such as a side that was skipped
                 (boardHint ??
-                (isComputerTurn ? '電腦在想…' : isApart && !isAsking ? '對手在想…' : ''))
+                (isComputerTurn
+                  ? t.play.computerThinks
+                  : isApart && !isAsking
+                    ? t.play.rivalThinks
+                    : ''))
               : suggestion
                 ? game.describeAction(view, person, suggestion).text
-                : own || others;
+                : own || othersText;
   const turn = person !== null ? names[person] : null;
   // In words too wherever there is room; two other players' actions fill the line
-  const hasRoomForTurn = canAct && !suggestion && !own && !others.includes('　');
+  const hasRoomForTurn = canAct && !suggestion && !own && others.length < 2;
   const color = person !== null ? game.describePlayer(view, person).color : null;
   const spoken = [
-    others,
-    turn && `輪到${turn}${color ? `（${factionName(color)}）` : ''}`,
-    hint === others ? null : hint,
+    othersText,
+    turn && (color ? t.play.turnOf(turn, factionName(color)) : t.play.turn(turn)),
+    hint === othersText ? null : hint,
   ]
     .filter(Boolean)
-    .join('。');
+    .join(t.marks.stop);
 
   return (
     <View style={[gameStyles.screen, isSideways && sidewaysStyles.screen]}>
       <View style={[gameStyles.header, isSideways && sidewaysStyles.header]}>
-        <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
+        <IconButton icon="home" label={t.common.menu} onPress={goHome} onName={setNotice} />
         {isLeftToComputers && !isEnded && !isSideways && <SmallAgainButton onPress={again} />}
         {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
-            label={isEnded ? '再玩' : '重來'}
+            label={isEnded ? t.play.playAgain : t.play.restart}
             onPress={isEnded || steps.length === 0 ? again : () => setAskRestart(true)}
             onName={setNotice}
           />
@@ -354,19 +359,19 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           <>
             <IconButton
               icon="undo"
-              label="悔棋"
+              label={t.play.undo}
               disabled={!canUndo}
               onPress={() => undo(gameId)}
               onDisabledPress={
                 !canUndo && !isShowing && !isEnded && hasPlayed
-                  ? () => setNotice('結果出來了，不能悔棋')
+                  ? () => setNotice(t.play.noUndoAfterResult)
                   : undefined
               }
               onName={setNotice}
             />
             <IconButton
               icon="bulb"
-              label="提示"
+              label={t.play.hint}
               disabled={!canAct}
               onPress={() => suggest(gameId)}
               onName={setNotice}
@@ -375,7 +380,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
         )}
         <IconButton
           icon="help"
-          label="玩法"
+          label={t.common.howToPlay}
           onPress={() => setShowRules(true)}
           onName={setNotice}
         />
@@ -411,7 +416,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
                 isLeftToComputers && !isEnded
                   ? outTitle
                   : hasRoomForTurn
-                    ? `輪到${turn}`
+                    ? t.play.turn(turn!)
                     : undefined
               }
               text={hint}
@@ -460,7 +465,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           game={game}
           playerCount={seats.length}
           variant={game.variantOf?.(state)}
-          closeLabel="開始玩"
+          closeLabel={t.play.startPlaying}
           onClose={() => markIntroduced(gameId)}
         />
       )}

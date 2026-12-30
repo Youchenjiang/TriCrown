@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import { Match } from '../core/types';
 import type { Player } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
@@ -54,7 +55,9 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
   // Captures only decide a game that ran out of them
   const isCounted = match.endReason === 'most-captures' || match.endReason === 'draw';
   const statusOf = (factionId: string) =>
-    match.activeFactions.includes(factionId) ? `剩 ${countPieces(match, factionId)}` : '出局';
+    match.activeFactions.includes(factionId)
+      ? t.play.left(countPieces(match, factionId))
+      : t.play.out;
 
   return (
     <Dialog
@@ -64,21 +67,21 @@ export const ResultDialog: React.FC<ResultDialogProps> = ({
       footer={
         <>
           {onRematch && <AgainButton onPress={onRematch} isWaiting={isWaiting} />}
-          <Button label="回顧" onPress={onViewBoard} />
-          <Button label="選單" onPress={onHome} />
+          <Button label={t.result.review} onPress={onViewBoard} />
+          <Button label={t.common.menu} onPress={onHome} />
         </>
       }
     >
       {!isShort && <EndingPicture ending={ending} />}
       <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.reason}>
-        {`${describeEndReason(match)}${isCheat ? '（作弊，不計戰績）' : ''}`}
+        {isCheat ? t.darkChess.cheatNotCounted(describeEndReason(match)) : describeEndReason(match)}
       </Text>
       <ResultRows
         rows={playerNames.map((name, player) => {
           const faction = getPlayerFaction(match, player);
           const seat = seats[player];
           if (!faction) return { name, seat, text: '' };
-          const taken = `吃 ${match.capturedByFaction[faction.id].length}`;
+          const taken = t.darkChess.taken(match.capturedByFaction[faction.id].length);
           return {
             color: faction.color,
             name,

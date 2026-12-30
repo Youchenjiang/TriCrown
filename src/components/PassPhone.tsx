@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import type { FactionColor } from '../core/types';
 import { COLORS, FACTION_INK, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
@@ -20,9 +21,9 @@ export const PassPhone: React.FC<PassPhoneProps> = ({ name, color, onTake }) => 
   <View testID="pass-phone" style={styles.cover}>
     <Icon name="person" size={72} color={color ? FACTION_INK[color] : COLORS.accent} />
     <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.name}>
-      {`換${name}`}
+      {t.play.passTo(name)}
     </Text>
-    <Button kind="primary" label="看棋盤" onPress={onTake} style={styles.button} />
+    <Button kind="primary" label={t.play.lookAtBoard} onPress={onTake} style={styles.button} />
   </View>
 );
 

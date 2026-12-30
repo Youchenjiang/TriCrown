@@ -2,6 +2,7 @@
  * The pieces: their names, how many there are, and who beats whom
  */
 
+import { t } from '../../i18n';
 import { ARMY_SIZE, isBaseSlot, slotRow } from './map';
 
 /**
@@ -18,7 +19,8 @@ export const FLAG = 'F';
 
 export const KIND_COUNTS = [1, 1, 2, 2, 2, 2, 3, 3, 3, 2, 3, 1];
 
-export const KIND_NAMES: Record<string, string> = {
+/** Written on the pieces, the same in every language. In a sentence they go by `nameKind`. */
+export const KIND_GLYPHS: Record<string, string> = {
   '1': '司令',
   '2': '軍長',
   '3': '師長',
@@ -32,6 +34,8 @@ export const KIND_NAMES: Record<string, string> = {
   M: '地雷',
   F: '軍旗',
 };
+
+export const nameKind = (kind: string): string => t.armyChess.kinds[kind];
 
 /** Mines and flags stay where they are set up */
 export const canMove = (kind: string) => kind !== MINE && kind !== FLAG;

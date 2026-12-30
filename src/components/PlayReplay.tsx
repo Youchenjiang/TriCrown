@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import type { AnyGame } from '../games';
 import { advise } from '../store/boardGames';
 import { Play, findRecent, isPrepared } from '../store/play';
@@ -84,13 +85,13 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
               )}
             />
             <StatusLine
-              lead={`${step}／${last} 步`}
+              lead={t.replay.step(step, last)}
               text={
                 isAdvised
-                  ? `大師會這樣：${advised}`
+                  ? t.replay.masterWould(advised as string)
                   : played
-                    ? `${names[played.player]}${note}`
-                    : '開局'
+                    ? t.players.did(names[played.player], note!)
+                    : t.play.opening
               }
               isInColumn={isSideways}
             />
@@ -120,7 +121,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
           />
           {hasCorner && canAsk(step) && (
             <View style={styles.ask}>
-              <IconButton icon="bulb" label="大師會怎麼做" onPress={() => ask(step)} />
+              <IconButton icon="bulb" label={t.replay.askMaster} onPress={() => ask(step)} />
             </View>
           )}
         </>

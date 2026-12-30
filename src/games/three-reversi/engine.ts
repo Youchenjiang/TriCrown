@@ -9,6 +9,7 @@
  * Every action fills a cell, so a game always ends.
  */
 
+import { t } from '../../i18n';
 import type { GameEngine } from '../types';
 import { Grid, createGrid } from './grid';
 
@@ -150,10 +151,10 @@ export const engine: GameEngine<ReversiState, ReversiAction> = {
     const counts = countStones(state);
     const most = Math.max(...counts);
     const leaders = counts.flatMap((count, player) => (count === most ? [player] : []));
-    const score = [...counts].sort((a, b) => b - a).join('：');
+    const score = [...counts].sort((a, b) => b - a);
     return leaders.length === 1
-      ? { winner: leaders[0], reason: `棋子最多，${score}` }
-      : { winner: null, reason: `沒有人領先，${score}` };
+      ? { winner: leaders[0], reason: t.reversi.most(score) }
+      : { winner: null, reason: t.reversi.level(score) };
   },
 
   isOut: () => false,

@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Player, isComputer } from '../store/seats';
 import { Tally, countGames } from '../store/scoreStore';
 import { describeTally } from '../ui/labels';
@@ -29,7 +30,7 @@ export const RoundBanner: React.FC<RoundBannerProps> = props => {
   return (
     <Banner testID="round-banner" shownMs={SHOWN_MS} onDone={onDone}>
       <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[bannerTitle, styles.round]}>
-        {`第 ${countGames(tallies) + 1} 局`}
+        {t.play.round(countGames(tallies) + 1)}
       </Text>
       {names.map((name, player) => {
         const seat = seats[player];

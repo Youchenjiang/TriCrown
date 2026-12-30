@@ -4,16 +4,16 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Seat } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
 import { seatIcon, seatName, spokenSeatName } from './SeatView';
 
 /** At the table an empty seat asks for somebody; here it is what sends them away */
-const NOBODY = { icon: 'minus', name: '不坐人', spoken: '不坐人' } as const;
 const describeChoice = (seat: Seat) =>
   seat === 'empty'
-    ? NOBODY
+    ? { icon: 'minus' as const, name: t.seats.nobody, spoken: t.seats.nobody }
     : { icon: seatIcon(seat), name: seatName(seat), spoken: spokenSeatName(seat) };
 
 interface SeatDialogProps<S extends Seat> {
@@ -33,8 +33,12 @@ export function SeatDialog<S extends Seat>({
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
         {/* Beside the card, a press closes it and nothing changes */}
-        <Pressable accessibilityLabel="關閉" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View accessibilityRole="radiogroup" accessibilityLabel="誰坐這裡" style={styles.card}>
+        <Pressable
+          accessibilityLabel={t.common.close}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View accessibilityRole="radiogroup" accessibilityLabel={t.seats.who} style={styles.card}>
           {choices.map(choice => {
             const isChosen = choice === seat;
             const { icon, name, spoken } = describeChoice(choice);

@@ -2,6 +2,7 @@
  * 軍棋 for two or three: hidden armies, railways between all sides, the last flag standing wins
  */
 
+import { t } from '../../i18n';
 import { GameDefinition } from '../types';
 import { Board } from './Board';
 import { Emblem } from './Emblem';
@@ -14,7 +15,9 @@ import { describeAction, describePlayer } from './notes';
 
 const armyChess: GameDefinition<ArmyState, ArmyAction> = {
   id: 'three-luzhanqi',
-  name: '軍棋',
+  get name() {
+    return t.games.armyChess;
+  },
   playerCounts: [3, 2],
   version: 1,
   // 2: headquarters of a side that is out let pieces go again; 3: the board for two is new

@@ -2,6 +2,7 @@
  * The worker that holds the game and the app's computers, and asks the program for its moves
  */
 
+import { getLanguage, setLanguage } from '../../i18n';
 import { findOpenGame } from '../games';
 import type { OpenGame } from '../openGame';
 import type { OpenTurn } from '../format';
@@ -43,7 +44,8 @@ function createProgramPlayer(asker: Asker, game: OpenGame, board: string | undef
   return {
     begin: async (_, players) => {
       const map = game.map(players);
-      await ask({ type: 'begin', gameId: game.id, board, players, map }, null, START_LIMIT_MS);
+      const table = { gameId: game.id, board, players, map, language: getLanguage() };
+      await ask({ type: 'begin', ...table }, null, START_LIMIT_MS);
     },
     answer(turn, view) {
       number++;
@@ -60,6 +62,7 @@ scope.onmessage = async ({ data }) => {
   }
 
   const { request, gameNumber, ports } = data;
+  setLanguage(request.language);
   const { board, sitters } = request;
   const game = findOpenGame(request.gameId, board)!;
   const random = Math.random;

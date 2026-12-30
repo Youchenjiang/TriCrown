@@ -4,13 +4,13 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { KeepAwake } from '../components/KeepAwake';
 import { RoomSeats } from '../components/RoomSeats';
 import { toRoomNumber } from '../net/roomNumber';
 import { useOnlineStore } from '../store/onlineStore';
-import { ONLINE_PROBLEMS } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 
 interface WaitingScreenProps {
@@ -24,13 +24,13 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
     <View style={styles.screen}>
       <KeepAwake />
       <View style={styles.header}>
-        <IconButton icon="previous" label="取消" onPress={onBack} />
+        <IconButton icon="previous" label={t.room.cancel} onPress={onBack} />
       </View>
       <View style={styles.content}>
         {address && (
-          <View accessible accessibilityLabel={`房號 ${toRoomNumber(address)}`}>
+          <View accessible accessibilityLabel={t.room.spoken(toRoomNumber(address))}>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.title}>
-              房號
+              {t.room.number}
             </Text>
             <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.number}>
               {toRoomNumber(address)}
@@ -47,7 +47,7 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
             accessibilityLiveRegion="polite"
             style={styles.problem}
           >
-            {ONLINE_PROBLEMS[problem]}
+            {t.room.problems[problem]}
           </Text>
         )}
         {problemCode && (
@@ -55,11 +55,11 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
             {problemCode}
           </Text>
         )}
-        {problem && <Button kind="primary" label="再試一次" onPress={onRetry} />}
+        {problem && <Button kind="primary" label={t.room.retry} onPress={onRetry} />}
         {address && <RoomSeats />}
         {address && metOtherVersion && (
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
-            {ONLINE_PROBLEMS.version}
+            {t.room.problems.version}
           </Text>
         )}
       </View>
