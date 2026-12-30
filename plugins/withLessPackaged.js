@@ -2,6 +2,7 @@
  * Config plugin: leaves out what packages bring along and the game never uses
  *
  * - Java code that nothing calls, and the pictures and texts that only such code shows (R8).
+ * - Tables of Bouncy Castle and Commons Codec for encryption and for names that sound alike.
  *
  * A package that is only reached by name can lose something it needs, and that shows in a release
  * alone. So try the finished install file after adding or raising a package. What R8 has to keep
@@ -18,6 +19,8 @@ const { withDangerousMod, withGradleProperties } = require('expo/config-plugins'
 const PROPERTIES = {
   'android.enableProguardInReleaseBuilds': 'true',
   'android.enableShrinkResourcesInReleaseBuilds': 'true',
+  'android.packagingOptions.excludes':
+    '/org/bouncycastle/**,/org/apache/commons/codec/language/**',
 };
 
 /** Rules for R8 beyond those that the packages bring themselves */
