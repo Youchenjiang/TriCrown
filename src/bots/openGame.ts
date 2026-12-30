@@ -4,7 +4,7 @@
  */
 
 import { t } from '../i18n';
-import type { GameResult, Level, SideColor, ThinkingOptions } from '../games/types';
+import type { AnyLevel, GameResult, SideColor, ThinkingOptions } from '../games/types';
 import type { OpenEvent, OpenMap, OpenMove, OpenSide, OpenTurn } from './format';
 
 type Described = Omit<OpenMove, 'id'>;
@@ -41,7 +41,7 @@ export interface OpenGame<S = any, A = any> {
   apply(state: S, player: number, action: A): S;
   result(state: S): GameResult | null;
   viewFor(state: S, player: number): S;
-  chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
+  chooseAction(view: S, player: number, level: AnyLevel, options: ThinkingOptions): A;
 
   map(players: number): OpenMap;
   read(view: S): Pick<

@@ -9,6 +9,7 @@ import { chooseComputerAction } from '../../core/ComputerPlayer';
 import { executeAction, getLegalMoves } from '../../core/GameEngine';
 import { GAME_MODES } from '../../core/GameModes';
 import { getPieceGlyph } from '../../core/glyphs';
+import { chooseMasterAction } from '../../games/dark-chess/master';
 import type { Action, GameMode, Match, Piece } from '../../core/types';
 import type { OpenPiece } from '../format';
 import { nameColor, OpenGame, drawGrid, gridMap } from '../openGame';
@@ -178,13 +179,17 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
       };
     },
 
-    chooseAction: (view, _player, level, { random, isPastDeadline, recent, style }) =>
-      chooseComputerAction(toMatch(view), level, {
+    chooseAction: (view, _player, level, { random, isPastDeadline, recent, style }) => {
+      const options = {
         random,
         isPastDeadline,
         style,
         recentBoards: (recent as DarkState[]).map(({ board }) => board),
-      }),
+      };
+      return level === 'master'
+        ? chooseMasterAction(toMatch(view), options)
+        : chooseComputerAction(toMatch(view), level, options);
+    },
 
     map: () => map,
 

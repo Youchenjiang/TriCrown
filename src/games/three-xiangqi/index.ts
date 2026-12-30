@@ -7,9 +7,8 @@ import type { GameDefinition } from '../types';
 import { Board } from './Board';
 import { Emblem } from './Emblem';
 import { rules } from './ruleCards';
-import { chooseAction } from './computer';
+import { chooseAction } from './levels';
 import { XiangqiAction, XiangqiState, engine } from './engine';
-import { thinkAsMaster } from './master';
 import { describeAction, describePlayer } from './words';
 
 const game: GameDefinition<XiangqiState, XiangqiAction> = {
@@ -22,10 +21,7 @@ const game: GameDefinition<XiangqiState, XiangqiAction> = {
   hasSecrets: false,
   engine,
   hasMaster: true,
-  chooseAction: (view, player, level, options) =>
-    level === 'master'
-      ? thinkAsMaster(view, player, options).action
-      : chooseAction(view, player, level, options),
+  chooseAction,
   describePlayer,
   describeAction,
   Emblem,

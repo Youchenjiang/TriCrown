@@ -59,7 +59,11 @@ describe('In browsers', () => {
     const reversi = findGame('three-reversi')!;
     const levels = jest.spyOn(reversi, 'chooseAction');
     let isConnected = false;
-    fetchLater('three-reversi', () => (isConnected ? Promise.resolve() : Promise.reject()));
+    fetchLater(
+      'three-reversi',
+      () => (isConnected ? Promise.resolve({}) : Promise.reject()),
+      () => {}
+    );
     const store = useBoardGames.getState();
     [0, 1].forEach(index => store.setOther('three-reversi', index, 'master'));
     store.setOwn('three-reversi', 'normal');

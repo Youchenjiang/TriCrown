@@ -7,7 +7,7 @@
  */
 
 import { t } from '../i18n';
-import type { GameResult, Level, Style } from '../games/types';
+import type { AnyLevel, GameResult, Style } from '../games/types';
 import { OpenAnswer, OpenEvent, OpenMove, OpenTurn, VERSION } from './format';
 import type { OpenGame } from './openGame';
 
@@ -209,7 +209,7 @@ export class Referee {
   }
 
   /** Let one of the app's own computers play */
-  playComputer(player: number, level: Level, milliseconds: number, style?: Style): void {
+  playComputer(player: number, level: AnyLevel, milliseconds: number, style?: Style): void {
     const deadline = Date.now() + milliseconds;
     const action = this.game.chooseAction(this.viewFor(player), player, level, {
       random: this.random,

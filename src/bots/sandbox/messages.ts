@@ -7,7 +7,7 @@
  * channel, and the frame can put an end to either at any time.
  */
 
-import type { Level } from '../../games/types';
+import type { AnyLevel } from '../../games/types';
 import type { Habits } from '../character';
 import type { OpenMap, OpenTurn } from '../format';
 import type { TableReport } from '../series';
@@ -16,7 +16,7 @@ import type { TableReport } from '../series';
 export type Own = { code: string } | { habits: Habits };
 
 /** Who plays: somebody's own computer, each with what it plays by, or one of the app's */
-export type Sitter = Own | Level;
+export type Sitter = Own | AnyLevel;
 
 export const hasProgram = (sitter: Sitter): sitter is { code: string } =>
   typeof sitter === 'object' && 'code' in sitter;
@@ -30,6 +30,8 @@ export interface SeriesRequest {
   /** Who plays: as many as there are players. They change seats from one game to the next. */
   sitters: Sitter[];
   games: number;
+  /** What the page fetched for the masters, if one of them plays (src/games/learning.ts) */
+  learned?: { gameId: string; all: object };
   /** Games played side by side */
   lanes: number;
 }

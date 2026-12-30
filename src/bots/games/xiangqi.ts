@@ -4,7 +4,7 @@
  */
 
 import { t } from '../../i18n';
-import { chooseAction } from '../../games/three-xiangqi/computer';
+import { chooseAction } from '../../games/three-xiangqi/levels';
 import {
   EMPTY,
   QUIET_LIMIT,

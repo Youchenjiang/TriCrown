@@ -3,6 +3,7 @@
  */
 
 import { getLanguage, setLanguage } from '../../i18n';
+import { takeLearned } from '../../games/learning';
 import { findOpenGame } from '../games';
 import type { OpenGame } from '../openGame';
 import type { OpenTurn } from '../format';
@@ -63,7 +64,8 @@ scope.onmessage = async ({ data }) => {
 
   const { request, gameNumber, ports } = data;
   setLanguage(request.language);
-  const { board, sitters } = request;
+  const { board, sitters, learned } = request;
+  if (learned) takeLearned(learned.gameId, learned.all);
   const game = findOpenGame(request.gameId, board)!;
   const random = Math.random;
   askers = ports.map(createAsker);

@@ -8,8 +8,7 @@ import { Board } from './Board';
 import { Emblem } from './Emblem';
 import { PlayerDetail } from './PlayerDetail';
 import { rules } from './ruleCards';
-import { thinkAsMaster } from './master';
-import { chooseAction } from './computer';
+import { chooseAction } from './levels';
 import { ArmyAction, ArmyState, engine } from './engine';
 import { describeAction, describePlayer } from './notes';
 
@@ -25,10 +24,7 @@ const armyChess: GameDefinition<ArmyState, ArmyAction> = {
   hasSecrets: true,
   engine,
   hasMaster: true,
-  chooseAction: (view, player, level, options) =>
-    level === 'master'
-      ? thinkAsMaster(view, player, options)
-      : chooseAction(view, player, level, options),
+  chooseAction,
   describePlayer,
   describeAction,
   Emblem,

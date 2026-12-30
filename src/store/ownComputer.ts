@@ -5,11 +5,11 @@
 
 import { create } from 'zustand';
 import type { Character, Trait } from '../bots/character';
-import type { Level } from '../games/types';
+import type { AnyLevel, Level } from '../games/types';
 import { MOST, balance, turnTo } from '../bots/character';
 import { EXAMPLES } from '../bots/examples';
 import type { Mistake } from '../bots/sandbox/messages';
-import { LEVELS } from './seats';
+import { ALL_LEVELS, LEVELS } from './seats';
 import { recall, remember } from './storage';
 
 const KEY = '@tricrown:own-computer';
@@ -17,7 +17,7 @@ const KEY = '@tricrown:own-computer';
 const FIRST_EXAMPLE = EXAMPLES[1].code;
 
 /** Who sits somewhere: a computer of one's own, or one of the app's */
-export type Sitter = 'own' | Level;
+export type Sitter = 'own' | AnyLevel;
 
 /** What one of them is made of; both ways are kept, so that one can go back and forth */
 export interface OwnComputer {
@@ -86,7 +86,7 @@ const isCharacter = (value: unknown): value is Character =>
   Object.values(value).every(n => Number.isInteger(n) && n >= 0 && n <= MOST);
 
 export const MOST_GAMES = 1000;
-const SITTERS: unknown[] = ['own', ...LEVELS];
+const SITTERS: unknown[] = ['own', ...ALL_LEVELS];
 const isTable = (value: unknown): value is Sitter[] =>
   Array.isArray(value) && value.length === 3 && value.every(sitter => SITTERS.includes(sitter));
 const isCount = (value: unknown): value is number =>

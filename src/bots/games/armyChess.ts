@@ -5,7 +5,7 @@
 
 import { t } from '../../i18n';
 import type { SideColor } from '../../games/types';
-import { chooseAction } from '../../games/three-luzhanqi/computer';
+import { chooseAction } from '../../games/three-luzhanqi/levels';
 import {
   ArmyAction,
   ArmyState,
