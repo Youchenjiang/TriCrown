@@ -17,6 +17,22 @@ describe('On phones', () => {
 });
 
 describe('In browsers', () => {
+  it('should know how to fetch parts of the app before anything else runs', () => {
+    const order: string[] = [];
+    const noteFor = (name: string) => () => {
+      order.push(name);
+      return { installBackButton: jest.fn(), installKeyboard: jest.fn(), default: () => null };
+    };
+    jest.isolateModules(() => {
+      jest.doMock('@expo/metro-runtime', noteFor('fetching'));
+      jest.doMock('../../../src/web/backButton', noteFor('buttons'));
+      jest.doMock('../../../src/web/keyboard', noteFor('keys'));
+      jest.doMock('../../../App.tsx', noteFor('app'));
+      require('../../../App.web.tsx');
+    });
+    expect(order).toEqual(['fetching', 'buttons', 'keys', 'app']);
+  });
+
   it.each(GAMES)('should come later for %s, all of it', async id => {
     await jest.isolateModulesAsync(async () => {
       const learning = require('../../../src/games/learning');

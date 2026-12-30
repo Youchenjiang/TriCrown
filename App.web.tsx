@@ -3,6 +3,8 @@
  * Bundled in place of App.tsx for the web only.
  */
 
+// Lets import() fetch the parts Metro splits off (src/games/learning.ts); it has to come first
+import '@expo/metro-runtime';
 import { installBackButton } from './src/web/backButton';
 import { installKeyboard } from './src/web/keyboard';
 // With its ending, or it would mean this file
