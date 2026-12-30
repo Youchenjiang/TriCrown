@@ -7,13 +7,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import { useGameStore } from '../store/gameStore';
 import { Player, isWatched, playsHere } from '../store/seats';
 import type { ReplayGame } from '../store/pastGames';
 import { getPieceReach } from '../core/GameEngine';
-import { getPieceGlyph } from '../core/glyphs';
 import { Action, LastAction, Match, Piece } from '../core/types';
-import { factionName } from '../ui/labels';
+import { factionName, pieceName } from '../ui/labels';
 import { COLORS } from '../ui/theme';
 import { BoardPiece, CapturedPiece, slideTime } from './BoardPiece';
 
@@ -257,15 +257,18 @@ function describeCell(
   target?: 'move' | 'capture',
   isPeeking = false
 ): string {
-  const where = `第${Math.floor(index / cols) + 1}排第${(index % cols) + 1}個`;
-  const hint = target === 'move' ? '，走得到' : target === 'capture' ? '，吃得到' : '';
-  if (piece === null) return `${where}，空位${hint}`;
+  const { cell } = t.darkChess;
+  const where = cell.place(Math.floor(index / cols) + 1, (index % cols) + 1);
+  const hint = target && (target === 'move' ? cell.canGo : cell.canTake);
+  const say = (...parts: (string | undefined | false)[]) =>
+    parts.filter(Boolean).join(t.marks.comma);
+  if (piece === null) return say(where, cell.empty, hint);
   const color = match.factions.find(f => f.id === piece.factionId)?.color;
   if (!piece.isRevealed || !color) {
-    const peeked = isPeeking && color ? `，偷看到${factionName(color)}${getPieceGlyph(piece)}` : '';
-    return `${where}，還沒翻開${peeked}`;
+    const isSeen = isPeeking && !!color;
+    return say(where, cell.faceDown, isSeen && cell.peeked(factionName(color), pieceName(piece)));
   }
-  return `${where}，${factionName(color)}${getPieceGlyph(piece)}${hint}`;
+  return say(where, cell.piece(factionName(color), pieceName(piece)), hint);
 }
 
 /**

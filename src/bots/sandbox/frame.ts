@@ -2,6 +2,7 @@
  * Runs inside the frame: starts the workers, and ends them
  */
 
+import { setLanguage, t } from '../../i18n';
 import { ANSWER_LIMIT_MS, START_LIMIT_MS } from './limits';
 import { Asker, Failure, createAsker } from './asking';
 import { cleanCode, countLinesBefore, toOwnLine, toWorkerText } from './lines';
@@ -52,7 +53,7 @@ function startProgram(
   const program = startWorker(text);
   program.worker.onerror = event => {
     event.preventDefault();
-    const message = String(event.message ?? '程式讀不進來')
+    const message = String(event.message ?? t.programs.cannotLoad)
       .replace(/^Uncaught /, '')
       .slice(0, 300);
     onBroken({ message, line: toOwnLine(event.lineno, countLinesBefore(__PROGRAM__)) });
@@ -66,6 +67,7 @@ let stop: (() => void) | null = null;
 let answer: ((message: Extract<ToFrame, { type: 'ask' }>) => void) | null = null;
 
 function start(request: SeriesRequest): void {
+  setLanguage(request.language);
   // Habits need no worker of their own
   const texts = request.sitters
     .filter(hasProgram)
@@ -143,6 +145,7 @@ function start(request: SeriesRequest): void {
 
 /** The page runs the game and only wants answers */
 function sit({ programs, ...table }: SittingRequest): void {
+  setLanguage(table.language);
   const askers = new Map<number, { asker: Asker; begun: Promise<unknown>; number: number }>();
   const running = programs.map(({ seat, code }) => {
     const text = toWorkerText(__PROGRAM__, cleanCode(code));

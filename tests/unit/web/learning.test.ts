@@ -21,16 +21,22 @@ describe('In browsers', () => {
     const order: string[] = [];
     const noteFor = (name: string) => () => {
       order.push(name);
-      return { installBackButton: jest.fn(), installKeyboard: jest.fn(), default: () => null };
+      return {
+        installBackButton: jest.fn(),
+        installKeyboard: jest.fn(),
+        installPageLanguage: jest.fn(),
+        default: () => null,
+      };
     };
     jest.isolateModules(() => {
       jest.doMock('@expo/metro-runtime', noteFor('fetching'));
       jest.doMock('../../../src/web/backButton', noteFor('buttons'));
       jest.doMock('../../../src/web/keyboard', noteFor('keys'));
+      jest.doMock('../../../src/web/pageLanguage', noteFor('words'));
       jest.doMock('../../../App.tsx', noteFor('app'));
       require('../../../App.web.tsx');
     });
-    expect(order).toEqual(['fetching', 'buttons', 'keys', 'app']);
+    expect(order).toEqual(['fetching', 'buttons', 'keys', 'words', 'app']);
   });
 
   it.each(GAMES)('should come later for %s, all of it', async id => {
@@ -53,7 +59,11 @@ describe('In browsers', () => {
     const reversi = findGame('three-reversi')!;
     const levels = jest.spyOn(reversi, 'chooseAction');
     let isConnected = false;
-    fetchLater('three-reversi', () => (isConnected ? Promise.resolve() : Promise.reject()));
+    fetchLater(
+      'three-reversi',
+      () => (isConnected ? Promise.resolve({}) : Promise.reject()),
+      () => {}
+    );
     const store = useBoardGames.getState();
     [0, 1].forEach(index => store.setOther('three-reversi', index, 'master'));
     store.setOwn('three-reversi', 'normal');

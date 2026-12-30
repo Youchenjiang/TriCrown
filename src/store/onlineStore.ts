@@ -1,5 +1,5 @@
 /**
- * Zustand store: a game with other phones on the same Wi-Fi
+ * Zustand store: a game with other phones on the same Wi-Fi, or on the hotspot of one of them
  *
  * The phone that opened the room runs the game, for the computers and friends at its table too.
  * The others send it what they want to play and follow what it sends back, which holds only what
@@ -9,9 +9,10 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toErrorCode } from '../net/network';
+import type { OwnAddress } from '../net/ownAddresses';
 import { phoneNetwork } from '../net/phoneNetwork';
 import { HostedRoom, JoinedRoom, RoomEnd, SeatState, hostRoom, joinRoom } from '../net/room';
-import { toAddress } from '../net/roomNumber';
+import { toAddresses } from '../net/roomNumber';
 import { RoomGame, findRoomGame } from './roomGames';
 import { Tally, addOutcomes, readTallies, useScores } from './scoreStore';
 import { Player, isComputer, readPlayers } from './seats';
@@ -22,7 +23,10 @@ const TICKET_KEY = '@dark-chess:room-ticket';
 /** Whether this phone can connect to others at all; the browser cannot */
 export const canPlayOnline = phoneNetwork !== null;
 
-/** Why there is no room: `no-wifi` and `no-port` are about this phone, the rest about the other */
+/**
+ * Why there is no room: `no-wifi` (and no hotspot either) and `no-port` are about this phone, the
+ * rest about the other
+ */
 export type Problem = 'no-wifi' | 'no-port' | RoomEnd;
 
 /** waiting: in a room that is not full yet */
@@ -62,8 +66,8 @@ interface OnlineState {
   isHost: boolean;
   /** What is played in the room */
   gameId: string | null;
-  /** Where others find the room this phone opened */
-  address: string | null;
+  /** Where others find the room this phone opened. Two when it shares a hotspot while on a Wi-Fi. */
+  addresses: OwnAddress[];
   problem: Problem | null;
   /** What the system said about it, for whoever has to find out why */
   problemCode: string | null;
@@ -119,7 +123,7 @@ const LOBBY: Situation = {
   stage: 'lobby',
   isHost: false,
   gameId: null,
-  address: null,
+  addresses: [],
   problem: null,
   problemCode: null,
   seats: [],
@@ -165,10 +169,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     open: async (gameId, table) => {
       const now = goTo({ stage: 'opening', isHost: true, gameId });
-      const address = (await phoneNetwork?.ownAddress()) ?? null;
+      const addresses = (await phoneNetwork?.ownAddresses()) ?? [];
       if (now !== visit) return;
       const roomGame = findRoomGame(gameId);
-      if (!phoneNetwork || !address || !roomGame) {
+      if (!phoneNetwork || addresses.length === 0 || !roomGame) {
         goTo({ problem: 'no-wifi' });
         return;
       }
@@ -352,17 +356,21 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         showSeats();
         missing.forEach(roomGame.replaceWithComputer);
       };
-      set({ stage: 'waiting', address });
+      set({ stage: 'waiting', addresses });
     },
 
     join: async typed => {
       const now = goTo({ stage: 'joining' });
-      const ownAddress = (await phoneNetwork?.ownAddress()) ?? null;
-      const address = toAddress(typed, ownAddress);
+      const own = (await phoneNetwork?.ownAddresses()) ?? [];
+      const [first, ...others] = toAddresses(
+        typed,
+        own.map(({ address }) => address)
+      );
       const last = await AsyncStorage.getItem(TICKET_KEY).catch(() => null);
       if (now !== visit) return;
-      if (!phoneNetwork || !address) {
-        goTo({ problem: ownAddress ? 'not-found' : 'no-wifi' });
+      const network = phoneNetwork;
+      if (!network || !first) {
+        goTo({ problem: own.length > 0 ? 'not-found' : 'no-wifi' });
         return;
       }
 
@@ -416,36 +424,41 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         set(isNew ? { stage: 'playing', wantsAgain: false } : { stage: 'playing' });
       };
 
-      room = joinRoom({
-        network: phoneNetwork,
-        address,
-        ticket: readTicket(last, address),
-        onWelcome: ({ seat, ticket, about }) => {
-          const { gameId, gameVersion } = (about ?? {}) as Partial<About>;
-          roomGame = findRoomGame(gameId);
-          if (!roomGame || !roomGame.knows(gameVersion)) {
-            outdated();
-            return;
-          }
-          played = roomGame;
-          AsyncStorage.setItem(TICKET_KEY, JSON.stringify({ address, ticket })).catch(() => {});
-          const stage = get().stage === 'joining' ? 'waiting' : get().stage;
-          set({ stage, gameId: roomGame.id, phone: seat, isCut: false });
-        },
-        onSeats: seats => {
-          present = seats;
-          showSeats();
-        },
-        onMessage: receive,
-        onLost: () => set({ isCut: true }),
-        onEnd: reason => {
-          if (now !== visit) return;
-          if (get().stage === 'playing') set({ isOver: true, isCut: false, wantsAgain: false });
-          else goTo({ problem: reason });
-        },
-      });
-      const joined = room;
-      hangUp = joined.leave;
+      const enter = (address: string): JoinedRoom =>
+        joinRoom({
+          network,
+          address,
+          ticket: readTicket(last, address),
+          onWelcome: ({ seat, ticket, about }) => {
+            const { gameId, gameVersion } = (about ?? {}) as Partial<About>;
+            roomGame = findRoomGame(gameId);
+            if (!roomGame || !roomGame.knows(gameVersion)) {
+              outdated();
+              return;
+            }
+            played = roomGame;
+            AsyncStorage.setItem(TICKET_KEY, JSON.stringify({ address, ticket })).catch(() => {});
+            const stage = get().stage === 'joining' ? 'waiting' : get().stage;
+            set({ stage, gameId: roomGame.id, phone: seat, isCut: false });
+          },
+          onSeats: seats => {
+            present = seats;
+            showSeats();
+          },
+          onMessage: receive,
+          onLost: () => set({ isCut: true }),
+          onEnd: reason => {
+            if (now !== visit) return;
+            // Never said of a room this phone was in
+            const next = reason === 'not-found' ? others.shift() : undefined;
+            if (next) room = enter(next);
+            else if (get().stage === 'playing')
+              set({ isOver: true, isCut: false, wantsAgain: false });
+            else goTo({ problem: reason });
+          },
+        });
+      room = enter(first);
+      hangUp = () => room?.leave();
       askAgain = () => send({ kind: 'again', game });
     },
 

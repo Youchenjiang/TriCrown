@@ -12,6 +12,9 @@
  *   was started again. Tying the one socket, which it does as well, is enough.
  * - When JavaScript started anew, open servers stayed behind and kept their port.
  *
+ * And it adds `getAddresses`, because nothing else in the app can tell where a phone is found that
+ * shares its hotspot. It needs no permission that the package does not have already.
+ *
  * The package is pinned to one version. This stops the install if its code is not as expected.
  */
 
@@ -22,7 +25,7 @@ const FOLDER = path.join(
   __dirname,
   '../node_modules/react-native-tcp-socket/android/src/main/java/com/asterinet/react/tcpsocket'
 );
-const MARK = '// Patched by scripts/patch-tcp-socket.js, second version';
+const MARK = '// Patched by scripts/patch-tcp-socket.js, third version';
 
 const MODULE_CHANGES = [
   [
@@ -104,6 +107,51 @@ const MODULE_CHANGES = [
     }
 
     private void requestNetwork(`,
+  ],
+  [
+    `    private void requestNetwork(final int`,
+    `    /** Every IPv4 address, a line each: name of the connection, address, what it is for */
+    @SuppressWarnings("unused")
+    @ReactMethod
+    public void getAddresses(Promise promise) {
+        try {
+            // Networks this phone joined. A hotspot is not among them, since it belongs to the phone.
+            Map<String, String> kinds = new HashMap<>();
+            ConnectivityManager cm = (ConnectivityManager) mReactContext.getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (Network network : cm.getAllNetworks()) {
+                LinkProperties properties = cm.getLinkProperties(network);
+                NetworkCapabilities can = cm.getNetworkCapabilities(network);
+                if (properties == null || properties.getInterfaceName() == null) continue;
+                boolean isFarAway = can == null
+                    || can.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    || can.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+                kinds.put(properties.getInterfaceName(), isFarAway ? "far" : "joined");
+            }
+            StringBuilder lines = new StringBuilder();
+            Enumeration<NetworkInterface> all = NetworkInterface.getNetworkInterfaces();
+            while (all != null && all.hasMoreElements()) {
+                NetworkInterface one = all.nextElement();
+                try {
+                    if (!one.isUp() || one.isLoopback()) continue;
+                } catch (SocketException e) {
+                    continue; // Gone in the meantime
+                }
+                String kind = kinds.get(one.getName());
+                Enumeration<InetAddress> addresses = one.getInetAddresses();
+                while (addresses.hasMoreElements()) {
+                    InetAddress address = addresses.nextElement();
+                    if (!(address instanceof Inet4Address)) continue;
+                    lines.append(one.getName()).append(' ').append(address.getHostAddress())
+                        .append(' ').append(kind == null ? "shared" : kind).append('\\n');
+                }
+            }
+            promise.resolve(lines.toString());
+        } catch (Exception e) {
+            promise.reject(e);
+        }
+    }
+
+    private void requestNetwork(final int`,
   ],
   [
     `        awaitingNetwork.await();`,

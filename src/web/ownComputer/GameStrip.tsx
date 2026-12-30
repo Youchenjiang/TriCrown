@@ -3,11 +3,10 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import { FONT } from './Select';
 import type { Outcome } from './course';
-
-const WORDS = { playing: '進行中', draw: '和', foul: '出錯', stopped: '沒打完' };
 
 interface GameStripProps {
   outcomes: Outcome[];
@@ -26,12 +25,12 @@ export const GameStrip: React.FC<GameStripProps> = ({ outcomes, names, shown, on
     strip.current.scrollLeft = chip.offsetLeft - (strip.current.clientWidth - chip.offsetWidth) / 2;
   }, [shown, isThere]);
   return (
-    <div ref={strip} role="group" aria-label="選一場來看" style={STRIP}>
+    <div ref={strip} role="group" aria-label={t.ownComputer.chooseGame} style={STRIP}>
       {outcomes.map((outcome, number) => (
         <Chip
           key={number}
           number={number}
-          word={typeof outcome === 'number' ? names[outcome] : WORDS[outcome]}
+          word={typeof outcome === 'number' ? names[outcome] : t.ownComputer[outcome]}
           isWon={typeof outcome === 'number'}
           isShown={number === shown}
           onShow={onShow}
@@ -54,7 +53,7 @@ const Chip = React.memo(function Chip({ number, word, isWon, isShown, onShow }: 
   return (
     <button
       type="button"
-      aria-label={`第 ${number + 1} 場，${word}${isWon ? '贏' : ''}`}
+      aria-label={t.ownComputer.numbered(number + 1, isWon ? t.ownComputer.winner(word) : word)}
       aria-pressed={isShown}
       onClick={() => onShow(number)}
       style={isShown ? SHOWN : CHIP}

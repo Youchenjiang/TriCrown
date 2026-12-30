@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import type { FactionColor } from '../core/types';
 import { Player, isComputer } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
@@ -76,7 +77,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
           player;
         const seat = seats[index];
         const ink = color ? FACTION_INK[color] : COLORS.textMuted;
-        const side = color ? factionName(color) : '未定';
+        const side = color ? factionName(color) : t.sides.undecided;
         return (
           <Pressable
             key={index}
@@ -87,11 +88,11 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
               side,
               name,
               habit,
-              isOut ? '出局' : (spoken ?? text),
+              isOut ? t.play.out : (spoken ?? text),
               tally && describeTally(tally),
             ]
               .filter(part => part?.trim())
-              .join('，')}
+              .join(t.marks.comma)}
             accessibilityHint={onPress && hint}
             accessibilityState={{ selected: isTurn }}
             disabled={!onPress}
@@ -121,7 +122,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                 {...ONE_LINE}
                 style={[styles.name, isTurn && styles.onInk]}
               >
-                {isNarrow && isComputer(seat) ? name.replace('電腦', '') : name}
+                {isNarrow && isComputer(seat) ? name.replace(t.players.computer, '').trim() : name}
               </Text>
             </View>
             {(isOut || !!text.trim() || leads || tally || onPress) && (
@@ -131,7 +132,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                   {...ONE_LINE}
                   style={[styles.left, isTurn && styles.onInk]}
                 >
-                  {isOut ? '出局' : text}
+                  {isOut ? t.play.out : text}
                 </Text>
                 {habit && !isOut && (
                   <Text
@@ -148,7 +149,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                     {...ONE_LINE}
                     style={[styles.leads, isTurn && styles.onInk]}
                   >
-                    領先
+                    {t.play.leads}
                   </Text>
                 )}
                 {tally && hasTallies && !leads && (

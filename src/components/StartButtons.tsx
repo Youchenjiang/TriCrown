@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { t } from '../i18n';
 import { Button } from './Button';
 import { RestartDialog } from './RestartDialog';
 
@@ -25,12 +26,13 @@ export const StartButtons: React.FC<StartButtonsProps> = ({
   onContinue,
 }) => {
   const [askRestart, setAskRestart] = useState(false);
-  const watch = isWatching ? '看電腦下' : null;
-  if (!isUnfinished) return <Button kind="primary" label={watch ?? '開始'} onPress={onStart} />;
-  const goOn = { label: '繼續', onPress: onContinue };
+  const watch = isWatching ? t.seats.watch : null;
+  if (!isUnfinished)
+    return <Button kind="primary" label={watch ?? t.common.start} onPress={onStart} />;
+  const goOn = { label: t.common.goOn, onPress: onContinue };
   // Going on with a game among computers is watching too, so there the new one is just that
   const startNew = {
-    label: (isChanged && watch) || '新的一局',
+    label: (isChanged && watch) || t.seats.newGame,
     onPress: () => setAskRestart(true),
   };
   const [first, second] = isChanged ? [startNew, goOn] : [goOn, startNew];

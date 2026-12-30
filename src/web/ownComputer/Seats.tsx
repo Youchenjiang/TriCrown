@@ -4,12 +4,11 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import type { Sitter } from '../../store/ownComputer';
 import { COLORS } from '../../ui/theme';
 import { LIST } from './Select';
-import { SITTER_NAMES, nameSitters } from './sitters';
-
-const SITTERS = Object.keys(SITTER_NAMES) as Sitter[];
+import { SITTERS, nameSitter, nameSitters } from './sitters';
 
 interface SeatsProps {
   label: string;
@@ -26,14 +25,14 @@ export const Seats: React.FC<SeatsProps> = ({ label, sitters, onChange }) => {
         {sitters.map((sitter, place) => (
           <select
             key={place}
-            aria-label={`${label}${place + 1}`}
+            aria-label={t.ownComputer.seat(label, place + 1)}
             value={sitter}
             onChange={event => onChange(place, event.target.value as Sitter)}
             style={SEAT}
           >
             {SITTERS.map(choice => (
               <option key={choice} value={choice}>
-                {choice === 'own' && sitter === 'own' ? names[place] : SITTER_NAMES[choice]}
+                {choice === 'own' && sitter === 'own' ? names[place] : nameSitter(choice)}
               </option>
             ))}
           </select>

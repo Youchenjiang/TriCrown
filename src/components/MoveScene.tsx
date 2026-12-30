@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import { FactionColor } from '../core/types';
 import { COLORS } from '../ui/theme';
 import { Icon } from './IconButton';
@@ -77,7 +78,7 @@ export const MoveScene: React.FC<MoveSceneProps> = ({ move, cell, isPlaying }) =
   return (
     <View
       accessible={!!move.name}
-      accessibilityLabel={move.name ? `${move.name}：${move.spoken}` : undefined}
+      accessibilityLabel={move.name ? move.name + t.marks.colon + move.spoken : undefined}
     >
       <GridStage
         columns={5}

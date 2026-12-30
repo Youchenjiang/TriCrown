@@ -1,5 +1,6 @@
 import android.net.ConnectivityManager;
 import com.asterinet.react.tcpsocket.TcpSocketModule;
+import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.WritableMap;
 import java.io.FileDescriptor;
@@ -55,6 +56,23 @@ public class Rooms {
                 Thread.sleep(5);
             }
             return "nothing";
+        }
+
+        String addresses() {
+            String[] told = {null};
+            module.getAddresses(new Promise() {
+                public void resolve(Object value) { told[0] = (String) value; }
+                public void reject(Throwable error) { told[0] = "failed: " + error; }
+            });
+            return told[0];
+        }
+
+        /** What is said of the connection that Android did join, or none on a computer without any */
+        String kindOfJoined() {
+            String name = ConnectivityManager.ONLY.name;
+            for (String line : addresses().split("\n"))
+                if (line.startsWith(name + " ")) return line.substring(line.lastIndexOf(' ') + 1);
+            return "none";
         }
 
         String lastError() {
@@ -120,6 +138,16 @@ public class Rooms {
         print("after the app started anew", open(phone));
         phone.module.invalidate();
         Thread.sleep(100);
+
+        // This computer has at least one connection, which Android did not join: like a hotspot
+        String[] listed = new Phone().addresses().split("\n");
+        boolean isTold = true;
+        for (String line : listed) isTold &= line.isEmpty() || line.matches("\\S+ (\\d+\\.){3}\\d+ shared");
+        print("its addresses are told", String.valueOf(isTold));
+        for (int transport : new int[] {1, 0, 4}) {
+            ConnectivityManager.ONLY.joinWith(transport);
+            print("joined with transport " + transport, new Phone().kindOfJoined());
+        }
 
         phone = new Phone();
         phone.join(1); // Nobody there

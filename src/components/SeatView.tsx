@@ -4,19 +4,19 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import type { AnyLevel } from '../games/types';
 import { Seat, isComputer } from '../store/seats';
-import { LEVEL_NAMES } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon, IconName } from './IconButton';
 
 export function seatName(seat: Seat): string {
-  if (isComputer(seat)) return LEVEL_NAMES[seat];
-  return { you: '你', friend: '朋友', guest: '別支手機', empty: '空位' }[seat];
+  if (isComputer(seat)) return t.levels[seat];
+  return seat === 'you' ? t.players.you : t.seats[seat];
 }
 /** Read out without the picture */
 export const spokenSeatName = (seat: Seat): string =>
-  `${isComputer(seat) ? '電腦' : ''}${seatName(seat)}`;
+  isComputer(seat) ? t.seats.computer(seatName(seat)) : seatName(seat);
 
 /** One for each level, so that everybody sees how strong a computer is */
 export const BOT_ICONS: Record<AnyLevel, IconName> = {

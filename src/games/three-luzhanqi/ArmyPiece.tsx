@@ -6,10 +6,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SideColor } from '../types';
 import { COLORS, FACTION_INK } from '../../ui/theme';
-import { KIND_NAMES, UNKNOWN } from './pieces';
+import { KIND_GLYPHS, UNKNOWN } from './pieces';
 
 export const SIDE_COLORS: SideColor[] = ['green', 'red', 'black'];
-/** Written on the back, so that nobody has to go by colour alone */
+/** Written on the back in every language, so that nobody has to go by colour alone */
 export const SIDE_MARKS = ['綠', '紅', '黑'];
 
 interface ArmyPieceProps {
@@ -48,7 +48,7 @@ export const ArmyPiece: React.FC<ArmyPieceProps> = React.memo(({ side, kind, wid
         numberOfLines={1}
         style={[styles.text, { color: ink, fontSize: size, lineHeight: size * 1.3, width }]}
       >
-        {KIND_NAMES[kind]}
+        {KIND_GLYPHS[kind]}
       </Text>
     </View>
   );

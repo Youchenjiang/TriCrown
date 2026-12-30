@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import type { AnyLevel } from '../games/types';
 import { canPlayOnline } from '../store/onlineStore';
 import { ALL_LEVELS, LEVELS, OwnSeat, Seat, needsRoom } from '../store/seats';
@@ -11,8 +12,6 @@ import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
 import { ICON_BUTTON_SIZE, IconButton } from './IconButton';
 import { SeatDialog } from './SeatDialog';
 import { SEAT_WIDTH, SeatView } from './SeatView';
-
-const PLACES = ['左邊：', '右邊：'];
 
 /** A computer for whoever only wants to watch */
 const ownChoices = (levels: AnyLevel[]): OwnSeat[] => ['you', ...levels];
@@ -69,7 +68,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <IconButton icon="previous" label="選單" onPress={onHome} />
+        <IconButton icon="previous" label={t.common.menu} onPress={onHome} />
         {corner && (
           <Pressable
             accessibilityRole="button"
@@ -105,16 +104,20 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
               testID={`seat-${index}`}
               style={index === 0 ? styles.left : styles.right}
             >
-              <SeatView seat={seat} place={PLACES[index]} onPress={() => setOpenSeat(index)} />
+              <SeatView
+                seat={seat}
+                place={index === 0 ? t.seats.left : t.seats.right}
+                onPress={() => setOpenSeat(index)}
+              />
             </View>
           ))}
           {canSwap(others) && (
             <View style={styles.swap}>
-              <IconButton icon="swap" label="左右對調" onPress={onSwap} />
+              <IconButton icon="swap" label={t.seats.swap} onPress={onSwap} />
             </View>
           )}
           <View testID="seat-own" style={styles.near}>
-            <SeatView seat={own} place="這邊：" onPress={() => setOpenSeat('own')} />
+            <SeatView seat={own} place={t.seats.own} onPress={() => setOpenSeat('own')} />
           </View>
         </View>
         <View style={styles.buttons}>{children}</View>

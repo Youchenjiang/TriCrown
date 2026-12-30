@@ -5,12 +5,17 @@
 
 import React from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
 const PROJECT_URL = 'https://github.com/Youchenjiang/TriCrown';
-const GITHUB = { label: 'GitHub', url: PROJECT_URL };
+const GITHUB = { id: 'github', label: () => 'GitHub', url: PROJECT_URL };
 // All of them, newest first: GitHub knows no latest one while they are marked as previews
-const ANDROID = { label: '下載 Android 版', url: `${PROJECT_URL}/releases` };
+const ANDROID = {
+  id: 'android',
+  label: () => t.settings.android,
+  url: `${PROJECT_URL}/releases`,
+};
 
 /** On the web a real link, which the keyboard and a long press know too */
 const opening = (url: string) =>
@@ -23,16 +28,16 @@ const opening = (url: string) =>
 
 export const ProjectLinks: React.FC = () => (
   <View style={styles.row}>
-    {(Platform.OS === 'web' ? [ANDROID, GITHUB] : [GITHUB]).map(({ label, url }) => (
+    {(Platform.OS === 'web' ? [ANDROID, GITHUB] : [GITHUB]).map(({ id, label, url }) => (
       <Pressable
-        key={label}
+        key={id}
         accessibilityRole="link"
-        accessibilityHint="用瀏覽器打開"
+        accessibilityHint={t.settings.opensBrowser}
         {...opening(url)}
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       >
         <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-          {label}
+          {label()}
         </Text>
       </Pressable>
     ))}

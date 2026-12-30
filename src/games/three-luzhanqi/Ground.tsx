@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import { Geometry } from './geometry';
 import { isBase, isCamp, mapFor, nodeAt, placeOf } from './map';
@@ -82,7 +83,7 @@ const Mountains: React.FC<{ spots: Geometry['spots'] }> = ({ spots }) => (
           ]}
         >
           <Text allowFontScaling={false} style={[styles.name, { fontSize: size * 0.3 }]}>
-            山界
+            {t.armyChess.mountains}
           </Text>
         </View>
       );

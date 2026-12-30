@@ -10,4 +10,3 @@ export const SIDE_COLORS: Record<PlayerCount, readonly SideColor[]> = {
   2: ['red', 'black'],
   3: ['red', 'green', 'black'],
 };
-export const SIDE_NAMES: Record<SideColor, string> = { red: '紅', green: '綠', black: '黑' };

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { findGame } from './src/games';
 import { useBoardGames } from './src/store/boardGames';
 import { useGameStore } from './src/store/gameStore';
+import { useLanguage } from './src/store/language';
 import { useOnlineStore } from './src/store/onlineStore';
 import { useScores } from './src/store/scoreStore';
 import { playersAt } from './src/store/seats';
@@ -29,6 +30,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TableScreen } from './src/screens/TableScreen';
 import { WaitingScreen } from './src/screens/WaitingScreen';
 import { prepareSounds } from './src/ui/sounds';
+import { t } from './src/i18n';
 import { SideMarksContext } from './src/ui/sideMarks';
 import { DARK_CHESS } from './src/ui/games';
 import { useIsLow } from './src/ui/gameLayout';
@@ -64,6 +66,8 @@ export default function App() {
   const [isReady, setIsReady] = useState(false);
   const restoreGames = useBoardGames(state => state.restore);
   const restoreScore = useScores(state => state.restore);
+  const restoreLanguage = useLanguage(state => state.restore);
+  const language = useLanguage(state => state.language);
   const setLastGame = useBoardGames(state => state.setLastGame);
   const [screen, setScreen] = useState<Screen>(findFirstScreen);
   /** Game on the table or the board */
@@ -81,9 +85,11 @@ export default function App() {
 
   useEffect(() => {
     // Wait, so the menu does not jump when the saved game turns up
-    Promise.all([restore(), restoreGames(), restoreScore()]).finally(() => setIsReady(true));
+    Promise.all([restore(), restoreGames(), restoreScore(), restoreLanguage()]).finally(() =>
+      setIsReady(true)
+    );
     prepareSounds();
-  }, [restore, restoreGames, restoreScore]);
+  }, [restore, restoreGames, restoreScore, restoreLanguage]);
 
   const play = (id: string) => {
     setOrigin('home');
@@ -98,7 +104,9 @@ export default function App() {
   const replay = {
     firstStep: 0,
     autoPlays: true,
-    buttons: [{ icon: 'close' as const, label: '關閉', onPress: () => setScreen('past-games') }],
+    buttons: [
+      { icon: 'close' as const, label: t.common.close, onPress: () => setScreen('past-games') },
+    ],
   };
   const replayedGame = replayed && 'gameId' in replayed ? findGame(replayed.gameId) : undefined;
 
@@ -149,7 +157,8 @@ export default function App() {
 
   return (
     <SideMarksContext.Provider value={marksSides}>
-      <SafeAreaView style={[styles.container, isSideways && styles.whole]}>
+      {/* In another language everything is drawn anew */}
+      <SafeAreaView key={language} style={[styles.container, isSideways && styles.whole]}>
         <StatusBar style="dark" />
         {turns && <FreeToTurn isSideways={isSideways} />}
         {!isReady ? null : screen === 'game' ? (

@@ -14,6 +14,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { t } from '../i18n';
 import { useGameStore } from '../store/gameStore';
 import type { Ending, EndingKind } from '../ui/endings';
 import { SoundName, playSound } from '../ui/sounds';
@@ -225,7 +226,7 @@ export const EndingScene: React.FC<EndingSceneProps> = ({ ending, onDone }) => {
       testID={`ending-${kind}`}
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint="看結果"
+      accessibilityHint={t.result.see}
       onPress={onDone}
       style={styles.scene}
     >

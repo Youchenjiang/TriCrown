@@ -6,7 +6,8 @@
  * nothing but their own view, and what they answer is checked against the rules.
  */
 
-import type { GameResult, Level, Style } from '../games/types';
+import { t } from '../i18n';
+import type { AnyLevel, GameResult, Style } from '../games/types';
 import { OpenAnswer, OpenEvent, OpenMove, OpenTurn, VERSION } from './format';
 import type { OpenGame } from './openGame';
 
@@ -39,17 +40,17 @@ export function readAnswer(
   const actions = game.legalActions(view, player);
   if (typeof answer === 'number') {
     if (answer in actions) return actions[answer];
-    throw new Foul(`沒有第 ${answer} 個走法，這一步只有 0 到 ${actions.length - 1}`);
+    throw new Foul(t.programs.noSuchMove(answer, actions.length - 1));
   }
   if (!isMove(answer)) {
-    throw new Foul('沒有回答要走哪一步，請回傳 moves 裡的一個走法');
+    throw new Foul(t.programs.noAnswer);
   }
 
   const wanted = answer;
   const keys = MOVE_KEYS.filter(key => wanted[key] !== undefined);
   if (keys.length === 0) {
     if (typeof wanted.id === 'number') return readAnswer(game, view, player, wanted.id);
-    throw new Foul('看不懂這個回答，請回傳 moves 裡的一個走法');
+    throw new Foul(t.programs.unreadableAnswer);
   }
   const found = listMoves(game, view, player).find(move =>
     keys.every(key => move[key] === wanted[key])
@@ -64,14 +65,14 @@ export function readAnswer(
       // Not the time for it
     }
   }
-  const named = keys.map(key => `${key} ${String(wanted[key]).slice(0, 30)}`).join('、');
-  throw new Foul(`不能這樣走：${named}`);
+  const named = keys.map(key => `${key} ${String(wanted[key]).slice(0, 30)}`).join(t.marks.and);
+  throw new Foul(t.programs.notAllowed(named));
 }
 
 function endOf(game: OpenGame, state: unknown, step: number): GameResult | null {
   const result = game.result(state);
   if (result || step < game.mostSteps) return result;
-  return { winner: null, reason: `走了 ${step} 步還沒分出勝負` };
+  return { winner: null, reason: t.programs.tooManySteps(step) };
 }
 
 /** An OpenTurn whose parts are worked out when they are asked for, because searches ask for few */
@@ -140,11 +141,11 @@ export function createLookingTurn(
 ): LookingTurn {
   const turn = createTurn(game, players, view, you, step, last) as LookingTurn;
   turn.after = answer => {
-    if (turn.result) throw new Foul('這一局已經結束，不能再試走');
+    if (turn.result) throw new Foul(t.programs.overAlready);
     const action = readAnswer(game, view, you, answer);
     const move = game.describeMove(view, you, action);
-    if (move.flip !== undefined) throw new Foul('蓋著的棋翻開前不知道是什麼，不能先試走');
-    if (move.layout !== undefined) throw new Foul('大家都擺好前，不能先試走');
+    if (move.flip !== undefined) throw new Foul(t.programs.cannotTryFlip);
+    if (move.layout !== undefined) throw new Foul(t.programs.cannotTrySetup);
     const next = game.apply(view, you, action);
     const event = { player: you, ...game.describeEvent(view, next, you, action) };
     const [player = you] = game.playersToAct(next);
@@ -202,12 +203,13 @@ export class Referee {
 
   /** Play what a player from outside answered; throws a Foul and changes nothing if it is wrong */
   answer(player: number, answer: unknown): void {
-    if (player !== this.toAct) throw new Foul(this.result ? '這一局已經結束' : '還沒輪到你');
+    if (player !== this.toAct)
+      throw new Foul(this.result ? t.programs.gameOver : t.programs.notYourTurn);
     this.play(player, readAnswer(this.game, this.viewFor(player), player, answer));
   }
 
   /** Let one of the app's own computers play */
-  playComputer(player: number, level: Level, milliseconds: number, style?: Style): void {
+  playComputer(player: number, level: AnyLevel, milliseconds: number, style?: Style): void {
     const deadline = Date.now() + milliseconds;
     const action = this.game.chooseAction(this.viewFor(player), player, level, {
       random: this.random,

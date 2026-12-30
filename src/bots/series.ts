@@ -3,7 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import type { Level, Style } from '../games/types';
+import type { AnyLevel, Style } from '../games/types';
 import type { OpenTurn } from './format';
 import type { OpenGame } from './openGame';
 import { Foul, Referee } from './referee';
@@ -45,7 +45,7 @@ export interface TableReport {
 
 /** One of the app's computers, with or without habits of its own */
 export interface Computer {
-  level: Level;
+  level: AnyLevel;
   style?: Style;
 }
 
@@ -84,7 +84,7 @@ export async function playTable(
 
 interface Options extends TableOptions {
   players: number;
-  level: Level;
+  level: AnyLevel;
   /** Where the player from outside sits */
   seat: number;
 }

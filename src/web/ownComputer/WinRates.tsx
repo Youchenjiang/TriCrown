@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import type { Outcome } from './course';
 
@@ -22,7 +23,7 @@ export const WinRates: React.FC<WinRatesProps> = ({ outcomes, total, names }) =>
   return (
     <View style={styles.rates}>
       <Text accessibilityLiveRegion="polite" style={styles.count}>
-        {`打完 ${played}／${total} 局${draws > 0 ? `，和 ${draws} 局` : ''}`}
+        {t.ownComputer.played(played, total, draws)}
       </Text>
       {names.map((name, place) => {
         const won = count(place);
@@ -31,7 +32,7 @@ export const WinRates: React.FC<WinRatesProps> = ({ outcomes, total, names }) =>
           <View
             key={place}
             accessible
-            accessibilityLabel={`${name}，贏 ${won} 局，${rate}%`}
+            accessibilityLabel={t.ownComputer.won(name, won, rate)}
             testID={`rate-${place}`}
             style={styles.row}
           >
@@ -40,11 +41,11 @@ export const WinRates: React.FC<WinRatesProps> = ({ outcomes, total, names }) =>
               <View style={[styles.won, { width: `${rate}%` }]} />
               <View style={[styles.even, { left: `${even}%` }]} />
             </View>
-            <Text style={styles.rate}>{`贏 ${rate}%`}</Text>
+            <Text style={styles.rate}>{t.ownComputer.rate(rate)}</Text>
           </View>
         );
       })}
-      <Text style={styles.note}>{`黑線：大家一樣強（${even}%）`}</Text>
+      <Text style={styles.note}>{t.ownComputer.even(even)}</Text>
     </View>
   );
 };

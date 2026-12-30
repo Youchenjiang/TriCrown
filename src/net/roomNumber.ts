@@ -1,6 +1,7 @@
 /**
  * Room numbers: phones on one Wi-Fi nearly always differ only in the last part of their address,
- * so that part is all people need to pass on. The whole address works too.
+ * so that part is all people need to pass on. The same goes for a hotspot and the phones on it. The
+ * whole address works too.
  */
 
 const PART = '(25[0-5]|2[0-4]\\d|1?\\d?\\d)';
@@ -12,7 +13,7 @@ export const toRoomNumber = (address: string): string =>
 
 /**
  * The address meant by what was typed, or null when it cannot be one. A number alone needs the
- * address of this phone, which is null while it is not on a Wi-Fi.
+ * address of this phone, which is null while it has none.
  */
 export function toAddress(typed: string, ownAddress: string | null): string | null {
   const text = typed.trim();
@@ -21,3 +22,9 @@ export function toAddress(typed: string, ownAddress: string | null): string | nu
     : ownAddress && `${ownAddress.slice(0, ownAddress.lastIndexOf('.'))}.${text}`;
   return address && ADDRESS.test(address) ? address : null;
 }
+
+/** The same for a phone with several addresses: a number may be meant for the network of each */
+export const toAddresses = (typed: string, own: string[]): string[] => {
+  const meant = (own.length > 0 ? own : [null]).map(address => toAddress(typed, address));
+  return [...new Set(meant)].filter((address): address is string => address !== null);
+};

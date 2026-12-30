@@ -3,7 +3,8 @@
  * Pure TypeScript - NO React dependencies
  */
 
-import type { GameResult, Level, SideColor, ThinkingOptions } from '../games/types';
+import { t } from '../i18n';
+import type { AnyLevel, GameResult, SideColor, ThinkingOptions } from '../games/types';
 import type { OpenEvent, OpenMap, OpenMove, OpenSide, OpenTurn } from './format';
 
 type Described = Omit<OpenMove, 'id'>;
@@ -40,7 +41,7 @@ export interface OpenGame<S = any, A = any> {
   apply(state: S, player: number, action: A): S;
   result(state: S): GameResult | null;
   viewFor(state: S, player: number): S;
-  chooseAction(view: S, player: number, level: Level, options: ThinkingOptions): A;
+  chooseAction(view: S, player: number, level: AnyLevel, options: ThinkingOptions): A;
 
   map(players: number): OpenMap;
   read(view: S): Pick<
@@ -64,7 +65,8 @@ export interface OpenGame<S = any, A = any> {
   fields: string[];
 }
 
-export const COLOR_NAMES: Record<SideColor, string> = { red: '紅', green: '綠', black: '黑' };
+/** One character for a side, in front of its pieces */
+export const nameColor = (color: SideColor): string => t.sides.short[color];
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 

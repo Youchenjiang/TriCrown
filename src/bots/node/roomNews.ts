@@ -3,6 +3,7 @@
  * says it in its own way.
  */
 
+import { t } from '../../i18n';
 import type { Match } from '../../core/types';
 import type { AnyGame } from '../../games';
 import { ROOM_VERSION } from '../../net/room';
@@ -10,7 +11,7 @@ import { textToGame } from '../../store/pastGames';
 import { textToPlay } from '../../store/play';
 import { readPlayers } from '../../store/seats';
 import { OPEN_GAMES } from '../games';
-import { QUIET_RULE, classic, fromPublic, threeKingdoms } from '../games/darkChess';
+import { classic, fromPublic, threeKingdoms } from '../games/darkChess';
 import type { OpenGame } from '../openGame';
 
 export interface News {
@@ -126,7 +127,7 @@ const classicOnly = (version: number, game: OpenGame): Dialect => ({
 /** Where a quiet game goes on for ever */
 const OLD_CLASSIC: OpenGame = {
   ...classic,
-  rules: players => classic.rules(players).filter(rule => rule !== QUIET_RULE),
+  rules: players => classic.rules(players).filter(rule => rule !== t.programs.darkChess.quietRule),
 };
 
 /**

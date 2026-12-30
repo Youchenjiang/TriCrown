@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { t } from '../i18n';
 import type { AnyGame } from '../games';
 import { Player, isComputer } from '../store/seats';
 import { factionName } from '../ui/labels';
@@ -25,7 +26,7 @@ export const PlayDetail: React.FC<PlayDetailProps> = ({ game, state, player, nam
     <Dialog
       title={color ? factionName(color) : name}
       onClose={onClose}
-      footer={<Button kind="primary" label="知道了" onPress={onClose} />}
+      footer={<Button kind="primary" label={t.common.ok} onPress={onClose} />}
     >
       <PlayerDetail state={state} player={player} />
     </Dialog>
@@ -50,6 +51,6 @@ export const cardsOf = (
     habit: describeSeat(game, state, player, seats[player]),
     isTurn: acting.includes(player),
     isOut: game.engine.isOut(state, player),
-    hint: '看更多',
+    hint: t.common.seeMore,
     onPress: game.PlayerDetail && (() => onShow(player)),
   }));

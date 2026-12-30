@@ -11,7 +11,7 @@ import { createNetwork } from '../../src/net/network';
 import { Phone, hangUp, hasEnded, letPlay, openRoom, until } from '../lan/phones';
 import { choose } from './choose';
 
-const network = createNetwork(net, async () => null);
+const network = createNetwork(net, async () => []);
 const LAYOUT = '3574818649752B93B6M987MFM';
 
 export function checkInRoom(id: string): void {

@@ -3,14 +3,20 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { getLanguage, t } from '../../i18n';
 import { Series, countLanes, startSeries } from '../../bots/sandbox/host';
 import type { Mistake, Sitter } from '../../bots/sandbox/messages';
+import { hasLearned, learn, learnedFor } from '../../games/learning';
 import type { PlaceMistake } from '../../store/ownComputer';
 import { Course, Outcome } from './course';
 import { findMissing } from './sitters';
 import type { OwnTable } from './tables';
 
-const NOTHING_TO_RUN: Mistake = { message: '先貼上程式，或選一個範例', line: null, turn: null };
+const nothingToRun = (): Mistake => ({
+  message: t.ownComputer.nothingToRun,
+  line: null,
+  turn: null,
+});
 
 export function useContest(table: OwnTable, sitters: Sitter[]) {
   const [isRunning, setIsRunning] = useState(false);
@@ -49,20 +55,22 @@ export function useContest(table: OwnTable, sitters: Sitter[]) {
     stop();
     setIsUnreachable(false);
     const missing = findMissing(sitters);
-    setMistake(missing >= 0 ? { ...NOTHING_TO_RUN, place: missing } : null);
+    setMistake(missing >= 0 ? { ...nothingToRun(), place: missing } : null);
     if (missing >= 0) return;
     const { game, board, players } = table;
     setIsRunning(true);
     /** The last games stay in sight until the first new one, so that the page keeps its height */
     const known: Course[] = [];
+    const { homeId } = table;
     const request = {
+      language: getLanguage(),
       gameId: game.id,
       board,
       sitters,
       games,
       lanes: countLanes(),
     };
-    series.current = startSeries(request, message => {
+    const hear = (message: Parameters<Parameters<typeof startSeries>[1]>[0]) => {
       if (message.type === 'begin') {
         const { gameNumber } = message;
         known[gameNumber] = new Course(game, players, gameNumber, message.start);
@@ -88,6 +96,22 @@ export function useContest(table: OwnTable, sitters: Sitter[]) {
         setIsUnreachable(message.type === 'unreachable');
         end();
       }
+    };
+    const begin = () => {
+      const all = learnedFor(homeId);
+      const learned = all && { gameId: homeId, all };
+      series.current = startSeries({ ...request, ...(learned && { learned }) }, hear);
+    };
+    if (!sitters.includes('master') || hasLearned(homeId)) {
+      begin();
+      return;
+    }
+    let isStopped = false;
+    series.current = { stop: () => (isStopped = true) };
+    learn(homeId).then(works => {
+      if (isStopped) return;
+      if (works) begin();
+      else hear({ type: 'unreachable' });
     });
   };
 

@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { t } from '../i18n';
 import { getCaptureLeader } from '../core/GameEngine';
 import { Match } from '../core/types';
 import type { Player } from '../store/seats';
@@ -43,13 +44,15 @@ export const PlayerStrip: React.FC<PlayerStripProps> = ({
         return {
           color: faction.color,
           name,
-          text: `剩 ${left}`,
-          spoken: `剩 ${left} 顆${leads ? '，領先' : ''}`,
+          text: t.play.left(left),
+          spoken: [t.darkChess.leftSpoken(left), ...(leads ? [t.play.leads] : [])].join(
+            t.marks.comma
+          ),
           isTurn,
           isOut: !match.activeFactions.includes(faction.id),
           leads,
           tally,
-          hint: '看吃了哪些棋',
+          hint: t.darkChess.seePieces,
           onPress: () => onShow(faction.id),
         };
       })}

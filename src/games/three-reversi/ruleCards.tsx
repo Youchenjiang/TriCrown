@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { COLORS } from '../../ui/theme';
 import type { GameRules, RuleCard, SideColor } from '../types';
@@ -74,8 +75,7 @@ const Squares: React.FC<SquaresProps> = ({
 };
 
 const trap = (a: SideColor, b: SideColor): RuleCard => ({
-  line: '夾住一整排，全變你的',
-  spoken: '黑棋下在空位，和另一顆黑棋夾住中間的棋，全部變成黑棋',
+  ...t.reversi.rules.trap,
   Picture: ({ width, height, isPlaying }) => (
     <Squares
       {...{ isPlaying }}
@@ -95,8 +95,7 @@ const trap = (a: SideColor, b: SideColor): RuleCard => ({
 });
 
 const directions = (a: SideColor, b: SideColor): RuleCard => ({
-  line: '橫、直、斜都可以夾',
-  spoken: '下在角落，橫的、直的和斜的三排都翻過來',
+  ...t.reversi.rules.directions,
   Picture: ({ height, isPlaying }) => (
     <Squares
       {...{ isPlaying }}
@@ -129,8 +128,7 @@ const COUNTS: [SideColor, number][] = [
 const MOST = COUNTS[0][1];
 /** Every side's stones are laid out in a row, and the longest row wins */
 const most = (playerCount: number): RuleCard => ({
-  line: '下完時，棋最多的贏',
-  spoken: '大家都不能下就結束，棋子最多的贏',
+  ...t.reversi.rules.most,
   Picture: ({ width, height, isPlaying }) => {
     const step = Math.floor(Math.min((width - 12) / MOST, 44));
     const size = step * 0.86;
@@ -163,13 +161,7 @@ export const rules = (playerCount: number): GameRules => {
   const [a, b]: SideColor[] = playerCount === 2 ? ['green', 'green'] : ['green', 'red'];
   return {
     cards: [trap(a, b), directions(a, b), most(playerCount)],
-    details: [
-      '一定要夾得到才能下',
-      '一次可以翻好幾排',
-      '沒地方夾就跳過這一輪',
-      '棋全被翻走，可放任何棋旁邊',
-      '一樣多就和棋',
-    ],
+    details: t.reversi.rules.details,
   };
 };
 
