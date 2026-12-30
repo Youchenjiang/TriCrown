@@ -4,7 +4,7 @@
 
 const { askedProcessorsOnly } = require('../../../plugins/withAskedProcessors');
 
-const gradle = `android {
+const buildGradle = `android {
     defaultConfig {
         versionCode 1
     }
@@ -13,7 +13,7 @@ const gradle = `android {
 
 describe('only the kinds of phone that the build asks for', () => {
   it('leaves out the ready-made code for all others', () => {
-    expect(askedProcessorsOnly(gradle)).toBe(`android {
+    expect(askedProcessorsOnly(buildGradle)).toBe(`android {
     defaultConfig {
         ndk { abiFilters(*findProperty('reactNativeArchitectures').split(',')) }
         versionCode 1

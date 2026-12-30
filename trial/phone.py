@@ -19,6 +19,9 @@ sh(f'echo no | "{bins}/avdmanager" create avd -n t -k "{img}" -d pixel_6')
 subprocess.Popen(f'"{SDK}/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -partition-size 4096 -memory 3072 -gpu swiftshader_indirect > emu.log 2>&1', shell=True)
 adb("wait-for-device shell 'while [ \"$(getprop sys.boot_completed)\" != 1 ]; do sleep 1; done'", 400); time.sleep(10)
 adb('root'); time.sleep(3); adb('wait-for-device')
+for _ in range(60):
+    if 'package:android' in adb('shell pm path android') or 'package:' in adb('shell pm path android'): break
+    time.sleep(2)
 adb('shell wm size 540x1200'); adb('shell wm density 210'); adb('shell settings put global window_animation_scale 0')
 adb('shell settings put secure immersive_mode_confirmations confirmed')
 adb('shell settings put secure navigation_mode 2') if int(api) >= 33 else None

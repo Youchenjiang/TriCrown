@@ -37,3 +37,4 @@ kinds=$(unzip -Z1 unsigned-*.apk 'lib/*' | cut -d / -f 2 | sort -u | xargs)
 "$tools/aapt2" dump badging unsigned-trial.apk | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u > asked.txt
 echo "ASKED $(wc -l < asked.txt), new: $(grep -vxFf android-build/permissions.txt asked.txt | xargs)"
 sha256sum out/*.apk
+# again

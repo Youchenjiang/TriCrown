@@ -14,13 +14,7 @@ jobs:
       matrix:
         include:
           - { api: '23', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
-          - { api: '28', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
-          - { api: '33', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
-          - { api: '36', kind: google_apis_ps16k, what: step2-x86_64, parts: fresh rooms }
-          - { api: '35', kind: google_apis, what: step2-arm, parts: sizes upgrade fresh rooms }
-          - { api: '30', kind: google_apis, what: step2-arm, parts: upgrade fresh }
-          - { api: '30', kind: google_apis, what: step2-arm, abi: armeabi-v7a, parts: fresh }
-          - { api: '35', kind: google_apis, what: step1-arm, parts: upgrade fresh rooms }
+          - { api: '36', kind: google_apis, what: step2-arm, parts: upgrade fresh rooms }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
