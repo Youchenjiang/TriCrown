@@ -71,10 +71,18 @@ export function readNet({ inputs, sizes, scales, weights }: WrittenNet): Net {
   };
 }
 
-/** Adds one thing that is seen, so many times over, to what the first layer gathers */
-function addInput({ first }: Net, sums: Float32Array, input: number, times: number): void {
+/**
+ * Adds one row of a layer, so many times over. Every thought goes through here, and phones run it
+ * without a compiler: four at a time takes them much less long. Layers are as wide as that allows.
+ */
+function addRow(row: number, layer: Float32Array, times: number, sums: Float32Array): void {
   const width = sums.length;
-  for (let j = 0, at = input * width; j < width; j++) sums[j] += times * first[at + j];
+  for (let j = 0, at = row * width; j < width; j += 4, at += 4) {
+    sums[j] += times * layer[at];
+    sums[j + 1] += times * layer[at + 1];
+    sums[j + 2] += times * layer[at + 2];
+    sums[j + 3] += times * layer[at + 3];
+  }
 }
 
 let secondSums = new Float32Array(0);
@@ -88,9 +96,7 @@ function answer(net: Net, sums: Float32Array): number[] {
   middle.set(secondBias);
   for (let i = 0; i < one; i++) {
     const value = sums[i];
-    if (value > 0) {
-      for (let j = 0, at = i * two; j < two; j++) middle[j] += value * second[at + j];
-    }
+    if (value > 0) addRow(i, second, value, middle);
   }
   const out: number[] = [];
   let most = -Infinity;
@@ -153,15 +159,16 @@ export class Sight {
   }
 
   private gather(): void {
-    const { net, sums, seen, known, inputs, knownInputs } = this;
+    const { sums, seen, known, inputs, knownInputs } = this;
+    const { first } = this.net;
     sums.set(this.knownSums);
     for (let i = 0; i < this.total; i++) {
       const input = inputs[i];
-      if (seen[input] !== known[input]) addInput(net, sums, input, seen[input] - known[input]);
+      if (seen[input] !== known[input]) addRow(input, first, seen[input] - known[input], sums);
     }
     for (let i = 0; i < this.knownTotal; i++) {
       const input = knownInputs[i];
-      if (seen[input] === 0) addInput(net, sums, input, -known[input]);
+      if (seen[input] === 0) addRow(input, first, -known[input], sums);
     }
   }
 
