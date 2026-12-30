@@ -8,7 +8,7 @@
 
 import { EMPTY, SOLDIER, homeOf, kindOf, ownerOf } from './engine';
 import { SIDE_POINTS } from './geometry';
-import { Learned, learnedFor } from './learned';
+import { Learned, MOST, SHIFT, learnedFor } from './learned';
 
 /** A soldier counts as another kind for every side it can have set out from */
 const PLAIN_KINDS = SOLDIER;
@@ -79,29 +79,28 @@ export class Mind {
 
   judge(look: number, isMine: boolean, count: number): number {
     const { sums, learned } = this;
-    const { neurons, most, last, lastBias, stages } = learned;
+    const { neurons, last, lastBias, stages } = learned;
     const at = look * this.width;
     const stage = stages[count] * 2 + (isMine ? 0 : 1);
     const row = stage * neurons;
     let sum = lastBias[stage] + sums[at + neurons];
     for (let i = 0; i < neurons; i++) {
       const value = sums[at + i];
-      if (value > 0) sum += (value < most ? value : most) * last[row + i];
+      if (value > 0) sum += (value < MOST ? value : MOST) * last[row + i];
     }
-    return sum >> learned.shift;
+    return sum >> SHIFT;
   }
 }
 
 const minds = new Map<number, Mind>();
 
-export function mindFor(sides: number, me: number): Mind {
-  const key = sides * 4 + me;
+/** `rivals` says how many are left to play against; see `learnedFor` for the last one */
+export function mindFor(sides: number, me: number, rivals: number, isLast: boolean): Mind {
+  const key = (sides * 4 + me) * 8 + rivals * 2 + (isLast ? 1 : 0);
   let mind = minds.get(key);
   if (!mind) {
-    mind = new Mind(learnedFor(sides), sides, me);
+    mind = new Mind(learnedFor(sides, rivals, isLast), sides, me);
     minds.set(key, mind);
   }
   return mind;
 }
-/** For trying other nets */
-export const forgetMinds = () => minds.clear();

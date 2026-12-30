@@ -101,6 +101,10 @@ const KEYS = (() => {
   });
 })();
 
+/** The first half of a position's number */
+export const keyOf = (board: number[]): number =>
+  board.reduce((key, cell, at) => (cell === EMPTY ? key : key ^ KEYS[(cell * POINTS + at) * 2]), 0);
+
 export class Field {
   readonly board: number[];
   readonly sides: number;
@@ -129,7 +133,9 @@ export class Field {
   constructor(
     board: number[],
     out: boolean[],
-    readonly me: number
+    readonly me: number,
+    /** Has the last word, see `learnedFor` */
+    isLast = false
   ) {
     this.board = [...board];
     this.out = [...out];
@@ -148,7 +154,8 @@ export class Field {
       this.count += 1;
       if (KIND[cell] === GENERAL) this.general[owner] = at;
     });
-    this.mind = mindFor(this.sides, me);
+    const rivals = out.filter(isOut => !isOut).length - 1;
+    this.mind = mindFor(this.sides, me, rivals, isLast);
     this.mind.lookAt(this.board, 0);
   }
 
