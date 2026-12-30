@@ -36,6 +36,7 @@
         }
       ],
       "./plugins/withAskedProcessors",
+      "./plugins/withLessPackaged",
       [
         "expo-av",
         {
