@@ -58,6 +58,11 @@ const stubs: { file: string; code: string }[] = require('./stubs');
         'again, with a guest of the last room still connected: open',
         expect.stringMatching(/^while another room is open: error .*Address already in use/),
         'after the app started anew: open',
+        'its addresses are told: true',
+        // On a Wi-Fi, over mobile data, and through a VPN; none on a computer without a network
+        expect.stringMatching(/^joined with transport 1: (joined|none)$/),
+        expect.stringMatching(/^joined with transport 0: (far|none)$/),
+        expect.stringMatching(/^joined with transport 4: (far|none)$/),
         'tied to one network: false',
         'after a room was not found and the Wi-Fi came back: open',
       ]);

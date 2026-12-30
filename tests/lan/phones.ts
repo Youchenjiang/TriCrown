@@ -14,6 +14,7 @@ interface Shown {
   online: {
     stage: string;
     problem: string | null;
+    addresses: { address: string; isHotspot: boolean }[];
     seats: string[];
     phone: number;
     phones: number[];

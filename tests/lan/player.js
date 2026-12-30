@@ -4,7 +4,8 @@
  *
  * LISTEN_PORT and CONNECT_PORT let two of them run on one computer, SPARE_PORT stands for the ports
  * tried after the usual one; EDIT changes the source of a file, to act as another version of the
- * app. SEED makes every run play the same games.
+ * app. SEED makes every run play the same games. WIFI is the address on the Wi-Fi, CONNECTIONS what
+ * the phone lists, and ROOM_AT the only address where somebody answers.
  */
 
 const crypto = require('crypto');
@@ -14,6 +15,7 @@ const path = require('path');
 const { version: tsVersion } = require('typescript/package.json');
 
 const { LISTEN_PORT, CONNECT_PORT, SPARE_PORT = '1', EDIT, SEED, STORAGE = '{}' } = process.env;
+const { WIFI = '127.0.0.1', CONNECTIONS = '', ROOM_AT } = process.env;
 const [editFile, from, to] = EDIT ? JSON.parse(EDIT) : [];
 
 if (SEED) {
@@ -80,7 +82,7 @@ const stubs = {
     },
     removeItem: async key => void storage.delete(key),
   },
-  'expo-network': { getIpAddressAsync: async () => '127.0.0.1' },
+  'expo-network': { getIpAddressAsync: async () => WIFI },
   'react-native-tcp-socket': {
     createServer: listener => {
       const server = net.createServer(listener);
@@ -90,8 +92,9 @@ const stubs = {
       return server;
     },
     createConnection: ({ host, port }, listener) => {
-      const target = Number(isUsual(port) ? CONNECT_PORT : SPARE_PORT);
-      return net.createConnection({ host, port: target }, listener);
+      const isRoom = isUsual(port) && (!ROOM_AT || host === ROOM_AT);
+      const target = Number(isRoom ? CONNECT_PORT : SPARE_PORT);
+      return net.createConnection({ host: ROOM_AT ? '127.0.0.1' : host, port: target }, listener);
     },
   },
 };
@@ -100,6 +103,12 @@ const nothing = new Proxy(function () {}, {
   get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === '__esModule' ? true : nothing),
   apply: () => nothing,
   construct: () => nothing,
+});
+stubs['react-native'] = new Proxy(nothing, {
+  get: (_, key) =>
+    key === 'NativeModules'
+      ? { TcpSockets: { getAddresses: async () => CONNECTIONS } }
+      : nothing[key],
 });
 const Module = require('module');
 const load = Module._load;

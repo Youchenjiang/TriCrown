@@ -19,7 +19,11 @@ interface WaitingScreenProps {
 }
 
 export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry }) => {
-  const { address, problem, problemCode, metOtherVersion } = useOnlineStore();
+  const { addresses, problem, problemCode, metOtherVersion } = useOnlineStore();
+  const isOpen = addresses.length > 0;
+  // One number does for everybody when it happens to be the same
+  const numbers = new Set(addresses.map(({ address }) => toRoomNumber(address)));
+  const rooms = numbers.size > 1 ? addresses : addresses.slice(0, 1);
   return (
     <View style={styles.screen}>
       <KeepAwake />
@@ -27,18 +31,45 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
         <IconButton icon="previous" label={t.room.cancel} onPress={onBack} />
       </View>
       <View style={styles.content}>
-        {address && (
-          <View accessible accessibilityLabel={t.room.spoken(toRoomNumber(address))}>
+        {isOpen && (
+          <View>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.title}>
               {t.room.number}
             </Text>
-            <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.number}>
-              {toRoomNumber(address)}
-            </Text>
-            {/* For the rare Wi-Fi where the last part is not enough */}
-            <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
-              {address}
-            </Text>
+            <View style={styles.rooms}>
+              {rooms.map(({ address, isHotspot }) => {
+                const number = toRoomNumber(address);
+                const whom = isHotspot ? t.room.forHotspot : t.room.forWifi;
+                const isOne = rooms.length === 1;
+                return (
+                  <View
+                    key={address}
+                    accessible
+                    accessibilityLabel={
+                      isOne ? t.room.spoken(number) : whom + t.marks.colon + t.room.spoken(number)
+                    }
+                    style={!isOne && styles.half}
+                  >
+                    <Text
+                      {...ONE_LINE}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                      style={[styles.number, !isOne && styles.smaller]}
+                    >
+                      {number}
+                    </Text>
+                    {!isOne && (
+                      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.whom}>
+                        {whom}
+                      </Text>
+                    )}
+                    {/* For the rare network where the last part is not enough */}
+                    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
+                      {isOne ? addresses.map(own => own.address).join('\n') : address}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
           </View>
         )}
         {problem && (
@@ -56,8 +87,8 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
           </Text>
         )}
         {problem && <Button kind="primary" label={t.room.retry} onPress={onRetry} />}
-        {address && <RoomSeats />}
-        {address && metOtherVersion && (
+        {isOpen && <RoomSeats />}
+        {isOpen && metOtherVersion && (
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
             {t.room.problems.version}
           </Text>
@@ -80,6 +111,10 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 24, fontWeight: 'bold', textAlign: 'center', color: COLORS.text },
   number: { fontSize: 96, fontWeight: 'bold', textAlign: 'center', color: COLORS.accent },
+  rooms: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
+  half: { flex: 1 },
+  smaller: { fontSize: 64 },
+  whom: { fontSize: 16, textAlign: 'center', color: COLORS.text },
   address: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
   note: { fontSize: 18, textAlign: 'center', color: COLORS.text },
   problem: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: COLORS.warning },

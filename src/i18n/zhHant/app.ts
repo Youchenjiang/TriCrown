@@ -223,7 +223,10 @@ export const room = {
   cancel: '取消',
   retry: '再試一次',
   searching: '正在找房間…',
-  sameWifi: '手機都連同一個 Wi-Fi',
+  sameWifi: '手機都連同一個 Wi-Fi 或熱點',
+  /** Whom each number is for, on a phone that shares a hotspot while it is on a Wi-Fi itself */
+  forWifi: '連同一個 Wi-Fi 的手機',
+  forHotspot: '連這支熱點的手機',
   seats: { open: '還沒來', here: '到了', away: '斷線了' },
   left: (name: string) => `${name}離開了`,
   notBack: (name: string) => `${name}還沒回來`,
@@ -236,7 +239,7 @@ export const room = {
   letComputerPlay: '讓電腦接手',
   /** Why a room could not be opened or reached */
   problems: {
-    'no-wifi': '先連上 Wi-Fi',
+    'no-wifi': '先連上 Wi-Fi 或打開熱點',
     'no-port': '開不了房，再試一次',
     'not-found': '找不到房間',
     version: '版本不同，每支都要更新',
