@@ -21,21 +21,12 @@ aab() {
   mv app/build/outputs/bundle/release/app-release.aab "../$name.aab"
   python3 -I ../trial/size.py "../$name.aab"
 }
-apk step1a-arm $arm $whole
 apk step1-arm $arm $whole $small
 apk step2-arm $arm $small
-cp app/build/outputs/mapping/release/usage.txt ../out/ || true
-cp app/build/outputs/mapping/release/seeds.txt ../out/ || true
-analyzer=$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer
-for f in step1 step2; do
-  echo "== code in $f"; "$analyzer" dex packages --defined-only "../out/$f-arm.apk" | awk -F'\t' '$1=="P" && split($5,a,".")<=3' | sort -t$'\t' -k4 -nr | head -45
-done
+cp app/build/outputs/mapping/release/mapping.txt ../out/ || true
+tools=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9].* | sort -V | tail -n 1)
+for f in step1 step2; do "$tools/aapt2" dump resources "../out/$f-arm.apk" | grep -oE ' (drawable|raw|mipmap)/[A-Za-z0-9_]+' | sort -u > "../$f.names"; done
+echo "KEPT $(wc -l < ../step2.names) of $(wc -l < ../step1.names) pictures and sounds"
+echo "GONE $(comm -23 ../step1.names ../step2.names | xargs)"
 apk step2-x86_64 $intel $small
-cp app/proguard-rules.pro rules; cp app/build.gradle gradle.kept
-sed -i '/-dontobfuscate/d' app/proguard-rules.pro; apk try-short-names $arm $small
-sed -i 's/proguard-android.txt/proguard-android-optimize.txt/' app/build.gradle; apk try-optimized-short-names $arm $small
-cp rules app/proguard-rules.pro; apk try-optimized $arm $small
-cp gradle.kept app/build.gradle
-aab play-before $whole
 aab play-after
-ls -l ../out

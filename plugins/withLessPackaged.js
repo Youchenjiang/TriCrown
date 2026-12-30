@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { withDangerousMod, withGradleProperties } = require('expo/config-plugins');
+const { withAppBuildGradle, withDangerousMod, withGradleProperties } = require('expo/config-plugins');
 
 const PROPERTIES = {
   'android.enableProguardInReleaseBuilds': 'true',
@@ -46,6 +46,12 @@ function checkNames(gradle) {
   }
 }
 
+/** The rules of Android that let R8 join and shorten code as well, not only leave some out */
+function alsoShorten(gradle) {
+  if (!gradle.includes('"proguard-android.txt"')) throw new Error('No rules for R8 in build.gradle');
+  return gradle.replace('"proguard-android.txt"', '"proguard-android-optimize.txt"');
+}
+
 const withRules = config =>
   withDangerousMod(config, [
     'android',
@@ -57,9 +63,15 @@ const withRules = config =>
     },
   ]);
 
+const withShorterCode = config =>
+  withAppBuildGradle(config, mod => {
+    mod.modResults.contents = alsoShorten(mod.modResults.contents);
+    return mod;
+  });
+
 module.exports = config =>
-  withGradleProperties(withRules(config), mod => {
+  withGradleProperties(withShorterCode(withRules(config)), mod => {
     mod.modResults = setAll(mod.modResults, PROPERTIES);
     return mod;
   });
-Object.assign(module.exports, { checkNames, setAll });
+Object.assign(module.exports, { alsoShorten, checkNames, setAll });
