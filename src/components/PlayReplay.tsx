@@ -9,6 +9,7 @@ import { advise } from '../store/boardGames';
 import { Play, findRecent, isPrepared } from '../store/play';
 import { ownPlayer, playsHere } from '../store/seats';
 import { getPlayerNames } from '../ui/labels';
+import { useLearned } from '../ui/useLearned';
 import { IconButton } from './IconButton';
 import { PlayDetail, cardsOf } from './PlayDetail';
 import { Playback, PlaybackProps } from './Playback';
@@ -26,6 +27,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
 }) => {
   /** Boards that turn are round, and leave a corner for the button */
   const hasCorner = !!game.turns;
+  const isMasterThere = useLearned(game.id);
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   /** What the master would have done in the place of somebody at this phone, after so many steps */
   const [advice, setAdvice] = useState<{ step: number; action: unknown } | null>(null);
@@ -39,6 +41,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
 
   const canAsk = (step: number) =>
     !!game.hasMaster &&
+    isMasterThere &&
     step < last &&
     playsHere(play.seats[play.steps[step].player]) &&
     !isPrepared(game, play.steps, step);

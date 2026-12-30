@@ -41,6 +41,7 @@ import { factionName } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
 import { playSound } from '../ui/sounds';
+import { useLearned } from '../ui/useLearned';
 
 /** Long enough to follow the last move before a computer answers */
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
@@ -59,6 +60,7 @@ interface PlayScreenProps {
 
 export const PlayScreen: React.FC<PlayScreenProps> = ({ game, onHome }) => {
   const play = useBoardGames(state => currentPlay(state, game.id));
+  useLearned(game.id);
   return play ? <Table key={play.id} game={game} play={play} onHome={onHome} /> : null;
 };
 

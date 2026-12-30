@@ -15,6 +15,7 @@ import { seatsAtTable, variantAtTable } from '../store/play';
 import { isSolo, isWatched, needsRoom, playersAt } from '../store/seats';
 import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
+import { useLearned } from '../ui/useLearned';
 
 interface PlayTableScreenProps {
   game: AnyGame;
@@ -32,6 +33,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
 }) => {
   const { owns, setOwn, others: allOthers, setOther, plays, records, start } = useBoardGames();
   const { variants, setVariant, swapOthers } = useBoardGames();
+  useLearned(game.id);
   const [showCorner, setShowCorner] = useState(false);
   const own = owns[game.id] ?? 'you';
   const others = seatsAtTable(game, allOthers[game.id]);

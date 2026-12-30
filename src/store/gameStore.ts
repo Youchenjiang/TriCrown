@@ -10,7 +10,9 @@ import { GAME_MODES } from '../core/GameModes';
 import { chooseComputerAction, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
 import { validateAction, withPlainIds } from '../core/PublicView';
+import { DARK_CHESS } from '../games';
 import { chooseMasterAction } from '../games/dark-chess/master';
+import { hasLearned } from '../games/learning';
 import type { AnyLevel } from '../games/types';
 import {
   PAST_GAMES_LIMIT,
@@ -293,9 +295,10 @@ function think(
     ...options,
     isPastDeadline: () => Date.now() > deadline,
   };
-  return level === 'master'
+  if (level !== 'master') return chooseComputerAction(match, level, all);
+  return hasLearned(DARK_CHESS)
     ? chooseMasterAction(match, all)
-    : chooseComputerAction(match, level, all);
+    : chooseComputerAction(match, 'hard', all);
 }
 
 /** What the master would have done after so many steps of a decided game */
