@@ -7,7 +7,7 @@
  * stand and what each of them may be.
  */
 
-import { Net, Sight, readNet } from '../net';
+import { Net, Sight, readNet } from '../sight';
 import type { Chances } from './beliefs';
 import { eachVisitor } from './computer';
 import { NOBODY, QUIET_LIMIT, homeOf, isHeld, reachFrom, sideOf } from './engine';

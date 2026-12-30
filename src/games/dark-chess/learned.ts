@@ -3,7 +3,7 @@
  * every neuron. Made by a program, not by hand.
  */
 
-import type { WrittenNet } from '../net';
+import type { WrittenNet } from '../sight';
 
 export const LEARNED_THREE: WrittenNet = {
   inputs: 1557,

@@ -1,4 +1,4 @@
-import { Sight, readNet } from '../../src/games/net';
+import { Sight, readNet } from '../../src/games/sight';
 
 describe('A net that was written down', () => {
   // One row after the other: 127 is all of its scale

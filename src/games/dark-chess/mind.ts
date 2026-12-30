@@ -5,7 +5,7 @@
  * It sees what stands where, what is still face down, who can take whom, and the count.
  */
 
-import { Net, Sight, readNet } from '../net';
+import { Net, Sight, readNet } from '../sight';
 import { LEARNED_THREE, LEARNED_TWO } from './learned';
 import { CLASSIC, COUNT_START, EMPTY, FIRST, Rules, Table, canTake, eachMove } from './table';
 
