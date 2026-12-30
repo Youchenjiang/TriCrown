@@ -1,0 +1,40 @@
+# For now only: builds the app in several ways to compare their sizes. Signs and publishes nothing.
+name: Size trial, build
+on:
+  push:
+    branches: [claude/smaller-apk-trial]
+    paths: [trial/build.sh, trial/size.py, 'plugins/**', app.json, .github/workflows/size-build.yml]
+permissions: { contents: read }
+concurrency: { group: size-build, cancel-in-progress: true }
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      GH_TOKEN: '${{ github.token }}'
+      GH_REPO: '${{ github.repository }}'
+    steps:
+      - uses: actions/checkout@v7
+      - run: grep -qs 'I-accept-the-Android-SDK-License-Agreement' android-build/sdk-terms.md
+      - uses: ./.github/actions/packages
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.ccache
+          key: size-${{ github.run_id }}
+          restore-keys: size-
+      - run: command -v ccache || sudo apt-get install -y ccache || (sudo apt-get update && sudo apt-get install -y ccache)
+      - run: bash trial/build.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: apks, path: out/, compression-level: 0, retention-days: 7 }
