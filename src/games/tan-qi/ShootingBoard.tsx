@@ -7,6 +7,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import { usePlaybackSpeed } from '../../ui/playbackSpeed';
 import { useCalmScreen } from '../../ui/useCalmScreen';
@@ -28,7 +29,7 @@ import { Clouds, Moving, Rings, Showing } from './Moving';
 import { FULL_PULL, Shot, Spot } from './physics';
 import { Below, Piece, placeOf } from './Piece';
 import { sidesOf } from './sides';
-import { UNITS, ownerOf } from './units';
+import { ownerOf } from './units';
 
 /** A finger this near to a figure means that piece, in dp */
 const NEAR = 34;
@@ -162,10 +163,10 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
   };
   const hint = pull
     ? strengthOf(pull.way) > 0
-      ? UNITS[kinds[pull.piece]].skill
-      : '往後拉，再放開'
+      ? t.tanQi.units[kinds[pull.piece]].skill
+      : t.tanQi.pullBack
     : canPull && !suggestion && count < playerCount
-      ? '按住棋子往後拉'
+      ? t.tanQi.holdAndPull
       : null;
   useEffect(() => onHint(hint), [hint, onHint]);
 
@@ -307,7 +308,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
               <View
                 key={piece}
                 testID={`piece-${piece}`}
-                accessibilityLabel={UNITS[kinds[piece]].word}
+                accessibilityLabel={t.tanQi.units[kinds[piece]].word}
                 style={[styles.piece, placeOf(toScreen(shown[piece]!), unit)]}
               >
                 <Below {...look} ring={isOwn ? 'own' : piece === lastPiece ? 'last' : null} />
@@ -321,7 +322,7 @@ export const ShootingBoard: React.FC<ShootingBoardProps> = ({
           {sand.isFenced && <Fence {...{ middle, unit }} radius={sand.radius} isNear />}
         </Animated.View>
         <Text allowFontScaling={false} style={[styles.round, isSideways && styles.corner]}>
-          {`第 ${round} 輪`}
+          {t.tanQi.round(round)}
         </Text>
       </View>
     </View>

@@ -3,6 +3,7 @@
  */
 
 import React, { useState } from 'react';
+import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { MoreDialog } from '../components/MoreDialog';
 import { SeatsLayout } from '../components/SeatsLayout';
@@ -25,12 +26,15 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
   useLearned(DARK_CHESS);
   const [showMore, setShowMore] = useState(false);
   // What is on takes the place of the word, so nobody plays with it unknowingly
-  const extras = [teamsUp && canTeamUp(others) && '聯手', cheats && '作弊'].filter(Boolean);
+  const extras = [
+    teamsUp && canTeamUp(others) && t.darkChess.teamedUp,
+    cheats && t.darkChess.cheat,
+  ].filter(Boolean);
 
   return (
     <>
       <SeatsLayout
-        title="暗棋"
+        title={t.games.darkChess}
         own={own}
         onOwnChange={setOwn}
         others={others}
@@ -42,8 +46,8 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
         corner={
           own === 'you' && others.some(isComputer) && !needsRoom(others)
             ? {
-                text: extras.join('・') || '更多',
-                spoken: ['更多', ...extras].join('，'),
+                text: extras.join(t.marks.dot) || t.common.more,
+                spoken: [t.common.more, ...extras].join(t.marks.comma),
                 onPress: () => setShowMore(true),
               }
             : undefined
@@ -51,7 +55,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
       >
         {needsRoom(others) ? (
           // A game with another phone leaves the unfinished one alone
-          <Button kind="primary" label="開始" onPress={onWait} />
+          <Button kind="primary" label={t.common.start} onPress={onWait} />
         ) : (
           <StartButtons
             isUnfinished={isUnfinished({ match })}

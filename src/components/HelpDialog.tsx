@@ -5,6 +5,7 @@
 
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { findGame } from '../games';
 import type { GameRules } from '../games/types';
 import { useBoardGames } from '../store/boardGames';
@@ -25,8 +26,10 @@ function setsOf(gameId: string, chosenBoard?: string): RuleSet[] {
     : [DARK_CHESS_RULES['three-kingdoms'], DARK_CHESS_RULES.classic];
   const isForTwo = !game || game.playerCounts.includes(2);
   return [
-    { name: '三人', rules: three },
-    ...(isForTwo && wordsOf(two) !== wordsOf(three) ? [{ name: '兩人', rules: two }] : []),
+    { name: t.ruleCards.forThree, rules: three },
+    ...(isForTwo && wordsOf(two) !== wordsOf(three)
+      ? [{ name: t.ruleCards.forTwo, rules: two }]
+      : []),
   ];
 }
 
@@ -55,21 +58,25 @@ export const HelpDialog: React.FC<HelpDialogProps> = ({ games, onClose }) => {
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
         {/* Beside the card, a press closes it */}
-        <Pressable accessibilityLabel="關閉" onPress={onClose} style={StyleSheet.absoluteFill} />
+        <Pressable
+          accessibilityLabel={t.common.close}
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.card}>
           <Text
             maxFontSizeMultiplier={MAX_READING_SCALE}
             accessibilityRole="header"
             style={styles.title}
           >
-            玩法
+            {t.common.howToPlay}
           </Text>
           <View style={styles.games}>
             {games.map(({ id, name, Emblem }) => (
               <Pressable
                 key={id}
                 accessibilityRole="button"
-                accessibilityLabel={`${name}玩法`}
+                accessibilityLabel={t.ruleCards.of(name)}
                 onPress={() => setOpenId(id)}
                 style={({ pressed }) => [styles.game, pressed && styles.pressed]}
               >

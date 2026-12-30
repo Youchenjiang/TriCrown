@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Match, Piece, PieceType } from '../core/types';
 import { factionName } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
@@ -33,15 +34,15 @@ export const SidePiecesDialog: React.FC<SidePiecesDialogProps> = ({
     .flat()
     .filter(piece => piece.factionId === factionId);
   const groups = [
-    { id: 'taken', label: '吃了', pieces: match.capturedByFaction[factionId] },
-    { id: 'lost', label: '被吃', pieces: lost },
+    { id: 'taken', label: t.play.taken, pieces: match.capturedByFaction[factionId] },
+    { id: 'lost', label: t.play.lost, pieces: lost },
   ];
 
   return (
     <Dialog
       title={factionName(color)}
       onClose={onClose}
-      footer={<Button kind="primary" label="知道了" onPress={onClose} />}
+      footer={<Button kind="primary" label={t.common.ok} onPress={onClose} />}
     >
       {groups.map(({ id, label, pieces }) => (
         <View key={id} testID={id} style={styles.group}>

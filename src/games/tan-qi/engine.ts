@@ -3,6 +3,7 @@
  * functions; what a shot does is in physics.ts.
  */
 
+import { t } from '../../i18n';
 import type { GameEngine, GameResult } from '../types';
 import { FULL_PULL, Ground, Shot, Spot, simulate } from './physics';
 import { CIRCLES, TEAMS, Team, isTeam, turnToSeat } from './places';
@@ -162,14 +163,14 @@ function apply(state: State, player: number, action: Action): State {
 function result(state: State): GameResult | null {
   const counts = Array.from({ length: playerCountOf(state) }, (_, p) => countPieces(state, p));
   const left = counts.flatMap((count, player) => (count > 0 ? [player] : []));
-  if (left.length === 0) return { winner: null, reason: '最後一起掉下去' };
-  if (left.length === 1) return { winner: left[0], reason: '別人的棋子都掉下去了' };
+  if (left.length === 0) return { winner: null, reason: t.tanQi.endReasons.together };
+  if (left.length === 1) return { winner: left[0], reason: t.tanQi.endReasons.lastOne };
   if (state.round <= LAST_ROUND) return null;
   const most = Math.max(...counts);
   const leaders = left.filter(player => counts[player] === most);
   return leaders.length === 1
-    ? { winner: leaders[0], reason: `${LAST_ROUND} 輪下完，剩最多棋子的贏` }
-    : { winner: null, reason: `${LAST_ROUND} 輪下完，沒有人領先` };
+    ? { winner: leaders[0], reason: t.tanQi.endReasons.counted(LAST_ROUND) }
+    : { winner: null, reason: t.tanQi.endReasons.level(LAST_ROUND) };
 }
 
 export const engine: GameEngine<State, Action> = {

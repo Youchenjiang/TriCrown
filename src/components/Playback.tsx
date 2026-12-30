@@ -4,6 +4,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
 import { useGameStore } from '../store/gameStore';
 import { gameStyles, sidewaysStyles, useBoardArea, useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
@@ -104,7 +105,7 @@ export const Playback: React.FC<Props> = ({
           <View style={styles.ask}>
             <IconButton
               icon="bulb"
-              label="大師會怎麼做"
+              label={t.replay.askMaster}
               disabled={!ask.isPossible(step)}
               onPress={() => {
                 stepTo(step);
@@ -113,22 +114,27 @@ export const Playback: React.FC<Props> = ({
             />
           </View>
         )}
-        <IconButton icon="first" label="從頭" disabled={step === 0} onPress={() => stepTo(0)} />
+        <IconButton
+          icon="first"
+          label={t.replay.first}
+          disabled={step === 0}
+          onPress={() => stepTo(0)}
+        />
         <IconButton
           icon="previous"
-          label="上一步"
+          label={t.replay.previous}
           disabled={step === 0}
           onPress={() => stepTo(step - 1)}
         />
         <IconButton
           icon="next"
-          label="下一步"
+          label={t.replay.next}
           disabled={step === last}
           onPress={() => stepTo(step + 1)}
         />
         <IconButton
           icon={isPlaying ? 'pause' : 'play'}
-          label={isPlaying ? '暫停' : '播放'}
+          label={isPlaying ? t.common.pause : t.common.play}
           onPress={togglePlaying}
         />
         <SpeedButton />

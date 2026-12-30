@@ -1,9 +1,9 @@
 import {
   Character,
   MOST,
-  TRAIT_NAMES,
   USUAL,
   balance,
+  nameTrait,
   pointsOf,
   toStyle,
   traitsOf,
@@ -72,7 +72,7 @@ describe('a computer with a character', () => {
     for (const level of ['easy', 'normal'] as const) {
       const ways = new Set<string>();
       for (const trait of traitsOf(id) as Trait[]) {
-        expect(TRAIT_NAMES[trait]).toBeTruthy();
+        expect(nameTrait(id, trait)).toBeTruthy();
         for (const value of [0, MOST]) {
           ways.add((await watch(table, level, turnTo(id, {}, trait, value), 2)).join());
         }

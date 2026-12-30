@@ -2,6 +2,8 @@
  * Army chess for two or three: the rules, as plain functions
  */
 
+import { t } from '../../i18n';
+import { readEnd } from '../storedReason';
 import { GameEngine, GameResult } from '../types';
 import { layoutOffers } from './layouts';
 import { ARMY_SIZE, GROUND, SLOT_SPOTS, isBase, isCamp, mapFor, placeOf } from './map';
@@ -9,6 +11,15 @@ import { COMMANDER, FLAG, Outcome, SAPPER, UNKNOWN, canMove, clash, isLayoutLega
 
 /** So many actions in a row without a clash, and the pieces taken are counted */
 export const QUIET_LIMIT = 60;
+
+/** Part of every decided game that is saved or sent, so these never change (../storedReason.ts) */
+const STORED = {
+  lastOne: '其他軍隊都倒了',
+  flag: '奪下對手的軍旗',
+  stuck: '對手沒有棋能走',
+  counted: '太久沒交戰，吃最多的贏',
+  level: '太久沒交戰，沒有人領先',
+};
 
 export const NOBODY = -1;
 
@@ -144,7 +155,7 @@ function passTurn(state: ArmyState): void {
     }
     fall(state, side);
   }
-  const reason = sides > 2 ? '其他軍隊都倒了' : isFlagTaken ? '奪下對手的軍旗' : '對手沒有棋能走';
+  const reason = sides > 2 ? STORED.lastOne : isFlagTaken ? STORED.flag : STORED.stuck;
   state.end = { winner: state.out.indexOf(false), reason };
 }
 
@@ -155,8 +166,8 @@ function countTaken(state: ArmyState): void {
   const leaders = inGame.filter(side => state.taken[side] === most);
   state.end =
     leaders.length === 1
-      ? { winner: leaders[0], reason: '太久沒交戰，吃最多的贏' }
-      : { winner: null, reason: '太久沒交戰，沒有人領先' };
+      ? { winner: leaders[0], reason: STORED.counted }
+      : { winner: null, reason: STORED.level };
 }
 
 function setUp(state: ArmyState, player: number, layout: string): ArmyState {
@@ -259,7 +270,7 @@ export const engine: GameEngine<ArmyState, ArmyAction> = {
       : move(state, player, action.from, action.to);
   },
 
-  result: state => state.end,
+  result: state => readEnd(state.end, STORED, t.armyChess.endReasons),
   isOut: (state, player) => state.out[player],
 
   viewFor: (state, viewer) => {

@@ -16,13 +16,14 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS, FACTION_INK } from '../../ui/theme';
 import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
 import { Point, findNearest, getDrawing } from './drawing';
 import { Move, State, findPathOf, findStops, sideOf, starOf } from './engine';
 import { Marble } from './Marble';
-import { SIDE_COLORS, SIDE_NAMES } from './sides';
+import { SIDE_COLORS } from './sides';
 import type { PlayerCount, Star } from './star';
 
 const WOOD = require('../../../assets/game/board.jpg');
@@ -83,7 +84,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
 
   const pickUp = (hole: number) => {
     if (findStops(state, hole).length > 0) change({ selected: hole, aim: null });
-    else change({ selected: null, aim: null, note: '這顆現在不能走' });
+    else change({ selected: null, aim: null, note: t.checkers.cannotMove });
   };
   const moveTo = (from: number, to: number) => {
     change({ selected: null, aim: null });
@@ -96,7 +97,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
     if (selected !== null && stops.includes(hole)) moveTo(selected, hole);
     else if (hole === selected || pieces[hole] === null) change({ selected: null, aim: null });
     else if (pieces[hole] === player) pickUp(hole);
-    else change({ selected: null, aim: null, note: '這是別人的棋' });
+    else change({ selected: null, aim: null, note: t.checkers.notYours });
   };
 
   /** Piece that was already picked up when the finger came down on it: lifting puts it back */
@@ -121,7 +122,7 @@ export const Board: React.FC<BoardProps<State, Move>> = ({
       const all = holes.map(({ index }) => index);
       const other = findNearest(places, all, point, REACH / 2);
       const isOther = other !== null && pieces[other.hole] !== null;
-      change({ selected: null, aim: null, note: isOther ? '這是別人的棋' : null });
+      change({ selected: null, aim: null, note: isOther ? t.checkers.notYours : null });
     }
   };
   const handleMove = (event: GestureResponderEvent) => {
@@ -284,11 +285,11 @@ function describeTouch(state: State, player: number, selected: number | null): s
   const { playerCount, movesLeft } = state;
   if (selected !== null) {
     const isInGoal = sideOf(state, player).goalHoles.includes(selected);
-    return isInGoal ? '到家了，只能在角裡動' : '點黃點走過去';
+    return isInGoal ? t.checkers.onlyInCorner : t.checkers.pressDot;
   }
-  if (movesLeft <= LAST_ROUNDS * playerCount) return `再 ${movesLeft} 步就比誰走得遠`;
+  if (movesLeft <= LAST_ROUNDS * playerCount) return t.checkers.countSoon(movesLeft);
   const isFirstTurn = movesLeft > (starOf(state).movesPerPlayer - 1) * playerCount;
-  return isFirstTurn ? '走到對面同色的角' : null;
+  return isFirstTurn ? t.checkers.goToCorner : null;
 }
 
 function describeHole(state: State, hole: number, isTarget: boolean): string {
@@ -296,12 +297,14 @@ function describeHole(state: State, hole: number, isTarget: boolean): string {
   const { y } = holes[hole];
   const { playerCount } = state;
   const row = holes.filter(other => other.y === y);
-  const where = `第${y + middle * 2 + 1}排第${row.findIndex(other => other.index === hole) + 1}個`;
+  const { cell } = t.darkChess;
+  const where = cell.place(y + middle * 2 + 1, row.findIndex(other => other.index === hole) + 1);
+  const colors = SIDE_COLORS[playerCount];
   const owner = state.pieces[hole];
-  const content = owner === null ? '空位' : `${SIDE_NAMES[SIDE_COLORS[playerCount][owner]]}棋`;
+  const content = owner === null ? cell.empty : t.sides.piece(t.sides.short[colors[owner]]);
   const goalOf = sides[playerCount].findIndex(side => side.goalHoles.includes(hole));
-  const goal = goalOf < 0 ? '' : `，${SIDE_NAMES[SIDE_COLORS[playerCount][goalOf]]}方終點`;
-  return `${where}，${content}${goal}${isTarget ? '，走得到' : ''}`;
+  const goal = goalOf < 0 ? null : t.checkers.goalOf(t.sides.names[colors[goalOf]]);
+  return [where, content, goal, isTarget && cell.canGo].filter(Boolean).join(t.marks.comma);
 }
 
 /** Lines and holes, which never change during a game. Each goal has the colour of its player. */

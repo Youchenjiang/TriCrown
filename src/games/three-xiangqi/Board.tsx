@@ -14,6 +14,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS } from '../../ui/theme';
 import { useLatestSpeed } from '../../ui/playbackSpeed';
 import type { BoardProps } from '../types';
@@ -31,7 +32,7 @@ import {
 } from './engine';
 import { getGeometry, toPoint } from './geometry';
 import { Spot, nearestSpot, placePoints } from './place';
-import { describeTouched, describeTurn, glyphOf, sideName, sidesInCheck } from './words';
+import { describeTouched, describeTurn, nameOf, sideName, sidesInCheck } from './words';
 
 const WOOD = require('../../../assets/game/board.jpg');
 const FRAME = 7;
@@ -330,10 +331,12 @@ const Corners: React.FC<{ size: number }> = ({ size }) => {
 
 function describePoint(index: number, cell: number, isTarget: boolean): string {
   const { side, row, file } = toPoint(index);
-  const where = `${sideName(side)}這邊第${row + 1}排第${file + 1}個`;
-  if (cell === EMPTY) return `${where}，空位${isTarget ? '，走得到' : ''}`;
-  const piece = `${sideName(ownerOf(cell))}${glyphOf(cell)}`;
-  return `${where}，${piece}${isTarget && kindOf(cell) !== GENERAL ? '，吃得到' : ''}`;
+  const words = t.darkChess.cell;
+  const say = (...parts: (string | false)[]) => parts.filter(Boolean).join(t.marks.comma);
+  const where = t.xiangqi.place(sideName(side), row + 1, file + 1);
+  if (cell === EMPTY) return say(where, words.empty, isTarget && words.canGo);
+  const piece = words.piece(sideName(ownerOf(cell)), nameOf(cell));
+  return say(where, piece, isTarget && kindOf(cell) !== GENERAL && words.canTake);
 }
 
 const styles = StyleSheet.create({

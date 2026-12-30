@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
+import { t } from '../i18n';
 import { IconButton } from './IconButton';
 import { KeepAwake } from './KeepAwake';
 import { SpeedButton } from './SpeedButton';
@@ -35,7 +36,7 @@ export function useWatch({ gameId, isLookingOn, isEnded, onName }: WatchOptions)
         {!isPaused && !isEnded && <KeepAwake />}
         <IconButton
           icon={isPaused ? 'play' : 'pause'}
-          label={isPaused ? '播放' : '暫停'}
+          label={isPaused ? t.common.play : t.common.pause}
           disabled={isEnded}
           onPress={() => setPausedGameId(isPaused ? null : gameId)}
           onName={onName}

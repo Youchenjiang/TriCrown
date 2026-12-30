@@ -3,6 +3,7 @@
  * matters relies on this file.
  */
 
+import { setLanguage, t } from '../../i18n';
 import type { OpenTurn } from '../format';
 import { findOpenGame } from '../games';
 import { createLookingTurn } from '../referee';
@@ -39,12 +40,13 @@ scope.__seat = play => {
     port.onmessage = async ({ data }: MessageEvent<ToProgram>) => {
       if (data.type === 'begin') {
         begun = data;
+        setLanguage(data.language);
         send({ type: 'ready', number: 0 });
         return;
       }
       const { number, turn, view } = data;
       try {
-        if (!play) throw new Error('找不到 play 函式');
+        if (!play) throw new Error(t.programs.noPlay);
         const answer = await play(createProgramTurn(turn, view));
         send({ type: 'answer', number, answer: simplify(answer) });
       } catch (error) {
@@ -60,7 +62,7 @@ scope.__seat = play => {
       const after = game.canLookAhead
         ? createLookingTurn(game, players, view, you, step, last).after
         : () => {
-            throw new Error(`${game.name}看不到別人的棋，不能先試走`);
+            throw new Error(t.programs.cannotLookAhead(game.name));
           };
       return Object.assign(Object.create({ after }), turn, { map });
     };

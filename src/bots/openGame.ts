@@ -3,6 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../i18n';
 import type { GameResult, Level, SideColor, ThinkingOptions } from '../games/types';
 import type { OpenEvent, OpenMap, OpenMove, OpenSide, OpenTurn } from './format';
 
@@ -64,7 +65,8 @@ export interface OpenGame<S = any, A = any> {
   fields: string[];
 }
 
-export const COLOR_NAMES: Record<SideColor, string> = { red: '紅', green: '綠', black: '黑' };
+/** One character for a side, in front of its pieces */
+export const nameColor = (color: SideColor): string => t.sides.short[color];
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 

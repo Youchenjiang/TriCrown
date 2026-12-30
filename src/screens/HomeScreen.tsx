@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import { isPlayUnfinished, useBoardGames } from '../store/boardGames';
 import { isUnfinished, useGameStore } from '../store/gameStore';
 import { canPlayOnline } from '../store/onlineStore';
@@ -58,7 +59,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={({ pressed }) => [styles.join, pressed && styles.pressed]}
           >
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.joinText}>
-              加入
+              {t.home.join}
             </Text>
           </Pressable>
         )}
@@ -69,14 +70,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={({ pressed }) => [styles.join, pressed && styles.pressed]}
           >
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.joinText}>
-              自訂電腦
+              {t.home.ownComputer}
             </Text>
           </Pressable>
         )}
         <View style={styles.spacer} />
-        <IconButton icon="history" label="歷史對局" onPress={onPastGames} />
-        <IconButton icon="help" label="玩法" onPress={() => setShowHelp(true)} />
-        <IconButton icon="gear" label="設定" onPress={onSettings} />
+        <IconButton icon="history" label={t.home.pastGames} onPress={onPastGames} />
+        <IconButton icon="help" label={t.common.howToPlay} onPress={() => setShowHelp(true)} />
+        <IconButton icon="gear" label={t.home.settings} onPress={onSettings} />
       </View>
       <ScrollView
         contentContainerStyle={[
@@ -117,7 +118,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {unfinished && (
           <Button
             kind="primary"
-            label={isOnly ? '繼續' : `繼續${unfinished.name}`}
+            label={isOnly ? t.common.goOn : t.home.goOnWith(unfinished.name)}
             onPress={() => onContinue(unfinished.id)}
             style={isWide && styles.wideContinue}
           />

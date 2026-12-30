@@ -3,6 +3,7 @@
  * bow to somebody else on another.
  */
 
+import { t } from '../i18n';
 import type { AnyLevel } from '../games/types';
 import type { FactionColor } from '../core/types';
 import { Player, isComputer, isWatched, playsHere } from '../store/seats';
@@ -55,7 +56,7 @@ export function endingOf(
   const free = COLORS.filter(color => !colors.includes(color));
   return {
     kind: kindOf(seats, winner),
-    title: winner === null ? '和棋' : `${names[winner]}贏了！`,
+    title: winner === null ? t.result.draw : t.result.wins(names[winner]),
     sides: seats.map((seat, player) => ({
       color: colors[player] ?? free.shift()!,
       isWinner: player === winner,

@@ -14,6 +14,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { t } from '../i18n';
 import type { GameRules } from '../games/types';
 import { useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { useCalmScreen } from '../ui/useCalmScreen';
@@ -65,7 +66,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   rules,
   onBack,
   note,
-  closeLabel = '知道了',
+  closeLabel = t.common.ok,
   onClose,
 }) => {
   const sets = Array.isArray(rules) ? rules : [{ name: title, rules }];
@@ -136,7 +137,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
               <Arrow icon="previous" onPress={page > 0 ? () => goTo(page - 1) : undefined} />
               <View
                 accessible
-                accessibilityLabel={`第 ${page + 1} 張，共 ${cards.length} 張`}
+                accessibilityLabel={t.ruleCards.page(page + 1, cards.length)}
                 style={styles.dots}
               >
                 {cards.map((card, i) => (
@@ -158,7 +159,7 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
             style={({ pressed }) => [styles.switch, pressed && styles.pressed]}
           >
             <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.switchText}>
-              {showsDetails ? '看圖' : '詳細'}
+              {showsDetails ? t.ruleCards.pictures : t.ruleCards.details}
             </Text>
           </Pressable>
           <Button kind="primary" label={closeLabel} onPress={onClose} />
@@ -222,7 +223,7 @@ const Arrow: React.FC<{ icon: 'previous' | 'next'; onPress?: () => void }> = ({
 }) => (
   <Pressable
     accessibilityRole="button"
-    accessibilityLabel={icon === 'next' ? '下一張' : '上一張'}
+    accessibilityLabel={icon === 'next' ? t.ruleCards.next : t.ruleCards.previous}
     accessibilityState={{ disabled: !onPress }}
     disabled={!onPress || undefined}
     onPress={onPress}
