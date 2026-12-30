@@ -94,12 +94,18 @@
         margin: auto;
         border-radius: 24px;
       }
-      /* The board is tall: a phone on its side has no room for it */
+      /* A phone on its side has no height to spare, while the game shown is one that turns */
+      @media (orientation: landscape) and (max-height: 559px) and (pointer: coarse) {
+        html[data-turns] #root {
+          padding: 0;
+        }
+      }
+      /* The other boards are tall: a phone on its side has no room for them */
       #turn {
         display: none;
       }
       @media (orientation: landscape) and (max-height: 430px) and (pointer: coarse) {
-        #turn {
+        html:not([data-turns]) #turn {
           position: fixed;
           inset: 0;
           z-index: 99999;
@@ -113,7 +119,7 @@
             bold 22px system-ui,
             sans-serif;
         }
-        #turn::before {
+        html:not([data-turns]) #turn::before {
           content: '';
           width: 44px;
           height: 78px;

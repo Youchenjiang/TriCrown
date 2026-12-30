@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import type { GameRules } from '../games/types';
-import { useIsLow } from '../ui/gameLayout';
+import { useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { useCalmScreen } from '../ui/useCalmScreen';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
@@ -35,6 +35,8 @@ const TEXT_HEIGHT = 110;
 /** The same on a phone that lies on its side, where the buttons stand beside the picture */
 const LOW_OTHER_HEIGHT = 125;
 const LOW_EDGES = 270;
+/** And in a very low window: the margins, the edges, the title and the line below the picture */
+const VERY_LOW_OTHER_HEIGHT = 130;
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 236;
 
@@ -75,10 +77,14 @@ export const RuleCards: React.FC<RuleCardsProps> = ({
   const isCalm = useCalmScreen();
   const screen = useWindowDimensions();
   const isLow = useIsLow();
+  const isVeryLow = useIsVeryLow();
   const width = Math.min(screen.width - (isLow ? LOW_EDGES : EDGES), MAX_WIDTH);
   const larger = Math.min(screen.fontScale, MAX_READING_SCALE) - 1;
   const other = isLow ? LOW_OTHER_HEIGHT : OTHER_HEIGHT;
-  const room = (screen.height - MARGINS) * DIALOG_PART - other - TEXT_HEIGHT * larger;
+  const free = isVeryLow
+    ? screen.height - VERY_LOW_OTHER_HEIGHT
+    : (screen.height - MARGINS) * DIALOG_PART - other;
+  const room = free - TEXT_HEIGHT * larger;
   const height = Math.max(MIN_HEIGHT, Math.min(room, MAX_HEIGHT));
 
   const goTo = (next: number) => {

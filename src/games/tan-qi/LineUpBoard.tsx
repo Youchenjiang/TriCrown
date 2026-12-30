@@ -72,6 +72,7 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
   // The same while one waits for the others, so that nothing moves
   const split = splitForChoosing(width, height, isSideways);
   const { sandWidth, sandHeight, trayWidth, trayHeight, kindHeight } = split;
+  const buttonWidth = split.areButtonsStacked ? styles.wide : styles.half;
   const isWaiting = player === null;
   const layout = useMemo(() => layoutOfOwnPart(sandWidth, sandHeight), [sandWidth, sandHeight]);
   const { unit, middle, toScreen } = layout;
@@ -390,20 +391,23 @@ export const LineUpBoard: React.FC<BoardProps<State, Action>> = ({
           })}
         </View>
         <View
-          style={[styles.buttons, isSideways ? styles.lowButtons : { height: split.buttonHeight }]}
+          style={[
+            styles.buttons,
+            split.areButtonsStacked ? styles.lowButtons : { height: split.buttonHeight },
+          ]}
         >
           <Button
             label="換一組"
             onPress={offerNext}
             disabled={isWaiting}
-            style={[styles.button, isSideways && styles.wide, { minHeight: split.buttonHeight }]}
+            style={[styles.button, isSideways && buttonWidth, { minHeight: split.buttonHeight }]}
           />
           <Button
             label="開戰"
             kind="primary"
             onPress={goOn}
             disabled={isWaiting}
-            style={[styles.button, isSideways && styles.wide, { minHeight: split.buttonHeight }]}
+            style={[styles.button, isSideways && buttonWidth, { minHeight: split.buttonHeight }]}
           />
         </View>
       </View>
@@ -476,4 +480,5 @@ const styles = StyleSheet.create({
   lowButtons: { flexDirection: 'column', gap: GAP },
   beside: { position: 'absolute', right: 6, top: 0, bottom: 0, height: 'auto' },
   wide: { width: '100%' },
+  half: { flex: 1, width: 'auto', paddingHorizontal: 2 },
 });
