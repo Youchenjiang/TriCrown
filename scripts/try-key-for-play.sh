@@ -14,10 +14,7 @@ cp "$here/encrypt-key-for-play.sh" "$work/scripts/"
 cp "$here/../android-build/pepk.sha256" "$work/android-build/"
 cd "$work"
 
-<<<<<<< HEAD
-=======
 # shellcheck disable=SC2016 # signs that a shell could trip over
->>>>>>> b813713
 export ANDROID_KEYSTORE_PASSWORD='trial only "$1234'
 keytool -genkeypair -keystore own.p12 -storetype PKCS12 -storepass:env ANDROID_KEYSTORE_PASSWORD \
   -alias tricrown -keyalg RSA -keysize 4096 -validity 30 -dname CN=Trial 2> /dev/null
