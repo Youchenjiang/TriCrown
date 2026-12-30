@@ -54,7 +54,9 @@ def see(what, exact=False, tries=12):
 def picture(name):
     png = subprocess.run('adb exec-out screencap -p', shell=True, capture_output=True).stdout
     print(f'PICTURE {api}-{what}-{name}'); print(base64.b64encode(png).decode()); print('ENDPICTURE', flush=True)
-def start(): adb(f'shell monkey -p {APP} -c android.intent.category.LAUNCHER 1'); time.sleep(12)
+def start():
+    adb(f'shell monkey -p {APP} -c android.intent.category.LAUNCHER 1'); time.sleep(12)
+    if '16k' in kind and find('16 KB', False): note('Android says: not made for 16 KB pages'); tap('android:id/button1', need=False)
 def stop(): adb(f'shell am force-stop {APP}'); time.sleep(1)
 def crashes():
     log = adb('logcat -d', 90); bad = re.findall(r'.*(?:FATAL EXCEPTION|Fatal signal|ClassNotFound|NoSuchMethodError|NoSuchFieldError|NoClassDefFound|Could not (?:load|play)).*', log)
