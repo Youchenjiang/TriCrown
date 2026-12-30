@@ -15,3 +15,7 @@ sign public195.apk old195.apk
 sign "apks/$1.apk" new.apk
 sign apks/step1-arm.apk step1.apk
 ls -l ./*.apk
+# What R8 emptied or left out among the pictures and sounds
+tools=$(ls -d "$ANDROID_HOME"/build-tools/3[4-9].* | sort -V | tail -n 1)
+for f in step1 step2; do "$tools/aapt2" dump resources "apks/$f-arm.apk" > "$f.txt"; done
+python3 -I trial/pictures.py

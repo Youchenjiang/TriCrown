@@ -1,7 +1,7 @@
 import sqlite3, subprocess, sys, time, re, os, json, base64, threading, traceback
 import xml.etree.ElementTree as ET
 api, kind, what = sys.argv[1:4]; parts = sys.argv[4:]
-ABI = '--abi arm64-v8a' if what.endswith('arm') else ''
+ARM = os.environ['ARM']; ABI = f'--abi {ARM}' if what.endswith('arm') else ''
 SDK = os.environ['ANDROID_HOME']; APP = 'com.youchenjiang.tricrown'
 os.environ['PATH'] = f'{SDK}/platform-tools:' + os.environ['PATH']
 os.environ['ANDROID_AVD_HOME'] = os.path.abspath('avd'); os.makedirs('avd', exist_ok=True)
@@ -91,13 +91,15 @@ def play_some():
         if b: adb(f'shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}')
         time.sleep(6)
 
+note('processors ' + adb('shell getprop ro.product.cpu.abilist'))
+
 def sizes():
     for name, f in (('1.9.5', 'old195.apk'), ('step 1', 'step1.apk'), ('step 2', 'new.apk')):
-        note(f"{name}: {install(f, '--abi arm64-v8a')}"); start(); note(f'{name} takes {room_on_phone()}'); stop(); adb(f'uninstall {APP}')
+        note(f"{name}: {install(f, f'--abi {ARM}')}"); start(); note(f'{name} takes {room_on_phone()}'); stop(); adb(f'uninstall {APP}')
 
 def upgrade():
     for name, f in (('1.9.5', 'old195.apk'), ('1.7.3', 'old173.apk')):
-        note(f'{name}: ' + install(f, '--abi arm64-v8a')); start()
+        note(f'{name}: ' + install(f, f'--abi {ARM}')); start()
         if not see('暗棋'): picture('old-start'); stop(); adb(f'uninstall {APP}'); note(f'{name} does not start here'); continue
         tap('設定'); tap('棋子記號', exact=False, need=False); tap('快', need=False); tap('完成')
         if name == '1.9.5':
@@ -168,5 +170,5 @@ for part in [globals()[p] for p in parts]:
         try: picture(f'{part.__name__}-stopped')
         except Exception: pass
         print(adb('logcat -d -s AndroidRuntime:E ReactNativeJS:* DEBUG:F', 60)[-3000:]); stop()
-print(f'::notice title=Android {api} {kind} {what}::' + ' | '.join(notes).replace('\n', ' '))
+print(f'::notice title=Android {api} {kind} {what} {ARM if ABI else ''}::' + ' | '.join(notes).replace('\n', ' '))
 sys.exit(0 if ok else 1)

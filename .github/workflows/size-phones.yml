@@ -5,10 +5,10 @@ permissions: { contents: read, actions: read }
 concurrency: { group: size-phones, cancel-in-progress: true }
 jobs:
   phone:
-    name: Android ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.what }}
+    name: Android ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.what }} ${{ matrix.abi }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', ARM: "${{ matrix.abi || 'arm64-v8a' }}" }
     strategy:
       fail-fast: false
       matrix:
@@ -18,7 +18,8 @@ jobs:
           - { api: '33', kind: google_apis, what: step2-x86_64, parts: fresh rooms }
           - { api: '36', kind: google_apis_ps16k, what: step2-x86_64, parts: fresh rooms }
           - { api: '35', kind: google_apis, what: step2-arm, parts: sizes upgrade fresh rooms }
-          - { api: '33', kind: google_apis, what: step2-arm, parts: upgrade fresh }
+          - { api: '30', kind: google_apis, what: step2-arm, parts: upgrade fresh }
+          - { api: '30', kind: google_apis, what: step2-arm, abi: armeabi-v7a, parts: fresh }
           - { api: '35', kind: google_apis, what: step1-arm, parts: upgrade fresh rooms }
     steps:
       - uses: actions/checkout@v7
