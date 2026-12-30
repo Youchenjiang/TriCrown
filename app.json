@@ -35,6 +35,7 @@
           "name": "TriCrown"
         }
       ],
+      "./plugins/withAskedProcessors",
       [
         "expo-av",
         {
