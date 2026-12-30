@@ -3,8 +3,11 @@
  */
 
 import React, { useState } from 'react';
+import type { Action } from '../core/types';
 import type { ReplayGame } from '../store/pastGames';
-import { describeLastAction, getPlayerNames } from '../ui/labels';
+import { adviseDarkChess } from '../store/gameStore';
+import { playsHere } from '../store/seats';
+import { describeLastAction, describeSuggestion, getPlayerNames } from '../ui/labels';
 import { BoardView } from './BoardView';
 import { Playback, PlaybackProps } from './Playback';
 import { PlayerStrip } from './PlayerStrip';
@@ -16,11 +19,17 @@ export const Replay: React.FC<PlaybackProps & { game: ReplayGame }> = ({ game, .
   const [shownSideId, setShownSideId] = useState<string | null>(null);
   const playerNames = getPlayerNames(seats);
   const last = history.length;
+  /** What the master would have done in the place of somebody at this phone, after so many steps */
+  const [advice, setAdvice] = useState<{ step: number; action: Action } | null>(null);
 
   return (
     <Playback
       {...playback}
       last={last}
+      ask={{
+        isPossible: step => step < last && playsHere(seats[history[step].currentPlayerIndex]),
+        onPress: step => setAdvice({ step, action: adviseDarkChess(game, step) }),
+      }}
       renderTop={step => {
         const shown = history[step] ?? match;
         return (
@@ -33,7 +42,11 @@ export const Replay: React.FC<PlaybackProps & { game: ReplayGame }> = ({ game, .
             />
             <StatusLine
               lead={`${step}／${last} 步`}
-              text={describeLastAction(shown, playerNames)}
+              text={
+                advice?.step === step
+                  ? `大師會這樣：${describeSuggestion(shown, advice.action)}`
+                  : describeLastAction(shown, playerNames)
+              }
             />
             {shownSideId && (
               <SidePiecesDialog
@@ -48,6 +61,7 @@ export const Replay: React.FC<PlaybackProps & { game: ReplayGame }> = ({ game, .
       renderBoard={(step, area) => (
         <BoardView
           {...area}
+          advice={advice?.step === step ? advice.action : null}
           replay={{ ...game, match: history[step] ?? match, history: history.slice(0, step) }}
         />
       )}

@@ -32,6 +32,7 @@ export const TableScreen: React.FC<TableScreenProps> = ({ onHome, onPlay, onWait
         onOwnChange={setOwn}
         others={others}
         canBeEmpty
+        hasMaster
         onChange={setOther}
         onSwap={swapOthers}
         onHome={onHome}

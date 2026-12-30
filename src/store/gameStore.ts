@@ -7,9 +7,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Action, FactionColor, GameMode, Match } from '../core/types';
 import { createArrangedMatch } from '../core/BoardGenerator';
 import { GAME_MODES } from '../core/GameModes';
-import { chooseComputerAction, ComputerLevel, ComputerOptions } from '../core/ComputerPlayer';
+import { chooseComputerAction, ComputerOptions } from '../core/ComputerPlayer';
 import { executeAction } from '../core/GameEngine';
 import { validateAction, withPlainIds } from '../core/PublicView';
+import { chooseMasterAction } from '../games/dark-chess/master';
+import type { AnyLevel } from '../games/types';
 import {
   PAST_GAMES_LIMIT,
   PastGame,
@@ -26,7 +28,7 @@ import { deserializeGame, serializeGame } from './savedGame';
 import {
   Player,
   Seat,
-  LEVELS,
+  ALL_LEVELS,
   canTeamUp,
   computersIn,
   isComputer,
@@ -85,7 +87,7 @@ export const NO_GAMES: GameRecord = { wins: 0, losses: 0, draws: 0 };
 /** Records are kept apart for every mode and set of levels, and for computers that team up */
 export function recordKey(modeId: string, seats: Seat[], teamsUp = false): string {
   const computers = computersIn(seats);
-  const levels = LEVELS.filter(level => computers.includes(level)).join('+');
+  const levels = ALL_LEVELS.filter(level => computers.includes(level)).join('+');
   return `${modeId}:${levels}${teamsUp ? ':team' : ''}`;
 }
 
@@ -135,6 +137,8 @@ const pastGameKey = (id: string) => `@dark-chess:past-game:${id}`;
 const RECENT_TURNS = 12;
 /** Longest the computer may think, so slow phones stay responsive */
 const THINKING_LIMIT_MS = 400;
+/** Whoever asks while looking back waits for it, so it may take longer than in a game */
+const ADVICE_MS = 900;
 
 interface GameState {
   // Choices for the next game
@@ -279,17 +283,33 @@ export const darkChessTable = ({ match, seats, matchTeamsUp, matchCheat }: AtTab
 function think(
   match: Match,
   history: Match[],
-  level: ComputerLevel,
+  level: AnyLevel,
   options: Pick<ComputerOptions, 'targetFactionId' | 'peeks'>,
   limitMs = THINKING_LIMIT_MS
 ): Action {
   const deadline = Date.now() + limitMs;
-  return chooseComputerAction(match, level, {
+  const all: ComputerOptions = {
     recentBoards: history.slice(-RECENT_TURNS).map(m => m.board),
     ...options,
     isPastDeadline: () => Date.now() > deadline,
-  });
+  };
+  return level === 'master'
+    ? chooseMasterAction(match, all)
+    : chooseComputerAction(match, level, all);
 }
+
+/** What the master would have done after so many steps of a decided game */
+export const adviseDarkChess = (
+  { match, history, matchCheat }: Pick<ReplayGame, 'match' | 'history' | 'matchCheat'>,
+  step: number
+): Action =>
+  think(
+    history[step] ?? match,
+    history.slice(0, step),
+    'master',
+    { peeks: matchCheat?.peeks },
+    ADVICE_MS
+  );
 
 /** A game on this phone, with all that decides how it goes on and how it is kept */
 type OwnGame = Pick<
@@ -308,8 +328,7 @@ function computerAction(game: OwnGame, limitMs?: number): Action | null {
   return think(
     match,
     history,
-    // Dark chess has no master
-    level === 'master' ? 'hard' : level,
+    level,
     { targetFactionId, peeks: matchCheat?.computerPeeks },
     limitMs
   );
@@ -697,7 +716,7 @@ export const useGameStore = create<GameState>((set, get) => {
       const { match, seats, matchCheat, history } = get();
       if (!match || match.status === 'ended') return;
       if (isComputer(seats[match.currentPlayerIndex])) return;
-      set({ suggestion: think(match, history, 'hard', { peeks: matchCheat?.peeks }) });
+      set({ suggestion: think(match, history, 'master', { peeks: matchCheat?.peeks }) });
     },
 
     undo: () => {

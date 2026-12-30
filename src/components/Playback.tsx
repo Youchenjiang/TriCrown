@@ -3,7 +3,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useGameStore } from '../store/gameStore';
 import { gameStyles, sidewaysStyles, useBoardArea, useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
@@ -31,6 +31,8 @@ interface Props extends PlaybackProps {
   msOf?: (step: number) => number;
   /** For a game that can be played with the phone turned */
   turns?: boolean;
+  /** What the master would have done, for games that have one */
+  ask?: { isPossible: (step: number) => boolean; onPress: (step: number) => void };
   /** Cards and status line above the board, or beside it */
   renderTop: (step: number, isSideways: boolean) => React.ReactNode;
   renderBoard: (
@@ -47,6 +49,7 @@ export const Playback: React.FC<Props> = ({
   buttons,
   again,
   turns = false,
+  ask,
   renderTop,
   renderBoard,
 }) => {
@@ -97,6 +100,19 @@ export const Playback: React.FC<Props> = ({
           <IconButton key={button.icon} {...button} />
         ))}
         <View style={gameStyles.spacer} />
+        {ask && (
+          <View style={styles.ask}>
+            <IconButton
+              icon="bulb"
+              label="大師會怎麼做"
+              disabled={!ask.isPossible(step)}
+              onPress={() => {
+                stepTo(step);
+                ask.onPress(step);
+              }}
+            />
+          </View>
+        )}
         <IconButton icon="first" label="從頭" disabled={step === 0} onPress={() => stepTo(0)} />
         <IconButton
           icon="previous"
@@ -142,3 +158,8 @@ export const Playback: React.FC<Props> = ({
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  /** One button more than the others have; this way they all fit on a 320 dp wide phone */
+  ask: { marginHorizontal: -4 },
+});

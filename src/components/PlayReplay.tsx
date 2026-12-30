@@ -24,6 +24,8 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
   play,
   ...playback
 }) => {
+  /** Boards that turn are round, and leave a corner for the button */
+  const hasCorner = !!game.turns;
   const [shownPlayer, setShownPlayer] = useState<number | null>(null);
   /** What the master would have done in the place of somebody at this phone, after so many steps */
   const [advice, setAdvice] = useState<{ step: number; action: unknown } | null>(null);
@@ -50,6 +52,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
       {...playback}
       last={last}
       turns={game.turns}
+      ask={game.hasMaster && !hasCorner ? { isPossible: canAsk, onPress: ask } : undefined}
       msOf={step => {
         if (!game.showingOf || step === 0) return 0;
         const { before, player, action } = play.steps[step - 1];
@@ -112,7 +115,7 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
             onAction={ignore}
             onHint={ignore}
           />
-          {canAsk(step) && (
+          {hasCorner && canAsk(step) && (
             <View style={styles.ask}>
               <IconButton icon="bulb" label="大師會怎麼做" onPress={() => ask(step)} />
             </View>
