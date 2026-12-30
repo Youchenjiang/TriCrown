@@ -2,7 +2,7 @@
 name: Size trial, phones
 on: { push: { branches: [claude/smaller-apk-trial], paths: [trial/phone.py, trial/prepare.sh, trial/run-id, .github/workflows/size-phones.yml] } }
 permissions: { contents: read, actions: read }
-concurrency: { group: size-phones, cancel-in-progress: true }
+concurrency: { group: "size-phones-${{ github.sha }}" }
 jobs:
   phone:
     name: Android ${{ matrix.api }} ${{ matrix.kind }} ${{ matrix.what }} ${{ matrix.abi }}
