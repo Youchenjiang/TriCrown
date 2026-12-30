@@ -30,3 +30,10 @@ echo "KEPT $(wc -l < ../step2.names) of $(wc -l < ../step1.names) pictures and s
 echo "GONE $(comm -23 ../step1.names ../step2.names | xargs)"
 apk step2-x86_64 $intel $small
 aab play-after
+# The two checks of android-apk.yml that could now fail
+cd ..; cp out/step2-arm.apk unsigned-trial.apk
+kinds=$(unzip -Z1 unsigned-*.apk 'lib/*' | cut -d / -f 2 | sort -u | xargs)
+[ "$kinds" = 'arm64-v8a armeabi-v7a' ] && echo "KINDS $kinds"
+"$tools/aapt2" dump badging unsigned-trial.apk | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" | sort -u > asked.txt
+echo "ASKED $(wc -l < asked.txt), new: $(grep -vxFf android-build/permissions.txt asked.txt | xargs)"
+sha256sum out/*.apk
