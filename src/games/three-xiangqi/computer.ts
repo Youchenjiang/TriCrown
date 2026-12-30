@@ -45,7 +45,7 @@ const LEVELS: Record<Level, LevelSettings> = {
 };
 
 /** Worth of each kind of piece: general, guard, elephant, horse, chariot, cannon, soldier */
-const VALUES = [0, 22, 22, 90, 200, 96, 10];
+export const VALUES = [0, 22, 22, 90, 200, 96, 10];
 const MATE = 100000;
 /** How much the rivals' pieces count next to the own ones, when there are two rivals */
 const RIVAL_WEIGHT = 0.5;
@@ -62,7 +62,7 @@ const CELLS = 64;
 const MOVE = 256;
 
 /** What standing on a point adds to a piece */
-function placeWorth(kind: number, isAtHome: boolean, row: number, file: number): number {
+export function placeWorth(kind: number, isAtHome: boolean, row: number, file: number): number {
   const edge = Math.abs(file - 4);
   switch (kind) {
     case SOLDIER:

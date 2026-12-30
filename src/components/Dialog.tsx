@@ -5,7 +5,7 @@
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
-import { useIsLow } from '../ui/gameLayout';
+import { useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { IconButton } from './IconButton';
 
 interface DialogProps {
@@ -31,6 +31,7 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
 }) => {
   const isLow = useIsLow();
+  const isVeryLow = useIsVeryLow();
   return (
     <Modal
       transparent
@@ -39,9 +40,12 @@ export const Dialog: React.FC<DialogProps> = ({
       onRequestClose={onBack ?? onClose}
       statusBarTranslucent
     >
-      <View style={styles.backdrop}>
+      <View style={[styles.backdrop, isVeryLow && styles.lowBackdrop]}>
         {cover ?? (
-          <View style={[styles.card, isLow && styles.lowCard]} accessibilityViewIsModal>
+          <View
+            style={[styles.card, isLow && styles.lowCard, isVeryLow && styles.wholeCard]}
+            accessibilityViewIsModal
+          >
             <View style={[styles.main, isLow && styles.lowMain]}>
               <View style={(!!onBack || !!aside) && styles.top}>
                 {onBack && <IconButton icon="previous" label="上一頁" onPress={onBack} />}
@@ -89,6 +93,9 @@ const styles = StyleSheet.create({
   footer: { marginTop: 16, gap: 10 },
   // On a phone that lies on its side, the buttons stand beside the words
   lowCard: { flexDirection: 'row', maxWidth: 640, maxHeight: '92%', gap: 20 },
+  // Nothing of the height is given away where there is hardly any
+  lowBackdrop: { padding: 8 },
+  wholeCard: { maxHeight: '100%', paddingVertical: 12 },
   lowMain: { flex: 1 },
   lowFooter: { width: 170, marginTop: 0, justifyContent: 'center' },
 });

@@ -8,6 +8,7 @@ import { Emblem } from './Emblem';
 import { rules } from './ruleCards';
 import { chooseAction } from './computer';
 import { XiangqiAction, XiangqiState, engine } from './engine';
+import { thinkAsMaster } from './master';
 import { describeAction, describePlayer } from './words';
 
 const game: GameDefinition<XiangqiState, XiangqiAction> = {
@@ -17,7 +18,11 @@ const game: GameDefinition<XiangqiState, XiangqiAction> = {
   version: 1,
   hasSecrets: false,
   engine,
-  chooseAction,
+  hasMaster: true,
+  chooseAction: (view, player, level, options) =>
+    level === 'master'
+      ? thinkAsMaster(view, player, options).action
+      : chooseAction(view, player, level, options),
   describePlayer,
   describeAction,
   Emblem,

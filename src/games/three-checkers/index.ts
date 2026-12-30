@@ -21,6 +21,7 @@ const game: GameDefinition<State, Move> = {
   hasSecrets: false,
 
   engine,
+  hasMaster: true,
   chooseAction,
 
   describePlayer: (state, player) => ({

@@ -17,12 +17,21 @@ const SIDE_WIDTH = 116;
 const SIDE_GAP = 8;
 /** A window lower than this and wider than high: a phone that lies on its side */
 const LOW_WINDOW = 560;
+/** Lower than any phone's whole screen: a browser still shows its bars above the page */
+const VERY_LOW = 345;
 
 /** Whether the window is a phone's that was turned */
 export function useIsLow(): boolean {
   const { width, height } = useWindowDimensions();
   return width > height && height < LOW_WINDOW;
 }
+
+/** Whether everything beside the board has to be smaller, too */
+export function useIsVeryLow(): boolean {
+  const { height } = useWindowDimensions();
+  return useIsLow() && isVeryLow(height);
+}
+export const isVeryLow = (height: number): boolean => height < VERY_LOW;
 
 /** Space for the board, and the handler that measures it */
 export function useBoardArea(isSideways = false) {
@@ -87,4 +96,5 @@ export const sidewaysStyles = StyleSheet.create({
     flexDirection: 'column',
   },
   side: { width: SIDE_WIDTH, paddingVertical: 6 },
+  lowSide: { paddingVertical: 2 },
 });

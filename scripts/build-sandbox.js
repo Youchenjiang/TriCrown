@@ -40,6 +40,9 @@ function resolve(from, name) {
   return found;
 }
 
+/** What the masters learned: large, and the computers in here only go up to hard */
+const LEFT_OUT = /\/learned\.ts$/;
+
 /** One script out of a file and everything it imports; types leave no trace */
 function bundle(entry) {
   const numbers = new Map();
@@ -48,7 +51,7 @@ function bundle(entry) {
     if (numbers.has(file)) return numbers.get(file);
     const number = numbers.size;
     numbers.set(file, number);
-    const source = fs.readFileSync(file, 'utf8');
+    const source = LEFT_OUT.test(file) ? '' : fs.readFileSync(file, 'utf8');
     const { outputText } = ts.transpileModule(source, { compilerOptions: OPTIONS });
     modules[number] = outputText.replace(
       /\brequire\("([^"]+)"\)/g,

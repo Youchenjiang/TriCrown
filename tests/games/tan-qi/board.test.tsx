@@ -5,9 +5,11 @@ import game from '../../../src/games/tan-qi';
 import { ARENA, Action, State } from '../../../src/games/tan-qi/engine';
 import {
   COLUMN_EDGE,
+  GAP,
   GRIP,
   TALLEST,
   TILT,
+  TRAY_GAP,
   layoutFor,
   layoutOfOwnPart,
   splitForChoosing,
@@ -15,6 +17,7 @@ import {
 } from '../../../src/games/tan-qi/layout';
 import { Shot, Spot } from '../../../src/games/tan-qi/physics';
 import { CIRCLES, TEAMS } from '../../../src/games/tan-qi/places';
+import { UNITS } from '../../../src/games/tan-qi/units';
 
 const { Board, Emblem, engine } = game;
 const SIZE = { width: 340, height: 560 };
@@ -259,6 +262,7 @@ it.each([
   [300, 390, false],
   [600, 610, false],
   [650, 393, true],
+  [564, 269, true],
 ])('should begin to open with every piece where it was, at %s x %s', (width, height, turned) => {
   const { sandWidth, sandHeight } = splitForChoosing(width, height, turned);
   const own = layoutOfOwnPart(sandWidth, sandHeight);
@@ -277,13 +281,24 @@ describe('With the phone turned', () => {
   const LOW = { width: 650, height: 393, isSideways: true };
   const { sandWidth, sandHeight, trayHeight } = splitForChoosing(LOW.width, LOW.height, true);
 
-  it.each([320, 360, 393, 430])('should cut nobody off and leave room to pull, at %s', height => {
-    const { unit, fullPull, toScreen } = layoutFor(LOW.width, height, 3, 0);
-    // Nothing is drawn above the largest figure, not even at the far edge
-    expect(toScreen([0, -ARENA])[1] - TALLEST * unit).toBeGreaterThanOrEqual(-0.001);
-    const finger = toScreen([0, ARENA])[1] - TALLEST * GRIP * unit;
-    expect(finger + fullPull * TILT).toBeLessThanOrEqual(height + 0.001);
-    expect(fullPull).toBeGreaterThan(90);
+  it.each([269, 320, 360, 393, 430])(
+    'should cut nobody off and leave room to pull, at %s',
+    height => {
+      const { unit, fullPull, toScreen } = layoutFor(LOW.width, height, 3, 0);
+      // Nothing is drawn above the largest figure, not even at the far edge
+      expect(toScreen([0, -ARENA])[1] - TALLEST * unit).toBeGreaterThanOrEqual(-0.001);
+      const finger = toScreen([0, ARENA])[1] - TALLEST * GRIP * unit;
+      expect(finger + fullPull * TILT).toBeLessThanOrEqual(height + 0.001);
+      expect(fullPull).toBeGreaterThan(height < 320 ? 85 : 90);
+    }
+  );
+
+  it.each([260, 269, 320, 360, 393])('should leave kinds that can be pressed, at %s', height => {
+    const split = splitForChoosing(LOW.width, height, true);
+    const kinds = split.kindHeight * UNITS.length + TRAY_GAP * (UNITS.length - 1);
+    const rows = split.areButtonsStacked ? 2 : 1;
+    expect(split.kindHeight).toBeGreaterThan(35);
+    expect(COLUMN_EDGE * 2 + kinds + (split.buttonHeight + GAP) * rows).toBeCloseTo(height);
   });
 
   it('should shoot the same with the same part of a full pull', () => {

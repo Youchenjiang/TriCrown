@@ -114,6 +114,27 @@ describe('Two phones', () => {
     await until(() => second.guest.last!.online.isOver);
   });
 
+  it('should say who is a master, and let phones in that know of none', async () => {
+    const table = ['you', 'master', 'guest'];
+    const { host, guest } = await startGame({}, 'dark-chess', table);
+    expect([...host.seats].sort()).toEqual(['guest', 'master', 'you']);
+    expect([...guest.seats].sort()).toEqual(['guest', 'master', 'you']);
+    hangUp();
+
+    const { host: newer, wirePort } = await openRoom({}, 'dark-chess', table);
+    const older = new Phone({
+      CONNECT_PORT: `${wirePort}`,
+      EDIT: JSON.stringify([
+        'src/store/onlineStore.ts',
+        'const { masters } = message;',
+        'const masters = undefined as unknown;',
+      ]),
+    });
+    await older.tell({ do: 'join', typed: '1' });
+    await until(() => newer.isPlaying && older.isPlaying);
+    expect([...older.seats].sort()).toEqual(['guest', 'hard', 'you']);
+  });
+
   it('should not let another version of the app in', async () => {
     const { host, wirePort } = await openRoom();
     const guest = new Phone({
