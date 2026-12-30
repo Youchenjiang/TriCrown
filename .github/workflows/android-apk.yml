@@ -83,11 +83,13 @@ jobs:
       - name: Create the Android project from app.json
         run: npx expo prebuild --platform android --no-install && node scripts/leave-unsigned.js
 
+      # Native code goes in compressed, and Android unpacks the part for the phone when it installs.
+      # Only here, because Google Play compresses what it sends by itself.
       - name: Build the APK
         working-directory: android
         run: |
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --no-daemon \
-            --parallel --build-cache '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
+            -Pexpo.useLegacyPackaging=true --no-daemon --parallel --build-cache '-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g'
           ccache --show-stats
 
       - name: Name the file after the version
@@ -111,6 +113,15 @@ jobs:
           version=$(jq -er .version version.json)
           if ! grep -q "versionName='$version'" badging.txt; then
             echo "::error::The app inside does not say it is $version."
+            exit 1
+          fi
+
+      # Packages can bring ready-made code for others, which only makes the file larger
+      - name: Check that it is for the processors of phones only
+        run: |
+          kinds=$(unzip -Z1 unsigned-*.apk 'lib/*' | cut -d / -f 2 | sort -u | xargs)
+          if [ "$kinds" != 'arm64-v8a armeabi-v7a' ]; then
+            echo "::error::The file is for: $kinds"
             exit 1
           fi
 
