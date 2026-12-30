@@ -70,6 +70,16 @@ npx jest --findRelatedTests (改過的檔案)
 
 App 可以要求的權限列在 `permissions.txt`，一行一個。編好的檔案多要了別的，編譯就會失敗。套件自己帶進來、遊戲用不到的，寫進 `app.json` 的 `blockedPermissions` 拿掉。
 
+## 檔案大小
+
+套件會帶很多遊戲用不到的東西進來，所以打包時有三件事讓檔案變小：
+
+- **只放手機用的程式庫**：`plugins/withAskedProcessors.js`。Expo 51 不會自己拿掉套件帶來的 x86 版，多了別種處理器時編譯會失敗。
+- **程式庫壓縮後才放進去**：`android-apk.yml` 裡的 `expo.useLegacyPackaging`。安裝時手機會自己解開要用的那一份。Google Play 會自己壓縮，所以只有 APK 這樣做。
+- **拿掉用不到的程式和資料**：`plugins/withLessPackaged.js`。
+
+第三項靠工具（R8）判斷哪些程式沒人用。只用名字去找的程式，它可能看不出來而拿掉，而且只有打包好的檔案才會出錯，測試和開發時都看不到。所以加套件或換套件版本之後，要用打包好的檔案，在最舊（Android 6）和最新的 Android 上試過開啟、六種棋、聲音、存檔、更新和連線。缺了什麼，就把它寫進 `withLessPackaged.js` 的 `KEEP`。
+
 ## 注意
 
 - 安裝檔放在 GitHub 的 Actions 頁面，保留 30 天。專案是公開的，登入 GitHub 的人都能下載。
