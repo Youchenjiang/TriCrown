@@ -292,23 +292,24 @@ describe('Looking back', () => {
 });
 
 describe('The master', () => {
-  it('should only sit at tables that have one', async () => {
-    await openTable('彈棋', ['normal', 'normal']);
+  it.each([
+    ['象棋', 'three-xiangqi'],
+    ['軍棋', 'three-luzhanqi'],
+    ['跳棋', 'three-checkers'],
+    ['黑白棋', 'three-reversi'],
+    ['彈棋', 'tan-qi'],
+  ])('should have a seat at %s', async (name, id) => {
+    await openTable(name, ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
     fireEvent.press(screen.getByText('大師'));
     expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
-    expect(useBoardGames.getState().others['tan-qi']).toEqual(['master', 'normal']);
-    screen.unmount();
+    expect(useBoardGames.getState().others[id]).toEqual(['master', 'normal']);
+  });
 
-    await openTable('軍棋', ['normal', 'normal']);
+  it('should not sit at a table without one', async () => {
+    await openTable('猜數', ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
     expect(screen.queryByText('大師')).toBeNull();
-    screen.unmount();
-
-    await openTable('軍棋', ['normal', 'normal']);
-    fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
-    fireEvent.press(screen.getByText('大師'));
-    expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
   });
 
   it('should have what it is like on its card, and nobody else', () => {
