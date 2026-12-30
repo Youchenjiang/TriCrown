@@ -15,6 +15,7 @@ const game: GameDefinition<ReversiState, ReversiAction> = {
   version: 1,
   hasSecrets: false,
   engine,
+  hasMaster: true,
   chooseAction,
   describePlayer: (state, player) => ({
     color: SIDE_COLORS[player],

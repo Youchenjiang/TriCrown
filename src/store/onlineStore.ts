@@ -40,8 +40,10 @@ interface ToGuest {
   turn: number;
   /** For each player: the seat of their phone in the room, 0 for everybody on the host's */
   phones: number[];
-  /** You, guests and computers, as that phone sees them */
+  /** You, guests and computers, as that phone sees them. A master is called hard in here. */
   players: Player[];
+  /** Which players are masters; phones with an older app do not know them in every game */
+  masters?: number[];
   /** What `RoomGame.toText` made of the game */
   text: string;
   /** From the first position on, instead of only the last action */
@@ -225,7 +227,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           game,
           turn,
           phones,
-          players,
+          players: players.map(seat => (seat === 'master' ? 'hard' : seat)),
+          masters: players.flatMap((seat, i) => (seat === 'master' ? [i] : [])),
           text,
           isWhole,
           score: scoreNow(),
@@ -385,7 +388,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const receive = (data: unknown) => {
         const message = (data ?? {}) as Partial<ToGuest>;
         const { text, turn, isWhole = false } = message;
-        const players = readPlayers(message.players, null);
+        const { masters } = message;
+        const isMaster = (player: number) => Array.isArray(masters) && masters.includes(player);
+        const players = readPlayers(message.players, null)?.map((seat, player) =>
+          seat === 'hard' && isMaster(player) ? 'master' : seat
+        );
         const isReadable =
           roomGame && players && typeof text === 'string' && typeof message.game === 'number';
         if (!isReadable || typeof turn !== 'number' || !Array.isArray(message.phones)) return;

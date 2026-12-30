@@ -121,7 +121,7 @@ export const Board: React.FC<BoardProps<ReversiState, ReversiAction>> = ({
                 />
               )}
               {isOpen && <View testID={`open-${cell}`} style={[styles.dot, dot(0.36)]} />}
-              {isOpen && suggestion?.cell === cell && (
+              {suggestion?.cell === cell && (
                 <View testID={`suggested-${cell}`} style={[styles.suggested, dot(0.9)]} />
               )}
             </Pressable>

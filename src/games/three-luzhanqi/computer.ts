@@ -106,7 +106,7 @@ let round = 0;
  * Tell `visit` about every piece of another side that could go to `node` in one move, if its kind
  * allows it. The ways that only sappers can go are looked at when asked for.
  */
-function eachVisitor(
+export function eachVisitor(
   { board, out }: Pick<ArmyState, 'board' | 'out'>,
   node: number,
   me: number,
@@ -322,7 +322,7 @@ function wayToRivals(view: ArmyState, side: number, chances: Chances): number[] 
   return distancesTo(goals, view, side, chances);
 }
 
-function countWins({ clashes, armies }: ArmyState): number[] {
+export function countWins({ clashes, armies }: ArmyState): number[] {
   const wins = Array.from({ length: armies.length * ARMY_SIZE }, () => 0);
   for (const [attacker, defender, outcome] of clashes) {
     if (outcome === 'attacker') wins[attacker]++;

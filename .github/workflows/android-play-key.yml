@@ -1,0 +1,66 @@
+# Encrypts the owner's signing key so that only Google can open it, for Play App Signing.
+#
+# Starts only when android-build/play-encryption-key.pem changes: the public key that the Play
+# Console gives on the page for changing the signing key. Google's tool (PEPK) is tried first with
+# keys made on the spot. Only then does the last job ask the owner of the repository to approve.
+# Nothing is sent to Google: the owner uploads the file. See android-build/SIGNING.md.
+name: Key for Google Play
+
+on:
+  push:
+    branches:
+      - claude/google-play
+    paths:
+      - android-build/play-encryption-key.pem
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play-key
+  cancel-in-progress: true
+
+env:
+  TOOL: https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+
+jobs:
+  try:
+    name: Try it with a throwaway key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: curl -fsS -o pepk.jar "$TOOL"
+      - run: scripts/try-key-for-play.sh pepk.jar
+
+  encrypt:
+    name: Encrypt after the owner approved
+    needs: try
+    runs-on: ubuntu-24.04
+    environment: android-signing
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: curl -fsS -o pepk.jar "$TOOL"
+
+      - name: Encrypt the owner's key for Google
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: scripts/encrypt-key-for-play.sh pepk.jar android-build/play-encryption-key.pem encrypted-key-for-google.zip
+
+      # Anybody can download from a public repository, so it stays for a day at most
+      - uses: actions/upload-artifact@v7
+        with:
+          path: encrypted-key-for-google.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 1

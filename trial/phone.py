@@ -139,10 +139,13 @@ def shots():
         for at in range(seconds[0]):
             time.sleep(seconds[1]); picture(f'shot-{name}-{level}-{at}')
         stop(); start()
-    for name, seconds, level in (('彈棋', (6, 4), '大師'),):
+    for name, seconds, level in tuple((n, (4, 8), '大師') for n in ('暗棋', '象棋', '跳棋', '黑白棋', '彈棋')):
         try: watch(name, seconds, level)
         except Exception as e:
             note(f'{name} {level}: {e}'); picture(f'shot-{name}-{level}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
+    tap('軍棋'); tap('新的一局', tries=2, need=False); b = [w[3] for w in words() if w[0] == '普通' or w[1].endswith('普通')]
+    if b: adb(f'shell input tap {(b[0][0]+b[0][2])//2} {(b[0][1]+b[0][3])//2}'); time.sleep(2); tap('大師', exact=False, need=False)
+    picture('shot-軍棋-大師-seats'); tap('開始', need=False); tap('開始玩', tries=4, need=False); tap('開戰', need=False); time.sleep(12); picture('shot-軍棋-大師'); stop(); start()
     note(f'crashes {crashes()}')
     stop(); start(); picture('shot-home'); stop()
 

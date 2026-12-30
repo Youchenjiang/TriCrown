@@ -58,6 +58,8 @@ const TRIES = 50;
 const KEPT = 0.6;
 /** How much it believes that it can go on as planned */
 const PLAN = 0.9;
+/** It gives in to its liking for weight only so far: it can't tell as well what that costs it */
+const HEFT = 0.2;
 
 type Options = Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>;
 
@@ -111,7 +113,8 @@ export function thinkAhead(
   } = isLate(state) ? FEW : MANY;
   const own = isLate(state) ? null : personality;
   const worthOf = (after: State) =>
-    judge(state, player, after.spots, style) + (own ? likingOf(own, state, after, player) : 0);
+    judge(state, player, after.spots, style) +
+    (own ? likingOf(own, state, after, player, HEFT) : 0);
 
   /** What a position is worth once everybody had their turn */
   const thinkOn = (after: State): number => {

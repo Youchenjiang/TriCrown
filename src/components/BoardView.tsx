@@ -27,6 +27,8 @@ interface BoardViewProps {
   height: number;
   /** Show this position instead of the game being played; nothing can be played on it */
   replay?: ReplayGame;
+  /** What the master would have done there, to mark on the board */
+  advice?: Action | null;
   /** Told which piece is picked up, or null */
   onSelect?: (piece: Piece | null) => void;
   /** Told when someone tries to move a piece that is not theirs */
@@ -41,6 +43,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
   width,
   height,
   replay,
+  advice = null,
   onSelect,
   onNotOwn,
   locked = false,
@@ -48,7 +51,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
 }) => {
   const { flipPiece, movePiece, capturePiece, ...game } = useGameStore();
   const { match, history, seats, matchCheat } = replay ?? game;
-  const suggestion = replay ? null : game.suggestion;
+  const suggestion = replay ? advice : game.suggestion;
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   // A selection never outlives the turn it was made in

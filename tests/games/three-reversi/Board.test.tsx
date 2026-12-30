@@ -73,6 +73,10 @@ describe('three-colour Reversi board', () => {
   it('should show the suggestion', () => {
     render(board({ suggestion: first }));
     expect(screen.getByTestId(`suggested-${first.cell}`)).toBeTruthy();
+    // Also while looking back, when nobody may place anything
+    screen.rerender(board({ suggestion: first, player: null }));
+    expect(screen.queryByTestId(/^open-/)).toBeNull();
+    expect(screen.getByTestId(`suggested-${first.cell}`)).toBeTruthy();
   });
 
   it('should say who was passed over, and who comes back from nothing', () => {
