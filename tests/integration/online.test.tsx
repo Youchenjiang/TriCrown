@@ -148,15 +148,15 @@ describe('Opening a room', () => {
     await see('還沒來');
     expect(screen.getByLabelText('房號 1')).toBeTruthy();
     expect(screen.getByText('192.168.43.1')).toBeTruthy();
-    expect(screen.queryByText('連這支熱點的手機')).toBeNull();
+    expect(screen.queryByText('連熱點的手機')).toBeNull();
   });
 
   it('should say which number is for whom when it is on a Wi-Fi as well', async () => {
     connected('wlan0 127.0.0.1 joined\nap0 192.168.210.77 shared\n');
     await openRoom();
     await see('還沒來');
-    expect(screen.getByLabelText('連同一個 Wi-Fi 的手機：房號 1')).toBeTruthy();
-    expect(screen.getByLabelText('連這支熱點的手機：房號 77')).toBeTruthy();
+    expect(screen.getByLabelText('連 Wi-Fi 的手機：房號 1')).toBeTruthy();
+    expect(screen.getByLabelText('連熱點的手機：房號 77')).toBeTruthy();
   });
 
   it('should show one number when it is the same for everybody', async () => {

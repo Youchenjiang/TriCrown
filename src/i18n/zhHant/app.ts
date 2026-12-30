@@ -225,8 +225,8 @@ export const room = {
   searching: '正在找房間…',
   sameWifi: '手機都連同一個 Wi-Fi 或熱點',
   /** Whom each number is for, on a phone that shares a hotspot while it is on a Wi-Fi itself */
-  forWifi: '連同一個 Wi-Fi 的手機',
-  forHotspot: '連這支熱點的手機',
+  forWifi: '連 Wi-Fi 的手機',
+  forHotspot: '連熱點的手機',
   seats: { open: '還沒來', here: '到了', away: '斷線了' },
   left: (name: string) => `${name}離開了`,
   notBack: (name: string) => `${name}還沒回來`,
