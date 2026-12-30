@@ -97,7 +97,8 @@ function chooseTeam(level: AnyLevel, playerCount: number, random: () => number):
   if (level === 'easy') return anyTeam(random);
   const one = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
   if (level === 'normal') return one(TEAMS).map(([circle, kind]) => [circle, kind]);
-  const team = one(one(PERSONALITIES).teams[playerCount]);
+  const { teams, masterTeams } = one(PERSONALITIES);
+  const team = one((level === 'master' && masterTeams?.[playerCount]) || teams[playerCount]);
   return random() < 0.5 ? mirror(team) : team.map(([circle, kind]) => [circle, kind]);
 }
 

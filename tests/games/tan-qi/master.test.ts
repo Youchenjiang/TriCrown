@@ -65,10 +65,10 @@ describe('What the master foresees', () => {
 
 describe('Personalities', () => {
   it('should bring teams that are allowed, their favourite first', () => {
-    PERSONALITIES.forEach(({ favourite, teams }) =>
+    PERSONALITIES.forEach(({ favourite, teams, masterTeams }) =>
       [2, 3].forEach(playerCount => {
         expect(teams[playerCount].length).toBeGreaterThan(3);
-        teams[playerCount].forEach(team => {
+        [...teams[playerCount], ...(masterTeams?.[playerCount] ?? [])].forEach(team => {
           expect(isTeam(team)).toBe(true);
           expect(isTeam(mirror(team))).toBe(true);
           expect(team[0][1]).toBe(favourite);
@@ -120,5 +120,22 @@ describe('Personalities', () => {
       last: { piece, dx: 0, dy: -100, radius: 1000, isFenced: false, spots: before.spots },
     });
     expect(gain(distant, by(3))).toBeGreaterThan(gain(distant, by(1)));
+    expect(gain(steady, by(2))).toBeGreaterThan(gain(steady, by(1)));
+    expect(gain(bold, by(2))).toBe(gain(bold, by(1)));
+  });
+
+  it('should have a 象 stand in the way when it likes weight', () => {
+    const steady = PERSONALITIES.find(({ id }) => id === 'steady')!;
+    const edge = position({ 1: [0, 300], 2: [0, 700], 5: [0, -900] }, 0);
+    const middle = position({ 1: [0, 300], 2: [0, 100], 5: [0, -900] }, 0);
+    const gain = likingOf(steady, edge, middle, 0) - likingOf(steady, edge, edge, 0);
+    expect(gain).toBeGreaterThan(0);
+    // Only that one: where the others stand is all the same to it
+    const other = position({ 1: [0, 100], 2: [0, 700], 5: [0, -900] }, 0);
+    expect(likingOf(steady, edge, other, 0)).toBe(likingOf(steady, edge, edge, 0));
+    // The hard computer gives in to it less
+    const part = likingOf(steady, edge, middle, 0, 0.2) - likingOf(steady, edge, edge, 0, 0.2);
+    expect(part).toBeGreaterThan(0);
+    expect(part).toBeLessThan(gain);
   });
 });
