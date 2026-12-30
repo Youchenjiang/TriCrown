@@ -3,7 +3,7 @@
  *
  * - Java code that nothing calls, and the pictures and texts that only such code shows (R8).
  * - Tables of Bouncy Castle and Commons Codec for encryption and for names that sound alike.
- * - Decoders for GIF and WebP, because every picture of the game is a PNG or comes with React Native.
+ * - Decoders for GIF and WebP, because every picture of the game is a PNG or a JPEG.
  *
  * A package that is only reached by name can lose something it needs, and that shows in a release
  * alone. So try the finished install file after adding or raising a package. What R8 has to keep
