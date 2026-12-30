@@ -12,7 +12,7 @@ import { EMPTY, ReversiState, countStones, findPlacements, getGrid } from './eng
 import { LEARNED } from './learned';
 
 /** Looks at what may come before it answers; phones run out of time first */
-const LOOKS = { 2: 1200, 3: 400 };
+const LOOKS = { 2: 1200, 3: 1500 };
 /** With this many cells left for two it sees the game through to the end, best guesses first */
 const ENDING = 10;
 const LOOKS_BEFORE_ENDING = 30;

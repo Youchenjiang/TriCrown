@@ -12,7 +12,7 @@ import { LEARNED } from './learned';
 import type { Side, Star } from './star';
 
 /** Looks at what may come before it answers; phones run out of time first */
-const LOOKS = 800;
+const LOOKS = 1500;
 /** Only the moves that bring the most by themselves are looked at, and only the best looked into */
 const MOVES = 16;
 const WAYS = 12;
