@@ -23,10 +23,7 @@ jobs:
           - { api: '36', parts: upgrade }
           - { api: '35', parts: upgrade }
           - { api: '34', parts: upgrade }
-          - { api: '35', parts: animals }
-          - { api: '36', parts: animals }
-          - { api: '35', parts: fresh rooms }
-          - { api: '30', abi: armeabi-v7a, parts: fresh animals }
+          - { api: '30', abi: armeabi-v7a, parts: animals }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages

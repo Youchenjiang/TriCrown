@@ -117,7 +117,7 @@ def upgrade():
         tap('歷史對局'); time.sleep(2); picture('after-update-past'); stop(); start()
         tap('繼續暗棋', exact=False); time.sleep(3); tap('開始玩', tries=2, need=False); picture('after-update-game'); note(f'game goes on: {len(pieces())} cells')
         tap('選單'); tap('彈棋'); tap('繼續'); time.sleep(6); picture('after-update-flick'); note('the old 彈棋 goes on: ' + ' '.join(d for t, d, r, b in words() if '剩' in d))
-        tap('選單'); sit('大師'); tap('新的一局', tries=2, need=False); tap('開始玩', tries=2, need=False); tap('開戰', need=False); time.sleep(8); note('new animals: ' + who()); picture('after-update-animals')
+        tap('選單'); sit('大師'); tap('新的一局', tries=2, need=False); tap('重新開始', tries=3, need=False); tap('開始玩', tries=2, need=False); tap('開戰', need=False); time.sleep(8); note('new animals: ' + who()); picture('after-update-animals')
         tap('選單'); tap('設定'); picture('after-update-settings'); stop(); now = saved()
         note(f'entries lost after playing on: {sorted(set(had) - set(now))} crashes {crashes()}'); adb(f'uninstall {APP}')
 
