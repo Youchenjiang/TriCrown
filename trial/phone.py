@@ -163,6 +163,17 @@ def sound():
     flinger = adb('shell dumpsys media.metrics', 60); print('METRICS', len(re.findall(APP, flinger)))
     print(adb('logcat -d | grep -iE "expo-av|exoplayer|MediaCodec|AudioTrack|ReactNativeJS" | tail -40', 60)); note(f'crashes {crashes()}'); stop(); rooms()
 
+NAMES = ('老虎', '狐狸', '鱷魚', '烏龜', '虎王', '狐仙', '鱷霸', '龜爺')
+def who():
+    """The animals on the screen"""
+    return sorted({n for t, d, r, b in words() for n in NAMES if n in t or n in d})
+def animals():
+    """彈棋: strong computers are animals, the same ones for as long as somebody stays at the table"""
+    start(); tap('彈棋'); tap('左邊：', exact=False); tap('大師', exact=False); tap('右邊：', exact=False); tap('困難', exact=False)
+    seats = who(); picture('animals-seats'); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); first = who(); picture('animals-teams')
+    tap('開戰'); time.sleep(12); picture('animals-play'); stop(); start(); tap('繼續彈棋', exact=False); time.sleep(4); again = who(); picture('animals-after-restart')
+    note(f'animals: {seats} at the table, in the game {first}, after a restart {again}'); note(f'animals stay: {len(seats) == 2 and seats == first == again}'); note(f'crashes {crashes()}'); stop()
+
 def shots():
     """The screens for the store page, of the app itself, with a tidy status bar"""
     note('for the store: ' + install('new.apk'))
@@ -177,7 +188,7 @@ def shots():
         for at in range(seconds[0]):
             time.sleep(seconds[1]); picture(f'shot-{name}-{level}-{at}')
         stop(); start()
-    for name, seconds, level in tuple((n, (4, 8), '大師') for n in ('暗棋', '象棋', '跳棋', '黑白棋', '彈棋')):
+    for name, seconds, level in (('彈棋', (9, 5), '普通'), ('彈棋', (3, 8), '大師')):
         try: watch(name, seconds, level)
         except Exception as e:
             note(f'{name} {level}: {e}'); picture(f'shot-{name}-{level}-stopped'); print([w[:3] for w in words() if any(w[:3])]); stop(); start()
@@ -188,7 +199,7 @@ def shots():
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in (sound,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms, hotspot)):
+for part in {'sound': (sound,), 'shots': (shots,)}[only[0]] if only else ((fresh, animals) if int(api) < 28 else (fresh, animals, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, animals, rooms, hotspot)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
