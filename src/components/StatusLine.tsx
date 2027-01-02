@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import { useIsVeryLow } from '../ui/gameLayout';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 
@@ -48,7 +49,7 @@ export const StatusLine: React.FC<StatusLineProps> = ({
             {lead}
           </Text>
         )}
-        {lead && text ? `　${text}` : text}
+        {lead && text ? t.marks.gap + text : text}
       </Text>
     </View>
   );

@@ -7,7 +7,7 @@ import net from 'net';
 import { networkInterfaces } from 'os';
 import { Network, createNetwork } from '../../net/network';
 import { JoinedRoom, RoomEnd, SeatState, joinRoom } from '../../net/room';
-import { toAddress } from '../../net/roomNumber';
+import { toAddresses } from '../../net/roomNumber';
 import type { OpenEvent, OpenTurn } from '../format';
 import { rulesOf } from '../guide';
 import type { OpenGame } from '../openGame';
@@ -43,7 +43,7 @@ const PROBLEMS: Record<RoomEnd, string> = {
   closed: '手機把房間關了',
 };
 
-const nodeNetwork = createNetwork(net, async () => null);
+const nodeNetwork = createNetwork(net, async () => []);
 
 const HOME = /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./;
 
@@ -83,14 +83,11 @@ export class RoomSeat implements Seat {
 
   /** `typed` is the room number that the phone shows, or a whole address */
   static async join(typed: string, options: Options = {}): Promise<RoomSeat> {
-    const own = listOwnAddresses();
-    const addresses = (own.length > 0 ? own : [null])
-      .map(address => toAddress(typed, address))
-      .filter((address): address is string => address !== null);
+    const addresses = toAddresses(typed, listOwnAddresses());
     if (addresses.length === 0) throw new Foul('看不懂房號，請輸入手機上的數字，或完整位址');
 
     let problem: RoomEnd = 'not-found';
-    for (const address of new Set(addresses)) {
+    for (const address of addresses) {
       for (const dialect of DIALECTS) {
         const seat = new RoomSeat(dialect, options.patienceMs ?? PATIENCE_MS);
         const network = speaking(options.network ?? nodeNetwork, dialect.version);

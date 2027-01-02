@@ -22,6 +22,7 @@ import { useScores } from '../../src/store/scoreStore';
 import { createRandom } from '../games/checkGame';
 import { OwnComputerScreen } from '../../src/screens/OwnComputerScreen.web';
 import { OwnComputer, useOwnComputer } from '../../src/store/ownComputer';
+import { fetchLater } from '../../src/games/learning';
 import { findTable } from '../../src/web/ownComputer/tables';
 import { GAMES } from '../../src/ui/games';
 
@@ -230,6 +231,49 @@ it('should make every one of them by itself', async () => {
   expect(screen.queryByText('自訂的')).toBeNull();
   begin();
   expect(latest().request.sitters).toEqual(['easy', 'easy', 'easy']);
+});
+
+describe('With a master at the table', () => {
+  const kept = {
+    gameId: 'three-reversi',
+    players: 2,
+    sitters: ['master', 'normal', 'normal'],
+  };
+
+  it('should still be there the next time, and need nothing on a phone', async () => {
+    await open(kept);
+    expect(screen.getByLabelText('座位1').props.value).toBe('master');
+    begin();
+    expect(latest().request).toMatchObject({ sitters: ['master', 'normal'] });
+    expect(latest().request).not.toHaveProperty('learned');
+  });
+
+  it('should wait for what it learned and hand that over, or say that there is no connection', async () => {
+    let answer: (all: object | null) => void = () => {};
+    fetchLater(
+      'three-reversi',
+      () =>
+        new Promise((resolve, reject) => {
+          answer = all => (all ? resolve(all) : reject(new Error('no connection')));
+        }),
+      () => {}
+    );
+    await open(kept);
+    begin();
+    expect(mockSeries).toHaveLength(0);
+    await act(async () => answer(null));
+    expect(mockSeries).toHaveLength(0);
+    expect(screen.getByRole('alert')).toBeTruthy();
+
+    // Stopped before it came: nothing begins behind anybody's back
+    begin();
+    fireEvent.press(screen.getByText('停止'));
+    await act(async () => answer({ LEARNED: 1 }));
+    expect(mockSeries).toHaveLength(0);
+
+    begin();
+    expect(latest().request.learned).toEqual({ gameId: 'three-reversi', all: { LEARNED: 1 } });
+  });
 });
 
 it('should not start without a program, and say when the sandbox did not open', async () => {

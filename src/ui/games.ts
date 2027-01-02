@@ -3,6 +3,7 @@
  */
 
 import type { ComponentType } from 'react';
+import { t } from '../i18n';
 import { BOARD_GAMES, DARK_CHESS } from '../games';
 import { DarkChessEmblem } from '../components/DarkChessEmblem';
 
@@ -15,6 +16,12 @@ export interface HomeGame {
 export { DARK_CHESS };
 
 export const GAMES: HomeGame[] = [
-  { id: DARK_CHESS, name: '暗棋', Emblem: DarkChessEmblem },
+  {
+    id: DARK_CHESS,
+    get name() {
+      return t.games.darkChess;
+    },
+    Emblem: DarkChessEmblem,
+  },
   ...BOARD_GAMES,
 ];

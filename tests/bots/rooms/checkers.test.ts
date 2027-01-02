@@ -15,7 +15,7 @@ describe('three-checkers in a room', () => {
     const host = new Phone({ LISTEN_PORT: `${port}`, SEED: '1' });
     await host.tell({ do: 'open', gameId: 'three-checkers', table: ['you', 'guest'], variant });
     await until(() => host.last?.online.stage === 'waiting');
-    const network = createNetwork(net, async () => null);
+    const network = createNetwork(net, async () => []);
     const seat = await RoomSeat.join('127.0.0.1', { network, port, patienceMs: 500 });
     await until(() => host.isPlaying);
     await host.tell({ do: 'playOn', isOn: true });

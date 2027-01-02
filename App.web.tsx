@@ -7,11 +7,13 @@
 import '@expo/metro-runtime';
 import { installBackButton } from './src/web/backButton';
 import { installKeyboard } from './src/web/keyboard';
+import { installPageLanguage } from './src/web/pageLanguage';
 // With its ending, or it would mean this file
 // @ts-expect-error TypeScript only allows the ending with a setting the app does not need
 import App from './App.tsx';
 
 installBackButton();
 installKeyboard();
+installPageLanguage();
 
 export default App;

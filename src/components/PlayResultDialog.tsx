@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import type { AnyGame } from '../games';
 import type { Player } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
@@ -60,8 +61,8 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
       footer={
         <>
           {onRematch && <AgainButton onPress={onRematch} isWaiting={isWaiting} />}
-          <Button label="回顧" onPress={onViewBoard} />
-          <Button label="選單" onPress={onHome} />
+          <Button label={t.result.review} onPress={onViewBoard} />
+          <Button label={t.common.menu} onPress={onHome} />
         </>
       }
     >
@@ -76,7 +77,7 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
             color,
             name,
             seat: seats[player],
-            text: game.engine.isOut(state, player) ? '出局' : text,
+            text: game.engine.isOut(state, player) ? t.play.out : text,
           };
         })}
         tallies={tallies}

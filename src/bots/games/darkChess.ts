@@ -3,14 +3,16 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../../i18n';
 import { createInitialMatch } from '../../core/BoardGenerator';
 import { chooseComputerAction } from '../../core/ComputerPlayer';
 import { executeAction, getLegalMoves } from '../../core/GameEngine';
 import { GAME_MODES } from '../../core/GameModes';
 import { getPieceGlyph } from '../../core/glyphs';
-import type { Action, EndReason, GameMode, Match, Piece } from '../../core/types';
+import { chooseMasterAction } from '../../games/dark-chess/master';
+import type { Action, GameMode, Match, Piece } from '../../core/types';
 import type { OpenPiece } from '../format';
-import { COLOR_NAMES, OpenGame, drawGrid, gridMap } from '../openGame';
+import { nameColor, OpenGame, drawGrid, gridMap } from '../openGame';
 
 /** A match without its mode, which holds functions and could not be sent anywhere */
 export type DarkState = Omit<Match, 'mode'>;
@@ -59,42 +61,11 @@ export function fromPublic(match: Match): DarkState {
   });
 }
 
-const REASONS: Record<EndReason, string> = {
-  'capture-all': '吃光對手',
-  elimination: '另外兩方都出局',
-  stalemate: '對手沒棋可走',
-  'most-captures': '太久沒吃子，吃最多的贏',
-  draw: '太久沒吃子',
-};
+const words = () => t.programs.darkChess;
+/** What a piece goes by in a sentence */
+const nameOfPiece = (piece: Piece) => t.pieces[getPieceGlyph(piece)];
 
 const HIDDEN: OpenPiece = { owner: null, color: null, kind: '?' };
-
-const THREE_RULES = [
-  '三方各有顏色，棋一開始全部蓋著。還沒有顏色的人翻到沒人拿的顏色，那個顏色就是他的；翻到別人的，下輪再翻。',
-  '已經有顏色的人翻到沒人拿的顏色，那個顏色還是沒人拿。只剩一人沒顏色時，剩下的顏色就是他的。',
-  '輪到你時做一件事：翻一顆蓋著的棋、走一步、或吃一顆翻開的敵棋。蓋著的棋不能走也不能被吃。',
-  '走得到就能吃，不分大小。',
-  '帥將俥車（King、Rook）直線走，不限距離，不能越過棋子。',
-  '炮包（Cannon）直線走，不限距離；吃子時中間要剛好隔一顆棋（蓋著的也算）。',
-  '傌馬（Horse）走日字，相象（Minister）斜走兩格，都不會被擋。',
-  '仕士（Guard）斜走一格。兵卒（Pawn）前後左右走一格。',
-  '綠 12 顆：帥、將、兵 5、卒 5。紅 10 顆：仕相俥傌炮各 2。黑 10 顆：士象車馬包各 2。',
-  '棋被吃光、或輪到時沒有任何事能做，就出局；留在場上的棋還是可以被吃。最後留下的贏。',
-  '連續 60 步沒人吃子就結束（翻棋和走棋都算一步）：還在場上的人裡，吃最多的贏，一樣多和棋。countdown 是還剩幾步。',
-];
-/** Phones with the app of before this rule play without it */
-export const QUIET_RULE = '連續 60 步沒人吃子就和棋（翻棋和走棋都算一步）。countdown 是還剩幾步。';
-const TWO_RULES = [
-  '紅黑兩方，棋一開始全部蓋著。第一個翻到的顏色就是翻的人的。',
-  '輪到你時做一件事：翻一顆蓋著的棋、走一步、或吃一顆翻開的敵棋。蓋著的棋不能走也不能被吃。',
-  '每顆棋都是前後左右走一格。',
-  '大吃小，一樣大也能吃：帥將 King > 仕士 Guard > 相象 Minister > 俥車 Rook > 傌馬 Horse > 炮包 Cannon > 兵卒 Pawn。',
-  '例外：兵卒能吃帥將，帥將不能吃兵卒。',
-  '炮包吃子不看大小，但要在同一直線上，中間剛好隔一顆棋（蓋著的也算）。',
-  '每方 16 顆：帥 1、仕相俥傌炮各 2、兵 5。',
-  '吃光對手，或對手沒棋可走就贏。',
-  QUIET_RULE,
-];
 
 export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<DarkState, Action> {
   const { cols, rows } = mode.gridDimensions;
@@ -118,22 +89,29 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
         }
       : HIDDEN;
   const write = (state: DarkState, piece: Piece) =>
-    COLOR_NAMES[colorOf(state, piece.factionId)] + getPieceGlyph(piece);
+    nameColor(colorOf(state, piece.factionId)) + nameOfPiece(piece);
 
   const describe = (view: DarkState, action: Action) => {
     if (action.type === 'flip') {
-      return { text: `翻 ${nameOf(action.pieceIndex)}`, flip: action.pieceIndex };
+      return { text: words().flips(nameOf(action.pieceIndex)), flip: action.pieceIndex };
     }
     const { fromIndex: from, toIndex: to } = action;
-    const text = `${write(view, view.board[from]!)} ${nameOf(from)} 到 ${nameOf(to)}`;
+    const text = t.programs.goes(write(view, view.board[from]!), nameOf(from), nameOf(to));
     const target = view.board[to];
     if (!target) return { text, from, to };
-    return { text: `${text}，吃${write(view, target)}`, from, to, takes: show(view, target) };
+    return {
+      text: t.programs.takes(text, write(view, target)),
+      from,
+      to,
+      takes: show(view, target),
+    };
   };
 
   return {
     id: mode.id,
-    name: mode.name,
+    get name() {
+      return mode.name;
+    },
     stateVersion: 1,
     playerCounts: [mode.playerCount],
     canLookAhead: true,
@@ -176,7 +154,7 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
       state.status === 'ended'
         ? {
             winner: state.winner === null ? null : ownerOf(state, state.winner),
-            reason: REASONS[state.endReason!],
+            reason: words().endReasons[state.endReason!],
           }
         : null,
 
@@ -201,13 +179,17 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
       };
     },
 
-    chooseAction: (view, _player, level, { random, isPastDeadline, recent, style }) =>
-      chooseComputerAction(toMatch(view), level, {
+    chooseAction: (view, _player, level, { random, isPastDeadline, recent, style }) => {
+      const options = {
         random,
         isPastDeadline,
         style,
         recentBoards: (recent as DarkState[]).map(({ board }) => board),
-      }),
+      };
+      return level === 'master'
+        ? chooseMasterAction(toMatch(view), options)
+        : chooseComputerAction(toMatch(view), level, options);
+    },
 
     map: () => map,
 
@@ -246,7 +228,7 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
       if (action.type !== 'flip') return event;
       return {
         ...event,
-        text: `${event.text}，是${write(after, piece)}`,
+        text: words().turnedOut(event.text, write(after, piece)),
         shown: show(after, piece),
       };
     },
@@ -258,17 +240,11 @@ export function createDarkChess(mode: GameMode, mostSteps: number): OpenGame<Dar
         2
       ),
 
-    fields: [
-      `棋盤 ${rows} 列 ${cols} 欄，格子從左上角一排一排編號：編號 = 列 * ${cols} + 欄。`,
-      'map.cells[i] 有 x（欄）、y（列）、near（上下左右的格子）。',
-      'kind 是 King、Guard、Minister、Rook、Horse、Cannon、Pawn；蓋著的棋 kind 是 ?，owner 和 color 是 null。',
-      '翻開了但那個顏色還沒人拿時，owner 是 null，color 有值。',
-      '走法有兩種：flip（翻哪一格），或 from 和 to；吃子時 takes 是被吃的棋。',
-      'unseen 列出還蓋著的是哪些棋、各幾顆，但沒人知道在哪一格。',
-      'sides[i].score 是吃了幾顆，pieces 是還剩幾顆（含蓋著的）。還沒翻到顏色時 color 是 null。',
-    ],
+    get fields() {
+      return words().fields(rows, cols);
+    },
 
-    rules: () => (isThree ? THREE_RULES : TWO_RULES),
+    rules: () => (isThree ? words().threeRules : [...words().twoRules, words().quietRule]),
   };
 }
 

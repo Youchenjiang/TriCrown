@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import {
   Character,
   MOST,
@@ -44,7 +45,7 @@ export const Habits: React.FC<HabitsProps> = ({ gameId, character: kept, onTurn 
           </View>
         );
       })}
-      <Text style={styles.note}>{`總共 ${pointsOf(gameId)} 點，拉高一根，別根就會降`}</Text>
+      <Text style={styles.note}>{t.ownComputer.points(pointsOf(gameId))}</Text>
     </View>
   );
 };

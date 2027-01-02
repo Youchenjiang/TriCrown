@@ -6,6 +6,7 @@
  * are aimed at somebody, and any other one may be answered too.
  */
 
+import { t } from '../../i18n';
 import { chooseAction } from '../../games/tan-qi/computer';
 import {
   Action,
@@ -35,7 +36,7 @@ import { CIRCLES, Team, turnToSeat } from '../../games/tan-qi/places';
 import { sidesOf } from '../../games/tan-qi/sides';
 import { CATAPULT, SIZE, UNITS, ownerOf } from '../../games/tan-qi/units';
 import type { OpenMap } from '../format';
-import { COLOR_NAMES, OpenGame } from '../openGame';
+import { OpenGame, nameColor } from '../openGame';
 
 const KINDS = ['General', 'Rider', 'Elephant', 'Catapult', 'Soldier'];
 const LETTERS = KINDS.map(kind => kind[0]);
@@ -120,7 +121,8 @@ function aimShots(state: State, player: number): Shot[] {
   return shots;
 }
 
-const nameOf = ({ kinds }: State, piece: number) => `${UNITS[kinds[piece]].word}(${piece})`;
+const words = () => t.programs.tanQi;
+const nameOf = ({ kinds }: State, piece: number) => `${t.tanQi.units[kinds[piece]].word}(${piece})`;
 
 function describeShot(state: State, { piece, dx, dy }: Shot, at?: number) {
   const spots = outcomeOf(state, { piece, dx, dy });
@@ -129,14 +131,10 @@ function describeShot(state: State, { piece, dx, dy }: Shot, at?: number) {
   const falls = gone.filter(i => ownerOf(i) === player).length;
   const knocks = gone.length - falls;
   const way =
-    at === undefined ? `往 (${dx}, ${dy})` : `彈向 ${ownerOf(at)} 號的${nameOf(state, at)}`;
+    at === undefined ? words().towards(dx, dy) : words().aimedAt(ownerOf(at), nameOf(state, at));
   const strength = Math.round((lengthOf([dx, dy]) / FULL_PULL) * 100);
-  const outcome = [
-    ...(knocks > 0 ? [`撞出 ${knocks} 顆`] : []),
-    ...(falls > 0 ? [`自己掉 ${falls} 顆`] : []),
-  ];
   return {
-    text: [`${nameOf(state, piece)} ${way}`, `力道 ${strength}%`, ...outcome].join('，'),
+    text: words().shoots(nameOf(state, piece), way, strength, knocks, falls),
     piece,
     dx,
     dy,
@@ -163,7 +161,9 @@ function findTarget({ spots, kinds }: State, { piece, dx, dy }: Shot): number | 
 
 export const tanQi: OpenGame<State, Action> = {
   id: 'tan-qi',
-  name: '彈棋',
+  get name() {
+    return t.games.tanQi;
+  },
   playerCounts: [3, 2],
   stateVersion: 2,
   roomVersions: [3],
@@ -213,14 +213,14 @@ export const tanQi: OpenGame<State, Action> = {
   describeMove(view, _player, action) {
     if (isLiningUp(action)) {
       const layout = writeTeam(action.team);
-      return { text: `排成 ${layout}`, layout };
+      return { text: words().setup(layout), layout };
     }
     const at = findTarget(view, action);
     return { ...describeShot(view, action, at), ...(at !== undefined && { at }) };
   },
 
   describeEvent(before, after, _player, action) {
-    if (isLiningUp(action)) return { text: '排好了' };
+    if (isLiningUp(action)) return { text: words().ready };
     const out = Array.from({ length: playerCountOf(before) }, (_, side) => side).filter(
       side => countPieces(before, side) > 0 && countPieces(after, side) === 0
     );
@@ -234,42 +234,30 @@ export const tanQi: OpenGame<State, Action> = {
   isAllowed,
 
   draw(view, player) {
-    if (isPreparing(view)) return '還在排兵，看不到別人帶什麼';
+    if (isPreparing(view)) return words().preparing;
     const colors = sidesOf(playerCountOf(view));
     const lines = colors.map((color, side) => {
       const pieces = view.spots.flatMap((spot, piece) =>
         spot && ownerOf(piece) === side
-          ? [
-              `${nameOf(view, piece)} 在 (${spot[0]}, ${spot[1]})，離中心 ${Math.round(lengthOf(spot))}`,
-            ]
+          ? [words().where(nameOf(view, piece), ...spot, Math.round(lengthOf(spot)))]
           : []
       );
-      const whose = side === player ? '你' : `玩家 ${side}`;
-      const list = pieces.length > 0 ? pieces : ['全部掉下去了'];
-      return [`${whose}（${COLOR_NAMES[color]}）`, ...list.map(line => `  ${line}`)].join('\n');
+      const whose = side === player ? t.programs.you : t.programs.player(side);
+      const list = pieces.length > 0 ? pieces : [words().allGone];
+      return [words().side(whose, nameColor(color)), ...list.map(line => `  ${line}`)].join('\n');
     });
-    const edge = isFenced(view) ? '，現在有圍欄，不會掉下去' : '';
-    return [`圓場半徑 ${view.radius}${edge}。括號前的數字是棋子編號`, ...lines].join('\n');
+    return [words().arena(view.radius, isFenced(view)), ...lines].join('\n');
   },
 
-  fields: [
-    '這種棋沒有格子，cells 是空的，棋子的位置在 pieces。pieces[i] 是第 i 顆棋 { owner, color, kind, x, y }，掉下去就是 null。0 到 4 是 0 號玩家的，5 到 9 是 1 號的，依此類推。',
-    '圓場的中心是 (0, 0)，y 往下是正的。arena.radius 是現在的半徑，離中心比它遠就掉下去。arena.isFenced 是 true 時有圍欄，這一彈不會掉。',
-    'kind 是 General 將、Rider 騎、Elephant 象、Catapult 車、Soldier 卒。map.units 有每一種的 radius（大小）、mass（重量）、speed（全力時的速度）；車是 flight（全力時飛多遠）。',
-    `走法是 piece（彈哪一顆）、dx、dy（往哪個方向飛，越長越用力）。dx、dy 要整數，長度 ${LEAST_PULL} 到 ${FULL_PULL}。`,
-    'moves 只列出瞄準別人的幾種彈法，at 是瞄準哪一顆，knocks 和 falls 是會撞出別人幾顆、自己掉幾顆。',
-    '也可以自己算方向，直接回傳 { piece, dx, dy }，用 turn.after 試得到結果。',
-    'sides[i].score 和 pieces 都是還剩幾顆。countdown 是還剩幾輪。',
-  ],
+  get fields() {
+    return words().fields(LEAST_PULL, FULL_PULL);
+  },
 
-  rules: players => [
-    `每人 ${SIZE} 顆棋，輪流彈一顆，把別人的棋撞出圓場。只剩自己的棋在場上就贏。`,
-    '將：撞出別人，而且自己還在場上，就能再彈一次。騎：最快。象：又大又重，推不太動。卒：個子小。',
-    '車不滑，是飛過去，落地時把附近的棋都往外推，自己人也會被推。',
-    `前 ${FENCED_SHOTS} 彈有圍欄，誰都不會掉下去。`,
-    `第 ${FIRST_SMALLER_ROUND} 輪開始圓場每輪變小。${LAST_ROUND} 輪下完，剩最多棋的贏，一樣多和棋。`,
-    '自己的棋全部掉下去就出局。',
-    '開局先排兵：從 moves 選一種，或回答 {"layout":"1E 3S 4R 5C 9G"} 自己排：五組「圓圈編號 0 到 11」加「兵種第一個字母」，同一種最多兩顆。',
-    `map.sides[你].circles 是 12 個圓圈的位置。${players === 3 ? '三個人' : '兩個人'}都排好才看得到別人帶什麼。`,
-  ],
+  rules: players =>
+    words().rules(players, {
+      pieces: SIZE,
+      fenced: FENCED_SHOTS,
+      smallerFrom: FIRST_SMALLER_ROUND,
+      rounds: LAST_ROUND,
+    }),
 };

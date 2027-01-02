@@ -2,6 +2,7 @@
  * Opening and finding connections, on the phone or in Node: both offer the same functions
  */
 
+import type { OwnAddress } from './ownAddresses';
 import type { RawSocket } from './peer';
 
 interface RawServer {
@@ -26,8 +27,8 @@ export interface Network {
   ): Promise<{ close: () => void }>;
   /** Rejects when nobody answers, with `Refused` when that phone is there without a room */
   connect(host: string, port: number): Promise<RawSocket>;
-  /** This phone's address on the Wi-Fi, or null when it has none */
-  ownAddress(): Promise<string | null>;
+  /** Where others reach this phone: none when it is neither on a Wi-Fi nor shares a hotspot */
+  ownAddresses(): Promise<OwnAddress[]>;
 }
 
 const CONNECT_MS = 3000;
@@ -46,7 +47,7 @@ export function toErrorCode(error: unknown): string {
 
 export function createNetwork(
   library: SocketLibrary,
-  ownAddress: () => Promise<string | null>,
+  ownAddresses: () => Promise<OwnAddress[]>,
   /** Extra options for each attempt to connect, tried in turn */
   attempts: object[] = [{}]
 ): Network {
@@ -74,7 +75,7 @@ export function createNetwork(
   let best = 0;
 
   return {
-    ownAddress,
+    ownAddresses,
     listen: (port, onSocket, onLost = () => {}) =>
       new Promise((resolve, reject) => {
         const server = library.createServer(onSocket);

@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { Icon } from '../../components/IconButton';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../../ui/theme';
@@ -145,9 +146,9 @@ const Places: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
         </Actor>
       </Stage>
       <View style={[styles.captions, { height }]}>
-        <Caption>行營：吃不到</Caption>
-        <Caption>大本營：不能走</Caption>
-        <Caption>鐵路：不限步</Caption>
+        <Caption>{t.armyChess.rules.places.camp}</Caption>
+        <Caption>{t.armyChess.rules.places.base}</Caption>
+        <Caption>{t.armyChess.rules.places.railway}</Caption>
       </View>
     </View>
   );
@@ -189,39 +190,19 @@ const Flag: RuleCard['Picture'] = ({ width, height, isPlaying }) => {
   );
 };
 
-export const rules = (playerCount: number): GameRules => ({
-  cards: [
-    {
-      line: '大吃小，一樣大都消失',
-      spoken: '從大到小：司令、軍長、師長、旅長、團長、營長、連長、排長、工兵',
-      Picture: Ranks,
-    },
-    {
-      line: '工兵挖雷，炸彈換一顆',
-      spoken: '只有工兵能挖地雷；炸彈碰到誰，兩顆都消失',
-      Picture: Special,
-    },
-    { line: '三種特別的地方', Picture: Places },
-    {
-      line: playerCount === 2 ? '奪走軍旗就贏了' : '奪走軍旗，那一方就出局',
-      spoken: '走到對手的軍旗上，就奪走它',
-      Picture: Flag,
-    },
-  ],
-  details: [
-    ...(playerCount === 2 ? ['沒有棋能走，就輸了'] : ['最後留下的一方贏', '沒有棋能走，也出局']),
-    `${QUIET_LIMIT} 步沒人交戰，吃最多的贏`,
-    '吃得一樣多就和棋',
-    '交戰後只看得到誰留下',
-    '點對手的棋，看你知道多少',
-    '司令陣亡，軍旗會亮出來',
-    ...(playerCount === 2 ? [] : ['出局那方的大本營可以進出']),
-    '細線一次走一步',
-    '鐵路上不能越過棋子',
-    ...(playerCount === 2 ? ['左中右三條鐵路通到對面', '山界過不去'] : ['左右兩條鐵路直通隔壁']),
-    '工兵在鐵路上可以轉彎',
-  ],
-});
+export const rules = (playerCount: number): GameRules => {
+  const words = t.armyChess.rules;
+  const isForTwo = playerCount === 2;
+  return {
+    cards: [
+      { ...words.ranks, Picture: Ranks },
+      { ...words.special, Picture: Special },
+      { line: words.places.line, Picture: Places },
+      { ...(isForTwo ? words.flagForTwo : words.flagForThree), Picture: Flag },
+    ],
+    details: words.details(QUIET_LIMIT, isForTwo),
+  };
+};
 
 const styles = StyleSheet.create({
   places: { flexDirection: 'row', alignItems: 'center', gap: 14 },

@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { COLORS, MAX_READING_SCALE } from '../../ui/theme';
 import { ArmyPiece } from './ArmyPiece';
 import { ArmyState, kindOf, sideOf } from './engine';
@@ -29,8 +30,8 @@ export const PlayerDetail: React.FC<{ state: ArmyState; player: number }> = ({ s
   return (
     <View style={styles.groups}>
       {[
-        { label: '吃了', pieces: taken },
-        { label: '被吃', pieces: lost },
+        { label: t.play.taken, pieces: taken },
+        { label: t.play.lost, pieces: lost },
       ].map(({ label, pieces }) => (
         <View key={label} style={styles.group}>
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.label}>

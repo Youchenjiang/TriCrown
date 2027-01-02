@@ -4,7 +4,7 @@
 
 import type { Level } from '../../games/types';
 import type { OpenEvent, OpenTurn } from '../format';
-import { COLOR_NAMES, OpenGame } from '../openGame';
+import { OpenGame, nameColor } from '../openGame';
 import { Referee } from '../referee';
 
 /** The app's computers think as long as they do on a phone */
@@ -37,7 +37,7 @@ function listMoves({ moves }: OpenTurn): string[] {
 export function tellTurn(game: OpenGame, turn: OpenTurn, board: string): string {
   const { you } = turn;
   const own = turn.sides[you].color;
-  const color = own ? `（${COLOR_NAMES[own]}）` : '（還沒有顏色）';
+  const color = own ? `（${nameColor(own)}）` : '（還沒有顏色）';
   const parts = [`${game.name}，你是 ${you} 號${color}，共走了 ${turn.step} 步。`];
   if (turn.last.length > 0) {
     parts.push(list(['你上一步之後：', ...turn.last.map(event => `- ${tellEvent(event)}`)]));
@@ -47,7 +47,7 @@ export function tellTurn(game: OpenGame, turn: OpenTurn, board: string): string 
   parts.push(
     turn.sides
       .map(({ color: side, isOut, score, pieces }, player) => {
-        const name = `${player} 號${side ? COLOR_NAMES[side] : ''}`;
+        const name = `${player} 號${side ? nameColor(side) : ''}`;
         return isOut ? `${name} 出局` : `${name} 棋 ${pieces}、分數 ${score}`;
       })
       .join('；') + (isCounting ? `。倒數 ${turn.countdown}，到 0 就結算` : '')

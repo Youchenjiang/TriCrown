@@ -35,13 +35,18 @@ const POLICY = [
 function resolve(from, name) {
   if (!name.startsWith('.')) throw new Error(`${from} needs ${name}, which cannot go in here`);
   const base = path.resolve(path.dirname(from), name);
-  const found = ['.ts', '/index.ts'].map(end => base + end).find(file => fs.existsSync(file));
+  const found = ['.web.ts', '.ts', '/index.ts']
+    .map(end => base + end)
+    .find(file => fs.existsSync(file));
   if (!found) throw new Error(`${from} needs ${name}, which is not there or is a screen`);
   return found;
 }
 
-/** What the masters learned: large, and the computers in here only go up to hard */
-const LEFT_OUT = /\/learned\.ts$/;
+/**
+ * What browsers fetch later, by its ending (src/games/learning.ts). Nothing can be fetched in here;
+ * whoever starts a series hands it over.
+ */
+const LATER = /\brequire\("[^"]+\.ts"\)/g;
 
 /** One script out of a file and everything it imports; types leave no trace */
 function bundle(entry) {
@@ -51,12 +56,11 @@ function bundle(entry) {
     if (numbers.has(file)) return numbers.get(file);
     const number = numbers.size;
     numbers.set(file, number);
-    const source = LEFT_OUT.test(file) ? '' : fs.readFileSync(file, 'utf8');
+    const source = fs.readFileSync(file, 'utf8');
     const { outputText } = ts.transpileModule(source, { compilerOptions: OPTIONS });
-    modules[number] = outputText.replace(
-      /\brequire\("([^"]+)"\)/g,
-      (_, name) => `require(${add(resolve(file, name))})`
-    );
+    modules[number] = outputText
+      .replace(LATER, 'undefined')
+      .replace(/\brequire\("([^"]+)"\)/g, (_, name) => `require(${add(resolve(file, name))})`);
     return number;
   };
   add(path.join(FOLDER, entry));

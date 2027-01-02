@@ -7,10 +7,10 @@ import { GAME_MODES } from '../../src/core/GameModes';
 import { LastAction, Match, Piece } from '../../src/core/types';
 import {
   MAX_HINT_LENGTH,
-  describeOthersActions,
   describeSelection,
   describeSuggestion,
   getPlayerNames,
+  listOthersActions,
 } from '../../src/ui/labels';
 
 /** Length in full-width characters */
@@ -55,7 +55,8 @@ describe.each(modes.map((mode, i) => [mode.name, i] as const))('Hints in %s', (_
     (['friend', 'normal'] as const).forEach(seat => {
       const seats = Array.from({ length: count }, (_, n) => (n === 0 ? 'you' : seat));
       const latest = states[states.length - 1];
-      const text = describeOthersActions(latest, states.slice(0, -1), getPlayerNames(seats))!;
+      const names = getPlayerNames(seats);
+      const text = listOthersActions(latest, states.slice(0, -1), names).join('　');
       expect(text.match(/吃/g)).toHaveLength(count - 1);
       expect(lengthOf(text)).toBeLessThanOrEqual(MAX_HINT_LENGTH);
     });

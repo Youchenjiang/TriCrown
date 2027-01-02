@@ -4,6 +4,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../i18n';
 import { GameMode, Faction } from './types';
 import { ClassicRules } from './rules/ClassicRules';
 import { ThreeKingdomsRules } from './rules/ThreeKingdomsRules';
@@ -13,7 +14,9 @@ import { ThreeKingdomsRules } from './rules/ThreeKingdomsRules';
  */
 export const CLASSIC_MODE: GameMode = {
   id: 'classic',
-  name: '經典暗棋',
+  get name() {
+    return t.darkChess.modes.classic;
+  },
   boardSize: 32,
   gridDimensions: { rows: 8, cols: 4 },
   playerCount: 2,
@@ -25,7 +28,9 @@ export const CLASSIC_MODE: GameMode = {
  */
 export const THREE_KINGDOMS_MODE: GameMode = {
   id: 'three-kingdoms',
-  name: '三國暗棋',
+  get name() {
+    return t.darkChess.modes['three-kingdoms'];
+  },
   boardSize: 45,
   gridDimensions: { rows: 9, cols: 5 },
   playerCount: 3,
@@ -40,6 +45,11 @@ export const GAME_MODES = {
   classic: CLASSIC_MODE,
   threeKingdoms: THREE_KINGDOMS_MODE,
 } as const;
+
+/*
+ * The names of the sides below are nowhere to be seen, but they are part of every saved game and
+ * of what phones send each other. So they stay as they are, whatever the language.
+ */
 
 /**
  * Faction definitions for Classic mode

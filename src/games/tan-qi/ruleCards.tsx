@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../../ui/theme';
 import type { GameRules, PictureProps, RuleCard, SideColor } from '../types';
@@ -127,7 +128,7 @@ const Kinds = ({ width, height, isPlaying }: PictureProps) => {
   const left = (width - size - 8 - text) / 2;
   return (
     <Stage {...{ width, height, isPlaying }} moments={UNITS.length + 1} still={0}>
-      {UNITS.map(({ word, skill }, i) => {
+      {t.tanQi.units.map(({ word, skill }, i) => {
         const y = (i + 0.5) * row;
         return (
           <React.Fragment key={word}>
@@ -145,7 +146,7 @@ const Kinds = ({ width, height, isPlaying }: PictureProps) => {
                 style={[styles.skill, { width: text }]}
               >
                 <Text style={styles.word}>{word}</Text>
-                {`　${skill}`}
+                {t.marks.gap + skill}
               </Text>
             </Actor>
           </React.Fragment>
@@ -203,34 +204,23 @@ const lastOneOf = (sides: readonly SideColor[]) => {
   return LastOne;
 };
 
-const DETAILS = [
-  `同一種最多 ${MOST_OF_A_KIND} 顆，站到圈圈裡`,
-  '大家都排好才看得到別人的',
-  '拉得越遠，彈得越用力',
-  `前 ${FENCED_SHOTS} 次出手有圍欄，不會掉`,
-  '自己的棋子掉下去也算',
-  '將自己也掉下去就不能再彈',
-  `第 ${FIRST_SMALLER_ROUND} 輪起，沙場越來越小`,
-  `${LAST_ROUND} 輪後，剩最多棋子的贏`,
-  '誰先彈用抽的',
-];
-
 export const rules = (playerCount: number): GameRules => {
-  const cards: RuleCard[] = [
-    { line: '往後拉，放開就彈出去', spoken: '手指按住紅棋往後拉，放開後往前衝', Picture: PullBack },
-    { line: '撞出沙場就沒了', spoken: '紅象把黑卒撞出沙場', Picture: KnockOff },
-    {
-      line: '開局從五種裡選五顆',
-      spoken: UNITS.map(({ word, skill }) => `${word}：${skill}`).join('。'),
-      Picture: Kinds,
-    },
-    {
-      line: '最後還有棋子就贏',
-      spoken: '別人的棋子都掉下去，只剩紅棋',
-      Picture: lastOneOf(sidesOf(playerCount)),
-    },
-  ];
-  return { cards, details: DETAILS };
+  const words = t.tanQi.rules;
+  const spoken = t.tanQi.units.map(({ word, skill }) => t.tanQi.unit(word, skill));
+  return {
+    cards: [
+      { ...words.pull, Picture: PullBack },
+      { ...words.knock, Picture: KnockOff },
+      { ...words.kinds, spoken: spoken.join(t.marks.stop), Picture: Kinds },
+      { ...words.lastOne, Picture: lastOneOf(sidesOf(playerCount)) },
+    ],
+    details: words.details({
+      mostOfAKind: MOST_OF_A_KIND,
+      fenced: FENCED_SHOTS,
+      smallerFrom: FIRST_SMALLER_ROUND,
+      rounds: LAST_ROUND,
+    }),
+  };
 };
 
 const styles = StyleSheet.create({

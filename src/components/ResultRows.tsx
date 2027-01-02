@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { FactionColor } from '../core/types';
 import { Player, isComputer } from '../store/seats';
 import { Tally, countGames } from '../store/scoreStore';
-import { describeTally, factionName } from '../ui/labels';
+import { describeShortTally, describeTally, factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
 import { BOT_ICONS } from './SeatView';
@@ -34,7 +34,8 @@ export const ResultRows: React.FC<ResultRowsProps> = ({ rows, tallies, isShort }
   return (
     <>
       {rows.map(({ color, name, seat, text }, player) => {
-        const score = isScored ? describeTally(tallies![player]) : '';
+        const describe = isShort ? describeShortTally : describeTally;
+        const score = isScored ? describe(tallies![player]) : '';
         const stat = (
           <Text
             maxFontSizeMultiplier={MAX_READING_SCALE}
@@ -72,7 +73,7 @@ export const ResultRows: React.FC<ResultRowsProps> = ({ rows, tallies, isShort }
                 maxFontSizeMultiplier={MAX_READING_SCALE}
                 style={[styles.score, isShort && styles.shortScore]}
               >
-                {isShort ? score.replace(/ /g, '') : score}
+                {score}
               </Text>
             ) : (
               stat

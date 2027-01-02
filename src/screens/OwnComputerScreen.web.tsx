@@ -5,13 +5,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { ChoiceRow } from '../components/ChoiceRow';
 import { ICON_BUTTON_SIZE, IconButton } from '../components/IconButton';
 import type { Level } from '../games/types';
 import { Sitter, useOwnComputer } from '../store/ownComputer';
 import { LEVELS } from '../store/seats';
-import { LEVEL_NAMES } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, WIDE_SCREEN } from '../ui/theme';
 import { Board } from '../web/ownComputer/Board';
 import { GameCount } from '../web/ownComputer/GameCount';
@@ -30,22 +30,24 @@ import { findMissing, nameSitters, toPlaying } from '../web/ownComputer/sitters'
 import { findTable } from '../web/ownComputer/tables';
 import { useContest } from '../web/ownComputer/useContest';
 
-const PLAYER_CHOICES = [
-  { value: '3', label: '三人' },
-  { value: '2', label: '兩人' },
-];
-const WHO = [
-  { value: 'watch', label: '電腦對打' },
-  { value: 'join', label: '我來下' },
-];
-const WAYS = [
-  { value: 'habits', label: '調個性' },
-  { value: 'program', label: '寫程式' },
-];
-const BRAINS = LEVELS.map((level): { value: Level; label: string } => ({
-  value: level,
-  label: LEVEL_NAMES[level],
-}));
+const choicesNow = () => ({
+  players: [
+    { value: '3', label: t.ruleCards.forThree },
+    { value: '2', label: t.ruleCards.forTwo },
+  ],
+  who: [
+    { value: 'watch', label: t.ownComputer.watch },
+    { value: 'join', label: t.ownComputer.join },
+  ],
+  ways: [
+    { value: 'habits', label: t.ownComputer.habits },
+    { value: 'program', label: t.ownComputer.program },
+  ],
+  brains: LEVELS.map((level): { value: Level; label: string } => ({
+    value: level,
+    label: t.levels[level],
+  })),
+});
 
 export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onHome }) => {
   const { gameId, players, board, joins, sitters: kept, games } = useOwnComputer();
@@ -102,6 +104,7 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
   }, [restore]);
   if (!isRestored) return null;
 
+  const choices = choicesNow();
   const names = nameSitters(sitters);
   /** The places of one's own, and the one of them that is being made */
   const ownPlaces = sitters.flatMap((sitter, i) => (sitter === 'own' ? [i] : []));
@@ -111,13 +114,13 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
   return (
     <View style={[styles.screen, isWide && styles.wideScreen]}>
       <View style={styles.header}>
-        <IconButton icon="previous" label="選單" onPress={onHome} />
+        <IconButton icon="previous" label={t.common.menu} onPress={onHome} />
         <Text
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           accessibilityRole="header"
           style={styles.title}
         >
-          自訂電腦
+          {t.home.ownComputer}
         </Text>
         <View style={styles.balance} />
       </View>
@@ -125,29 +128,33 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
         <View style={[styles.part, isWide && styles.half]}>
           <GamePicker value={table.homeId} onChange={id => change({ gameId: id, board: null })} />
           <ChoiceRow
-            label="人數"
+            label={t.ownComputer.players}
             value={String(players)}
-            choices={PLAYER_CHOICES}
+            choices={choices.players}
             onChange={value => change({ players: value === '2' ? 2 : 3 })}
           />
           {table.boards && (
             <Select
-              label="棋盤"
+              label={t.ownComputer.board}
               value={table.board!}
               choices={table.boards}
               onChange={id => change({ board: id })}
             />
           )}
           <ChoiceRow
-            label="誰下"
+            label={t.ownComputer.who}
             value={joins ? 'join' : 'watch'}
-            choices={WHO}
+            choices={choices.who}
             onChange={who => change({ joins: who === 'join' })}
           />
-          <Seats label={joins ? '對手' : '座位'} sitters={sitters} onChange={seat} />
+          <Seats
+            label={joins ? t.ownComputer.rivals : t.ownComputer.seats}
+            sitters={sitters}
+            onChange={seat}
+          />
           {ownPlaces.length > 1 && (
             <ChoiceRow
-              label="正在調"
+              label={t.ownComputer.tuning}
               value={String(place)}
               choices={ownPlaces.map(i => ({ value: String(i), label: names[i] }))}
               onChange={chosen => useOwnComputer.setState({ place: Number(chosen) })}
@@ -155,9 +162,9 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
           )}
           {own && (
             <ChoiceRow
-              label="自訂的"
+              label={t.ownComputer.kind}
               value={own.isProgram ? 'program' : 'habits'}
-              choices={WAYS}
+              choices={choices.ways}
               onChange={way => changeOwn(place, { isProgram: way === 'program' })}
             />
           )}
@@ -174,9 +181,9 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
           {own && !own.isProgram && (
             <>
               <ChoiceRow
-                label="大腦"
+                label={t.ownComputer.brain}
                 value={own.brain}
-                choices={BRAINS}
+                choices={choices.brains}
                 onChange={brain => changeOwn(place, { brain })}
               />
               <Habits
@@ -191,7 +198,7 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
           {joins ? (
             <Button
               kind="primary"
-              label="開始下"
+              label={t.ownComputer.play}
               onPress={() => {
                 // Says what is missing
                 if (findMissing(playing) >= 0) start(1);
@@ -203,14 +210,14 @@ export const OwnComputerScreen: React.FC<{ onHome: () => void }> | null = ({ onH
               <GameCount value={games} onChange={count => change({ games: count })} />
               <Button
                 kind="primary"
-                label={isRunning ? '停止' : '開打'}
+                label={isRunning ? t.ownComputer.stop : t.ownComputer.begin}
                 onPress={isRunning ? stop : () => start(games)}
               />
             </>
           )}
           {isUnreachable && (
             <Text accessibilityRole="alert" style={styles.problem}>
-              沒開起來，請連上網路再試
+              {t.ownComputer.unreachable}
             </Text>
           )}
           <div ref={results} />

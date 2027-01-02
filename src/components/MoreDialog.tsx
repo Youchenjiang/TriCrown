@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { FactionColor } from '../core/types';
 import {
   NO_GAMES,
@@ -14,10 +15,10 @@ import {
   useGameStore,
 } from '../store/gameStore';
 import { canTeamUp, isSolo, playersAt } from '../store/seats';
-import { ORDER_NAMES, describeRecord, factionName } from '../ui/labels';
+import { describeRecord } from '../ui/labels';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { Button } from './Button';
-import { ChoiceRow, SWITCH } from './ChoiceRow';
+import { ChoiceRow, onOrOff } from './ChoiceRow';
 import { Dialog } from './Dialog';
 
 export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
@@ -31,61 +32,61 @@ export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <Dialog
-      title="更多"
+      title={t.common.more}
       onClose={onClose}
-      footer={<Button kind="primary" label="完成" onPress={onClose} />}
+      footer={<Button kind="primary" label={t.common.done} onPress={onClose} />}
     >
       <View style={styles.rows}>
         {hasTeamChoice && (
           <ChoiceRow
-            label="電腦聯手"
+            label={t.darkChess.teamUp}
             value={teamsUp ? 'on' : 'off'}
             onChange={value => setTeamsUp(value === 'on')}
-            choices={SWITCH}
+            choices={onOrOff()}
           />
         )}
         <ChoiceRow
-          label="作弊"
+          label={t.darkChess.cheat}
           value={cheats ? 'on' : 'off'}
           onChange={value => setCheats(value === 'on')}
-          choices={SWITCH}
+          choices={onOrOff()}
         />
         {cheats && (
           <>
             <ChoiceRow<FactionColor | 'any'>
-              label="你的陣營"
+              label={t.darkChess.yourSide}
               value={color ?? 'any'}
               onChange={value =>
                 setCheat({ ...cheat, color: value === 'any' ? null : value, order })
               }
               choices={[
-                { value: 'any', label: '不選' },
+                { value: 'any', label: t.darkChess.anySide },
                 ...SIDE_COLORS[mode.id].map(side => ({
                   value: side,
-                  label: factionName(side).charAt(0),
+                  label: t.sides.short[side],
                 })),
               ]}
             />
             <ChoiceRow
-              label="你的順序"
+              label={t.darkChess.yourOrder}
               value={String(order)}
               onChange={value => setCheat({ ...cheat, color, order: Number(value) })}
-              choices={ORDER_NAMES.slice(0, mode.playerCount).map((label, i) => ({
+              choices={t.darkChess.order.slice(0, mode.playerCount).map((label, i) => ({
                 value: String(i),
                 label,
               }))}
             />
             <ChoiceRow
-              label={isAlone ? '你偷看' : '你們偷看'}
+              label={isAlone ? t.darkChess.youPeek : t.darkChess.allPeek}
               value={cheat.peeks ? 'on' : 'off'}
               onChange={value => setCheat({ ...cheat, peeks: value === 'on' })}
-              choices={SWITCH}
+              choices={onOrOff()}
             />
             <ChoiceRow
-              label="電腦偷看"
+              label={t.darkChess.computerPeeks}
               value={cheat.computerPeeks ? 'on' : 'off'}
               onChange={value => setCheat({ ...cheat, computerPeeks: value === 'on' })}
-              choices={SWITCH}
+              choices={onOrOff()}
             />
           </>
         )}
@@ -94,7 +95,7 @@ export const MoreDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             ? describeRecord(
                 records[recordKey(mode.id, others, hasTeamChoice && teamsUp)] ?? NO_GAMES
               )
-            : '不計戰績'}
+            : t.record.notCounted}
         </Text>
       </View>
     </Dialog>

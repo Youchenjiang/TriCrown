@@ -5,7 +5,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { EXAMPLES } from '../../bots/examples';
+import { t } from '../../i18n';
+import { EXAMPLES, findExample } from '../../bots/examples';
 import { guideFor } from '../../bots/guide';
 import type { OpenGame } from '../../bots/openGame';
 import type { Mistake } from '../../bots/sandbox/messages';
@@ -39,23 +40,28 @@ const CopyButton: React.FC<{ label: string; getText: () => string }> = ({ label,
     return () => clearTimeout(timer);
   }, [said]);
   const press = async () =>
-    setSaid((await copy(getText())) ? '複製好了，貼給任何 AI' : '這個瀏覽器不能複製');
+    setSaid((await copy(getText())) ? t.ownComputer.copied : t.ownComputer.cannotCopy);
   return <Button label={said ?? label} onPress={press} />;
 };
 
+const sayMistake = ({ line, message }: Mistake) =>
+  line ? t.ownComputer.inLine(line, message) : message;
+
 /** Everything an AI needs to put a program right, without having seen it before */
-const describeMistake = (guide: string, code: string, { line, message, turn }: Mistake) =>
-  [
+const describeMistake = (guide: string, code: string, mistake: Mistake) => {
+  const words = t.programs.guide;
+  return [
     guide,
-    '## 現在的程式',
+    words.program,
     '```js',
     code,
     '```',
-    '## 出錯了',
-    (line ? `第 ${line} 行：` : '') + message,
-    ...(turn ? ['當時的 turn：', JSON.stringify(turn)] : []),
-    '請修好，給我完整的程式碼。',
+    words.mistake,
+    sayMistake(mistake),
+    ...(mistake.turn ? [words.turn, JSON.stringify(mistake.turn)] : []),
+    words.mend,
   ].join('\n');
+};
 
 interface ProgramEditorProps {
   game: OpenGame;
@@ -72,10 +78,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = props => {
   return (
     <View style={styles.editor}>
       <Select
-        label="範例"
-        value={EXAMPLES.find(known => known.code === code)?.id ?? ''}
+        label={t.ownComputer.example}
+        value={findExample(code)?.id ?? ''}
         choices={EXAMPLES}
-        placeholder="選一個"
+        placeholder={t.ownComputer.chooseExample}
         onChange={id => onChange(EXAMPLES.find(known => known.id === id)!.code)}
       />
       <div style={BOX}>
@@ -87,8 +93,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = props => {
           ))}
         </div>
         <textarea
-          aria-label="程式碼"
-          placeholder="貼上程式"
+          aria-label={t.ownComputer.code}
+          placeholder={t.ownComputer.pasteHere}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
@@ -103,18 +109,16 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = props => {
       </div>
       {mistake && (
         <View accessibilityRole="alert" style={styles.mistake}>
-          <Text style={styles.wrong}>
-            {(mistake.line ? `第 ${mistake.line} 行：` : '') + mistake.message}
-          </Text>
+          <Text style={styles.wrong}>{sayMistake(mistake)}</Text>
           {code.trim() !== '' && (
             <CopyButton
-              label="複製錯誤，請 AI 修"
+              label={t.ownComputer.copyMistake}
               getText={() => describeMistake(guideFor(game, players), code, mistake)}
             />
           )}
         </View>
       )}
-      <CopyButton label="不會寫？複製說明給 AI" getText={() => guideFor(game, players)} />
+      <CopyButton label={t.ownComputer.copyGuide} getText={() => guideFor(game, players)} />
     </View>
   );
 };

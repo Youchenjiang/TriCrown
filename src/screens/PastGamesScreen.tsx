@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Icon, IconButton } from '../components/IconButton';
 import { findGame } from '../games';
 import { useBoardGames } from '../store/boardGames';
@@ -56,13 +57,13 @@ export const PastGamesScreen: React.FC<PastGamesScreenProps> = ({ onHome, onOpen
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <IconButton icon="home" label="選單" onPress={onHome} />
+        <IconButton icon="home" label={t.common.menu} onPress={onHome} />
         <Text
           maxFontSizeMultiplier={MAX_READING_SCALE}
           accessibilityRole="header"
           style={styles.title}
         >
-          歷史對局
+          {t.home.pastGames}
         </Text>
         {/* Keeps the title in the middle */}
         <View style={styles.balance} />
@@ -70,7 +71,7 @@ export const PastGamesScreen: React.FC<PastGamesScreenProps> = ({ onHome, onOpen
       <ScrollView contentContainerStyle={styles.list}>
         {games.length === 0 && (
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.empty}>
-            還沒有對局
+            {t.pastGames.none}
           </Text>
         )}
         {games.map(game => {
@@ -85,12 +86,12 @@ export const PastGamesScreen: React.FC<PastGamesScreenProps> = ({ onHome, onOpen
               accessibilityRole="button"
               accessibilityLabel={[
                 outcome,
-                game.ownColor && `你是${factionName(game.ownColor)}`,
+                game.ownColor && t.players.is(t.players.you, factionName(game.ownColor)),
                 setup,
                 when,
               ]
                 .filter(Boolean)
-                .join('，')}
+                .join(t.marks.comma)}
               onPress={game.open}
               style={({ pressed }) => [styles.game, pressed && styles.pressed]}
             >
@@ -109,7 +110,9 @@ export const PastGamesScreen: React.FC<PastGamesScreenProps> = ({ onHome, onOpen
                     maxFontSizeMultiplier={MAX_FONT_SCALE}
                     style={[styles.side, color && { color: FACTION_INK[color] }]}
                   >
-                    {game.ownColor ? `你是${factionName(game.ownColor)}` : outcome}
+                    {game.ownColor
+                      ? t.players.is(t.players.you, factionName(game.ownColor))
+                      : outcome}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.small}>
                     {when}

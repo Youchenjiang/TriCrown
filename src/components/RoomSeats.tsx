@@ -4,12 +4,10 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { SeatState } from '../net/room';
+import { t } from '../i18n';
 import { useOnlineStore } from '../store/onlineStore';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
 import { Icon } from './IconButton';
-
-const NAMES: Record<SeatState, string> = { open: '還沒來', here: '到了', away: '斷線了' };
 
 export const RoomSeats: React.FC = () => {
   const { seats, phone } = useOnlineStore();
@@ -29,7 +27,7 @@ export const RoomSeats: React.FC = () => {
               maxFontSizeMultiplier={MAX_FONT_SCALE}
               style={[styles.name, isMissing && styles.missingName]}
             >
-              {isOwn ? '你' : NAMES[state]}
+              {isOwn ? t.players.you : t.room.seats[state]}
             </Text>
           </View>
         );

@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { t } from '../i18n';
 import { useGameStore } from '../store/gameStore';
 import { nextSpeed } from '../ui/playbackSpeed';
 import { COLORS } from '../ui/theme';
@@ -15,8 +16,8 @@ export const SpeedButton: React.FC = () => {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`速度 ${speed} 倍`}
-      accessibilityHint="換一個速度"
+      accessibilityLabel={t.replay.speed(speed)}
+      accessibilityHint={t.replay.changeSpeed}
       onPress={() => setPlaybackSpeed(nextSpeed(speed))}
       style={({ pressed }) => [styles.speed, pressed && styles.pressed]}
     >

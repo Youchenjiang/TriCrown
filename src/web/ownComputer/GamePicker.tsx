@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { GAMES } from '../../ui/games';
 import { COLORS, MAX_FONT_SCALE, ONE_LINE } from '../../ui/theme';
 
@@ -13,7 +14,7 @@ export const GamePicker: React.FC<{ value: string; onChange: (id: string) => voi
   value,
   onChange,
 }) => (
-  <View accessibilityRole="radiogroup" accessibilityLabel="棋" style={styles.row}>
+  <View accessibilityRole="radiogroup" accessibilityLabel={t.ownComputer.game} style={styles.row}>
     {GAMES.map(({ id, name, Emblem }) => {
       const isChosen = id === value;
       return (

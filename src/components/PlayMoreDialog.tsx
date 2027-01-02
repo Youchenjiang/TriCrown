@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import type { GameVariant } from '../games/types';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 import { Button } from './Button';
@@ -29,11 +30,11 @@ export const PlayMoreDialog: React.FC<PlayMoreDialogProps> = ({
   onClose,
 }) => (
   <Dialog
-    title="更多"
+    title={t.common.more}
     onClose={onClose}
-    footer={<Button kind="primary" label="完成" onPress={onClose} />}
+    footer={<Button kind="primary" label={t.common.done} onPress={onClose} />}
   >
-    <View accessibilityRole="radiogroup" accessibilityLabel="棋盤" style={styles.boards}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t.boards.title} style={styles.boards}>
       {variants.map(({ id, name, note, Picture }) => {
         const isChosen = id === variant;
         return (
@@ -41,7 +42,7 @@ export const PlayMoreDialog: React.FC<PlayMoreDialogProps> = ({
             key={id}
             testID={`variant-${id}`}
             accessibilityRole="radio"
-            accessibilityLabel={`棋盤${name}，${note}`}
+            accessibilityLabel={t.boards.spoken(name, note)}
             accessibilityState={{ checked: isChosen }}
             onPress={() => onChoose(id)}
             style={({ pressed }) => [
@@ -53,7 +54,7 @@ export const PlayMoreDialog: React.FC<PlayMoreDialogProps> = ({
             <Picture size={PICTURE} />
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...ONE_LINE} style={styles.name}>
               {name}
-              <Text style={styles.note}>{`　${note}`}</Text>
+              <Text style={styles.note}>{t.marks.gap + note}</Text>
             </Text>
           </Pressable>
         );

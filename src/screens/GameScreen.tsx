@@ -4,9 +4,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Vibration, View } from 'react-native';
+import { t } from '../i18n';
 import { Pace, areAllOut, darkChessTable, findUndoIndex, useGameStore } from '../store/gameStore';
 import { ownScore, useScores } from '../store/scoreStore';
-import { isComputer, isWatched as isWatchedBy, playsHere } from '../store/seats';
+import { isComputer, isWatched as isWatchedBy, ownPlayer, playsHere } from '../store/seats';
 import { Piece } from '../core/types';
 import { landingTime } from '../components/BoardPiece';
 import { SmallAgainButton } from '../components/AgainButton';
@@ -33,7 +34,6 @@ import {
   describeOnlyChoice,
   describeEvent,
   describeLastAction,
-  describeOthersActions,
   describeSelection,
   describeSuggestion,
   errorMessage,
@@ -41,6 +41,7 @@ import {
   findPlayerByFaction,
   getPlayerFaction,
   isCountNear,
+  listOthersActions,
 } from '../ui/labels';
 import { endingOf } from '../ui/endings';
 import { PlaybackSpeedContext } from '../ui/playbackSpeed';
@@ -53,7 +54,6 @@ import { useLearned } from '../ui/useLearned';
 const COMPUTER_PAUSE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 400 };
 /** The winning pieces bounce before the end is acted out over the board */
 const ENDING_DELAY_MS = 1100;
-const UNDO_OFF_AFTER_FLIP = '翻棋不能悔棋';
 
 export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   useLearned(DARK_CHESS);
@@ -195,22 +195,26 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
 
   /** Left out when there is nobody to play again with */
   const again = isApart ? room.again : rematch;
-  const outTitle = playerNames[0] === '你' ? '你出局了' : '玩家都出局了';
+  const outTitle = ownPlayer(seats) === 0 ? t.play.youAreOut : t.play.allAreOut;
   const canUndo = !isEnded && findUndoIndex({ history, match, seats }) >= 0;
   // Nothing else blocks undo while the person is still in and has played
   const hasPlayed = history.some(state => !isComputer(seats[state.currentPlayerIndex]));
   const isUndoOffAfterFlip = !canUndo && !isEnded && hasPlayed;
 
   const sayNotOwn = () =>
-    setNotice(match.playerFactionMap[match.currentPlayerIndex] ? '這是對手的棋' : '先翻一顆棋');
+    setNotice(
+      match.playerFactionMap[match.currentPlayerIndex]
+        ? t.darkChess.notYours
+        : t.darkChess.flipFirst
+    );
 
   const others =
     (match.turnCount ?? 0) > match.mode.playerCount
-      ? describeOthersActions(match, history, playerNames)
-      : null;
+      ? listOthersActions(match, history, playerNames)
+      : [];
   const selection = selectedPiece && describeSelection(match, selectedPiece);
   const hint = isEnded
-    ? '結束'
+    ? t.play.ended
     : heldUp
       ? heldUp
       : isOut && isApart
@@ -219,24 +223,27 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           ? describeLastAction(match, playerNames)
           : isOthersTurn
             ? isComputerTurn
-              ? '電腦在想…'
-              : '對手在想…'
+              ? t.play.computerThinks
+              : t.play.rivalThinks
             : suggestion
               ? describeSuggestion(match, suggestion)
-              : (selection ?? others ?? describeOnlyChoice(match) ?? '');
+              : (selection ?? (others.join(t.marks.gap) || (describeOnlyChoice(match) ?? '')));
 
   const turnName = playerNames[match.currentPlayerIndex];
   const turnFaction = getPlayerFaction(match, match.currentPlayerIndex);
   // In words too wherever there is room; two other players' actions fill the line
   const isWaiting = !isEnded && !isOut && !isOthersTurn && !isHeldUp && !suggestion && !selection;
-  const hasRoomForTurn = isWaiting && !others?.includes('　');
+  const hasRoomForTurn = isWaiting && others.length < 2;
   const spoken = [
     match.lastAction && !isLookingOn && describeLastAction(match, playerNames),
-    !isEnded && `輪到${turnName}${turnFaction ? `（${factionName(turnFaction.color)}）` : ''}`,
+    !isEnded &&
+      (turnFaction
+        ? t.play.turnOf(turnName, factionName(turnFaction.color))
+        : t.play.turn(turnName)),
     hint,
   ]
     .filter(Boolean)
-    .join('。');
+    .join(t.marks.stop);
 
   if (isEnded && isReviewing) {
     return (
@@ -244,7 +251,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <Replay
           game={{ match, history, seats, matchCheat }}
           firstStep={history.length}
-          buttons={[{ icon: 'home', label: '選單', onPress: goHome }]}
+          buttons={[{ icon: 'home', label: t.common.menu, onPress: goHome }]}
           again={again && { onPress: again, isWaiting: isApart && room.isWaiting }}
         />
         {room.dialog}
@@ -255,12 +262,12 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   return (
     <View style={gameStyles.screen}>
       <View style={gameStyles.header}>
-        <IconButton icon="home" label="選單" onPress={goHome} onName={setNotice} />
+        <IconButton icon="home" label={t.common.menu} onPress={goHome} onName={setNotice} />
         {isLeftToComputers && !isEnded && <SmallAgainButton onPress={rematch} />}
         {!isApart && (!isLeftToComputers || isEnded) && (
           <IconButton
             icon="restart"
-            label={isEnded ? '再玩' : '重來'}
+            label={isEnded ? t.play.playAgain : t.play.restart}
             onPress={isEnded || !match.turnCount ? rematch : () => setAskRestart(true)}
             onName={setNotice}
           />
@@ -269,7 +276,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           <Countdown
             left={match.movesWithoutCapture}
             isNear={isCountNear(match)}
-            end={match.mode.ruleSet.mostCapturesWin ? '結算' : '和棋'}
+            isCounted={match.mode.ruleSet.mostCapturesWin}
             isShort={isLeftToComputers}
             onPress={() => setNotice(describeCount(match))}
           />
@@ -281,17 +288,17 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
           <>
             <IconButton
               icon="undo"
-              label="悔棋"
+              label={t.play.undo}
               disabled={!canUndo}
               onPress={undo}
               onDisabledPress={
-                isUndoOffAfterFlip ? () => setNotice(UNDO_OFF_AFTER_FLIP) : undefined
+                isUndoOffAfterFlip ? () => setNotice(t.darkChess.noUndoAfterFlip) : undefined
               }
               onName={setNotice}
             />
             <IconButton
               icon="bulb"
-              label="提示"
+              label={t.play.hint}
               disabled={isEnded || isComputerTurn}
               onPress={suggest}
               onName={setNotice}
@@ -300,7 +307,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         )}
         <IconButton
           icon="help"
-          label="玩法"
+          label={t.common.howToPlay}
           onPress={() => setShowRules(true)}
           onName={setNotice}
         />
@@ -315,7 +322,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       />
       <StatusLine
         lead={
-          isLeftToComputers && !isEnded ? outTitle : hasRoomForTurn ? `輪到${turnName}` : undefined
+          isLeftToComputers && !isEnded
+            ? outTitle
+            : hasRoomForTurn
+              ? t.play.turn(turnName)
+              : undefined
         }
         text={hint}
         spoken={spoken}
@@ -362,9 +373,11 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
         <RulesDialog
           mode={match.mode}
           note={
-            matchCheat?.color ? `${playerNames[0]}是${factionName(matchCheat.color)}` : undefined
+            matchCheat?.color
+              ? t.players.is(playerNames[0], factionName(matchCheat.color))
+              : undefined
           }
-          closeLabel="開始玩"
+          closeLabel={t.play.startPlaying}
           onClose={() => markIntroduced(match.mode.id)}
         />
       )}
@@ -388,7 +401,7 @@ export const GameScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
       {showRules && (
         <RulesDialog
           mode={match.mode}
-          note={matchCheat ? `作弊：${describeCheat(matchCheat, seats)}` : undefined}
+          note={matchCheat ? t.darkChess.cheating(describeCheat(matchCheat, seats)) : undefined}
           onClose={() => setShowRules(false)}
         />
       )}
