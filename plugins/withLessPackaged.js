@@ -20,8 +20,7 @@ const { withDangerousMod, withGradleProperties } = require('expo/config-plugins'
 const PROPERTIES = {
   'android.enableMinifyInReleaseBuilds': 'true',
   'android.enableShrinkResourcesInReleaseBuilds': 'true',
-  'android.packagingOptions.excludes':
-    '/org/bouncycastle/**,/org/apache/commons/codec/language/**',
+  'android.packagingOptions.excludes': '/org/bouncycastle/**,/org/apache/commons/codec/language/**',
   'expo.gif.enabled': 'false',
   'expo.webp.enabled': 'false',
 };
