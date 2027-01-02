@@ -117,7 +117,7 @@ class Node:
 def rooms():
     # The emulated phone finds this computer at 10.0.2.2, and is itself 10.0.2.15 or 10.0.2.16
     start(); host = Node(LISTEN_PORT='28617')
-    host.tell(do='open', gameId='dark-chess', table=['you', 'guest', 'empty']); time.sleep(2)
+    host.tell(do='open', gameId='dark-chess', table=['you', 'guest', 'normal']); time.sleep(2)
     print('host', host.stage(), host.log[-5:])
     tap('加入'); b = find('房號', True); adb('shell input text 10.0.2.2'); time.sleep(1); picture('join')
     adb('shell input keyevent 66'); time.sleep(5); tap('開始玩', tries=3, need=False); picture('joined')
@@ -149,6 +149,20 @@ def hotspot():
     adb('shell ip link del wlan9'); time.sleep(2); start(); tap('暗棋'); tap('左邊：', exact=False); tap('別支手機'); tap('開始'); time.sleep(4); picture('no-network')
     note(f"no network at all, says so: {see('打開熱點', tries=3)}"); adb('shell svc wifi enable'); note(f'crashes {crashes()}'); stop()
 
+def sound():
+    """Whether Android sees the app play sounds, and whether joining a room with everybody in it plays"""
+    note('sound: ' + install('new.apk')); adb('logcat -c'); start()
+    uid = re.search(r'userId=(\d+)|uid=(\d+)', adb(f'shell dumpsys package {APP}')); uid = next(g for g in uid.groups() if g)
+    def seen(): return [l.strip()[:240] for l in adb('shell dumpsys audio', 60).split('\n') if f'u/pid:{uid}' in l or f'uid:{uid}' in l or f'uid/pid:{uid}' in l]
+    for name in ('暗棋', '黑白棋'):
+        tap(name); tap('開始'); tap('開始玩', tries=4, need=False)
+        if name == '暗棋': play_some()
+        else: time.sleep(15)
+        a = seen(); print('AUDIO', name, len(a)); print('\n'.join(a[-14:])); tap('選單')
+    note(f'audio lines of the app: {len(a)}, started: {sum("started" in l for l in a)}')
+    flinger = adb('shell dumpsys media.metrics', 60); print('METRICS', len(re.findall(APP, flinger)))
+    print(adb('logcat -d | grep -iE "expo-av|exoplayer|MediaCodec|AudioTrack|ReactNativeJS" | tail -40', 60)); note(f'crashes {crashes()}'); stop(); rooms()
+
 def shots():
     """The screens for the store page, of the app itself, with a tidy status bar"""
     note('for the store: ' + install('new.apk'))
@@ -174,7 +188,7 @@ def shots():
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in (shots,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms, hotspot)):
+for part in (sound,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms, hotspot)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
