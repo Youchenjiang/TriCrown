@@ -131,8 +131,9 @@ def animals():
     tap('開始'); tap('開始玩', tries=4, need=False); tap('開戰'); time.sleep(12); note(f'in the game the same: {who() == first}'); picture('animal-game')
     for i in range(6):
         b = None
-        adb('shell input swipe 270 690 270 860 400'); time.sleep(7)
-    picture('animal-later'); tap('選單'); stop(); start(); tap('繼續彈棋', exact=False); time.sleep(4); note(f'after a restart the same: {who() == first}'); picture('animal-restart')
+        for x, y in ((178, 785), (205, 765), (268, 815), (310, 795)): adb(f'shell input swipe {x} {y} {x} {y+150} 500'); time.sleep(.4)
+        time.sleep(7)
+    picture('animal-later'); note('later: ' + ' '.join(t for t, d, r, b in words() if '輪' in t or t.startswith('剩'))); tap('選單'); stop(); start(); tap('繼續彈棋', exact=False); time.sleep(4); note(f'after a restart the same: {who() == first}'); picture('animal-restart')
     tap('選單'); tap('彈棋'); note(f'at the table the same: {who() == first}'); note(f'crashes {crashes()}'); stop()
 
 def fresh():
