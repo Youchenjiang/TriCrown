@@ -13,15 +13,6 @@ export const tanQi = {
   ],
   unit: (word: string, skill: string) => `${word}：${skill}`,
 
-  /** What a computer is like, in three characters */
-  personalities: {
-    bold: '愛進攻',
-    central: '躲中間',
-    steady: '穩重派',
-    distant: '愛飛車',
-    patient: '撿便宜',
-  },
-
   // Lining up
   waitForOthers: '等別人排好',
   pressPiece: '點棋子，換兵種或換位置',

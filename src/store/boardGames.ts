@@ -6,7 +6,8 @@
 import { create } from 'zustand';
 import { AnyGame, BOARD_GAMES, findGame } from '../games';
 import { hasLearned } from '../games/learning';
-import type { AnyLevel, Style } from '../games/types';
+import type { Animal, AnyLevel, Style } from '../games/types';
+import { charactersFor, drawAnimals } from './animals';
 import {
   PastPlay,
   Play,
@@ -32,6 +33,7 @@ import {
   computersIn,
   isComputer,
   isSolo,
+  needsRoom,
   OwnSeat,
   othersBeside,
   ownBeside,
@@ -78,7 +80,7 @@ export interface ApartPlay {
 /** What a phone that does not run the game itself is told about it, through `showPlayTo` */
 export interface FollowedPlay {
   gameId: string;
-  play: Pick<Play, 'seats' | 'state' | 'steps'>;
+  play: Pick<Play, 'seats' | 'state' | 'steps' | 'characters'>;
   /** The first position of a new game, rather than the course of the one being played */
   isNew: boolean;
   askHost: (action: unknown, turn: number) => void;
@@ -96,6 +98,10 @@ interface BoardGamesState {
   /** Id of the chosen board, by game; left out until somebody chooses */
   variants: Record<string, string>;
   setVariant: (gameId: string, variant: string) => void;
+  /** Who sits at the table, by game: the near seat and the two others. Only some games have them. */
+  animals: Record<string, Animal[]>;
+  /** Somebody comes to the table, and finds others there, or whoever they still play with */
+  sitDown: (gameId: string) => void;
   records: Record<string, PlayRecord>;
   /** The latest decided games, newest first */
   pastPlays: PastPlay[];
@@ -151,11 +157,12 @@ function think(
   const view = (state: unknown) => game.engine.viewFor(state, player);
   const canBeMaster = !!game.hasMaster && hasLearned(game.id);
   const known = level === 'master' && !canBeMaster ? 'hard' : level;
+  const character = play.characters?.[player];
   return game.chooseAction(view(play.state), player, known, {
     random: Math.random,
     isPastDeadline: () => Date.now() > deadline,
     recent: play.steps.slice(-RECENT_POSITIONS).map(({ before }) => view(before)),
-    ...(style && { style }),
+    ...(style ? { style } : character && { character }),
   });
 }
 
@@ -269,7 +276,28 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     set({ apart: { ...apart, play: { ...apart.play, seats } } });
   };
 
-  const begin = (game: AnyGame, seats: Player[], variant?: string) => {
+  /** The animals at the table in the order of play, whoever begins */
+  const animalsFor = (game: AnyGame, seats: Player[]): Animal[] => {
+    if (!get().animals[game.id]) get().sitDown(game.id);
+    const [own, ...others] = get().animals[game.id];
+    const taken = seatsAtTable(game, get().others[game.id]);
+    const places = others.filter((_, i) => taken[i] !== 'empty');
+    if (!needsRoom(seats)) return [own, ...places];
+    // With other phones the order changes: a computer is found by its place among the computers
+    const computers = places.filter((_, i) => isComputer(taken.filter(s => s !== 'empty')[i]));
+    return seats.map(seat => (isComputer(seat) && computers.shift()) || own);
+  };
+  const castFor = (game: AnyGame, seats: Player[], animals?: (Animal | null | undefined)[]) =>
+    game.hasAnimals && {
+      characters: charactersFor(seats, animals ?? animalsFor(game, seats)),
+    };
+
+  const begin = (
+    game: AnyGame,
+    seats: Player[],
+    variant?: string,
+    animals?: (Animal | null | undefined)[]
+  ) => {
     // Whoever was knocked out need not watch the rest, but somebody still wins it
     const last = get().plays[game.id];
     if (last && !game.engine.result(last.state) && areAllOut(game, last)) {
@@ -281,7 +309,8 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     }
     lastPlayId += 1;
     const state = game.engine.start(seats.length, Math.random, variant);
-    update(game, { id: lastPlayId, gameId: game.id, seats, state, steps: [] });
+    const cast = castFor(game, seats, animals);
+    update(game, { id: lastPlayId, gameId: game.id, seats, state, steps: [], ...cast });
   };
 
   /** Calls back with the game and what is being played of it */
@@ -295,6 +324,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
     owns: {},
     others: {},
     variants: {},
+    animals: {},
     records: {},
     pastPlays: [],
     plays: {},
@@ -333,11 +363,28 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       saveShared();
     },
 
+    sitDown: gameId => {
+      const game = findGame(gameId);
+      if (!game?.hasAnimals) return;
+      const play = get().plays[gameId];
+      const [own, ...rest] =
+        (isPlayUnfinished(play) && play.characters?.map(one => one?.animal)) || [];
+      const others = seatsAtTable(game, get().others[gameId]).map(seat =>
+        seat === 'empty' ? null : rest.shift()
+      );
+      set({ animals: { ...get().animals, [gameId]: drawAnimals([own, ...others]) } });
+    },
+
     swapOthers: gameId => {
       const game = findGame(gameId);
       if (!game) return;
       const others = [...seatsAtTable(game, get().others[gameId])].reverse();
-      set({ others: { ...get().others, [gameId]: others } });
+      const { animals } = get();
+      const [own, ...rest] = animals[gameId] ?? [];
+      set({
+        others: { ...get().others, [gameId]: others },
+        ...(own && { animals: { ...animals, [gameId]: [own, ...rest.reverse()] } }),
+      });
       saveShared();
     },
 
@@ -354,7 +401,14 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       begin(game, seats, variantAtTable(game, get().variants[gameId]));
     },
     rematch: gameId =>
-      withPlay(gameId, (game, { seats, state }) => begin(game, seats, game.variantOf?.(state))),
+      withPlay(gameId, (game, { seats, state, characters }) =>
+        begin(
+          game,
+          seats,
+          game.variantOf?.(state),
+          characters?.map(one => one?.animal)
+        )
+      ),
 
     startApart: (gameId, seats, chosen) => {
       const game = findGame(gameId);
@@ -365,7 +419,7 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       const state = game.engine.start(seats.length, Math.random, variant);
       set({
         apart: {
-          play: { id: lastPlayId, gameId, seats, state, steps: [] },
+          play: { id: lastPlayId, gameId, seats, state, steps: [], ...castFor(game, seats) },
           askHost: null,
           isAsking: false,
         },
@@ -373,13 +427,14 @@ export const useBoardGames = create<BoardGamesState>((set, get) => {
       });
     },
 
-    follow: ({ gameId, play: { seats, state, steps }, isNew, askHost }) => {
+    follow: ({ gameId, play: { seats, state, steps, characters }, isNew, askHost }) => {
       const game = findGame(gameId);
       if (!game) return;
       const before = get().apart?.play;
       const isSame = !isNew && before?.gameId === gameId;
       if (!isSame) lastPlayId += 1;
-      const now = { id: isSame ? before.id : lastPlayId, gameId, seats, state, steps };
+      const id = isSame ? before.id : lastPlayId;
+      const now = { id, gameId, seats, state, steps, ...(characters && { characters }) };
       set({ apart: { play: now, askHost, isAsking: false }, suggestion: null });
       const wasEnded = isSame && game.engine.result(before.state) !== null;
       if (game.engine.result(state) && !wasEnded) keep(game, now);

@@ -6,19 +6,20 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
+import type { Play } from '../store/play';
 import { Player, isComputer } from '../store/seats';
 import { Tally, countGames } from '../store/scoreStore';
 import { describeTally } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE } from '../ui/theme';
 import { Banner, bannerTitle } from './Banner';
-import { Icon } from './IconButton';
-import { BOT_ICONS } from './SeatView';
+import { ComputerIcon } from './ComputerIcon';
 
 const SHOWN_MS = 2400;
 
 interface RoundBannerProps {
   names: string[];
   seats: Player[];
+  characters?: Play['characters'];
   tallies: Tally[];
   /** Seen; it does not come back when the board was covered in between */
   onDone: () => void;
@@ -26,7 +27,7 @@ interface RoundBannerProps {
 
 export const RoundBanner: React.FC<RoundBannerProps> = props => {
   // What was true at the start
-  const [{ names, seats, tallies, onDone }] = useState(props);
+  const [{ names, seats, characters = [], tallies, onDone }] = useState(props);
   return (
     <Banner testID="round-banner" shownMs={SHOWN_MS} onDone={onDone}>
       <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[bannerTitle, styles.round]}>
@@ -38,7 +39,12 @@ export const RoundBanner: React.FC<RoundBannerProps> = props => {
           <View key={name} style={styles.row}>
             <View style={styles.who}>
               {isComputer(seat) && (
-                <Icon name={BOT_ICONS[seat]} size={19} color={COLORS.accentText} />
+                <ComputerIcon
+                  level={seat}
+                  animal={characters[player]?.animal}
+                  size={19}
+                  color={COLORS.accentText}
+                />
               )}
               <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.name}>
                 {name}

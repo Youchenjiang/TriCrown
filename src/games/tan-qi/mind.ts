@@ -1,6 +1,6 @@
 /**
- * Who will win from here? Nobody wrote that down: the computer played more than 20,000 games
- * against itself, and a small net learned it from how they ended. learned.ts holds that.
+ * Who will win from here? Nobody wrote that down: the computer played tens of thousands of
+ * games against itself, and a small net learned it from how they ended. learned.ts holds that.
  *
  * It sees who could throw out whom, how near the edge everybody is, and whose turn it is.
  */

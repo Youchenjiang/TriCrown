@@ -6,7 +6,7 @@
 import type { ThinkingOptions } from '../types';
 import { State, engine, isAllowed, playerCountOf } from './engine';
 import { judge } from './judge';
-import { Personality, isLate, likingOf } from './personalities';
+import { Way, isLate, likingAfterwards, likingOf } from './personalities';
 import type { Shot } from './physics';
 import { Aims, findIdeas, findWays, shaken } from './shots';
 
@@ -58,8 +58,6 @@ const TRIES = 50;
 const KEPT = 0.6;
 /** How much it believes that it can go on as planned */
 const PLAN = 0.9;
-/** It gives in to its liking for weight only so far: it can't tell as well what that costs it */
-const HEFT = 0.2;
 
 type Options = Pick<ThinkingOptions, 'random' | 'isPastDeadline' | 'style'>;
 
@@ -99,7 +97,7 @@ export function thinkAhead(
   state: State,
   player: number,
   hand: number,
-  personality: Personality | null,
+  way: Way | null,
   { random, isPastDeadline, style = {} }: Options
 ): Shot | null {
   const {
@@ -111,10 +109,9 @@ export function thinkAhead(
     belief,
     roams,
   } = isLate(state) ? FEW : MANY;
-  const own = isLate(state) ? null : personality;
+  const own = isLate(state) ? null : way;
   const worthOf = (after: State) =>
-    judge(state, player, after.spots, style) +
-    (own ? likingOf(own, state, after, player, HEFT) : 0);
+    judge(state, player, after.spots, style) + (own ? likingOf(own, state, after, player) : 0);
 
   /** What a position is worth once everybody had their turn */
   const thinkOn = (after: State): number => {
@@ -129,7 +126,7 @@ export function thinkAhead(
       if (!answer) break;
       now = answer.after;
     }
-    let value = worthOf(now);
+    let value = worthOf(now) + (own ? likingAfterwards(own, state, now) : 0);
     if (now.turn === player && !engine.result(now)) {
       const next = findBest(now, player, aims, followUps, worthOf, isPastDeadline);
       if (next) value += PLAN * Math.max(0, next.value - value);

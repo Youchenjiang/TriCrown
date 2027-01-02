@@ -166,7 +166,8 @@ const plugIn = (game: AnyGame): RoomGame => ({
     const isNext = sent.steps.length === 1 && known?.length === turn - 1;
     if (isWhole ? sent.steps.length !== turn : !isNext) return false;
     const steps = isWhole ? sent.steps : [...known!, ...sent.steps];
-    follow({ gameId: game.id, play: { seats, state: sent.state, steps }, isNew, askHost });
+    const { state, characters } = sent;
+    follow({ gameId: game.id, play: { seats, state, steps, characters }, isNew, askHost });
     return true;
   },
   leave: () => useBoardGames.getState().endApart(),

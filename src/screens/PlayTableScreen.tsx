@@ -33,7 +33,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
   onWait,
 }) => {
   const { owns, setOwn, others: allOthers, setOther, plays, records, start } = useBoardGames();
-  const { variants, setVariant, swapOthers } = useBoardGames();
+  const { variants, setVariant, swapOthers, animals } = useBoardGames();
   useLearned(game.id);
   const [showCorner, setShowCorner] = useState(false);
   const own = owns[game.id] ?? 'you';
@@ -57,6 +57,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
         own={own}
         onOwnChange={seat => setOwn(game.id, seat)}
         others={others}
+        animals={animals[game.id]}
         canBeEmpty={game.playerCounts.includes(2)}
         hasMaster={game.hasMaster}
         onChange={(index, seat) => setOther(game.id, index, seat)}
