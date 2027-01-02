@@ -125,6 +125,25 @@ def rooms():
     note(f'opens a room: guest says {guest.stage()}, turn {guest.turn()}'); picture('room-played'); print(guest.log[-5:])
     guest.end(); note(f'crashes {crashes()}'); stop()
 
+def hotspot():
+    """A made-up hotspot: a network of its own, which this phone is at the head of"""
+    def up():
+        made = adb('shell "ip link add wlan9 type dummy && echo made"')
+        if 'made' not in made: made = adb('shell "ip link add wlan9 type veth peer name peer9 && ip link set peer9 up && echo made"')
+        adb('shell ip addr add 192.168.43.1/24 dev wlan9'); adb('shell ip link set wlan9 up'); print(adb('shell ip -4 addr')); return 'made' in made
+    if not up(): return note('no made-up hotspot on this emulator')
+    def room(name):
+        start(); tap('暗棋'); tap('左邊：', exact=False); tap('別支手機'); tap('開始'); time.sleep(4); picture(name)
+        print([w[:2] for w in words() if any(w[:2])])
+    room('hotspot-and-wifi'); note(f"Wi-Fi and hotspot, two numbers: {see('連熱點的手機', tries=3) and see('192.168.43.1', tries=2)}"); stop()
+    adb('shell svc wifi disable'); time.sleep(8); print(adb('shell ip -4 addr'))
+    room('hotspot-alone'); note(f"hotspot alone, has a number: {see('192.168.43.1', tries=3)}")
+    adb('forward tcp:28999 tcp:28617'); guest = Node(CONNECT_PORT='28999'); guest.tell(do='join', typed='1'); time.sleep(6)
+    tap('開始玩', tries=3, need=False); guest.tell(do='playOn', isOn=True); play_some(); play_some()
+    note(f'hotspot alone, plays: guest says {guest.stage()}, turn {guest.turn()}'); picture('hotspot-played'); guest.end(); stop()
+    adb('shell ip link del wlan9'); time.sleep(2); start(); tap('暗棋'); tap('左邊：', exact=False); tap('別支手機'); tap('開始'); time.sleep(4); picture('no-network')
+    note(f"no network at all, says so: {see('打開熱點', tries=3)}"); adb('shell svc wifi enable'); note(f'crashes {crashes()}'); stop()
+
 def shots():
     """The screens for the store page, of the app itself, with a tidy status bar"""
     note('for the store: ' + install('new.apk'))
@@ -150,7 +169,7 @@ def shots():
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in (shots,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms)):
+for part in (shots,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, rooms, hotspot)):
     try: part()
     except Exception as e:
         ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
