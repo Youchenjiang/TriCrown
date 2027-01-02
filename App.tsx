@@ -69,6 +69,7 @@ export default function App() {
   const restoreLanguage = useLanguage(state => state.restore);
   const language = useLanguage(state => state.language);
   const setLastGame = useBoardGames(state => state.setLastGame);
+  const sitDown = useBoardGames(state => state.sitDown);
   const [screen, setScreen] = useState<Screen>(findFirstScreen);
   /** Game on the table or the board */
   const [gameId, setGameId] = useState(() => useOnlineStore.getState().gameId ?? DARK_CHESS);
@@ -199,6 +200,7 @@ export default function App() {
             onContinue={play}
             onOpen={id => {
               setGameId(id);
+              sitDown(id);
               setScreen('table');
             }}
             onJoin={() => setScreen('join')}

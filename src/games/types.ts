@@ -67,6 +67,15 @@ export type Trait = 'greed' | 'care' | 'chase' | 'curious' | 'rush' | 'together'
 /** How much of each; 1, also for what is left out, is the level as it is */
 export type Style = Partial<Record<Trait, number>>;
 
+/** Who the strong computers are. What each of them is like is the same in every game. */
+export type Animal = 'tiger' | 'fox' | 'croc' | 'turtle';
+/** Somebody strong at a table: always the same animal there, but of another mind with every game */
+export interface Character {
+  animal: Animal;
+  /** From 0 up to 1: which of its ways to play it takes to in this game */
+  mood: number;
+}
+
 export interface ThinkingOptions {
   random: () => number;
   /** Ask often: once true, answer at once with the best action so far */
@@ -78,6 +87,8 @@ export interface ThinkingOptions {
    * out of it when there is any style, even an empty one, as for whoever asks for a hint.
    */
   style?: Style;
+  /** Who it is, in games that say `hasAnimals`; anybody when left out */
+  character?: Character;
 }
 
 /** What just happened, for the status line, the sounds and the marks */
@@ -197,11 +208,8 @@ export interface GameDefinition<S = unknown, A = unknown> {
   engine: GameEngine<S, A>;
   /** Whether there is a computer above the hard one */
   hasMaster?: boolean;
-  /**
-   * What a computer is like in this game, in three characters, such as 愛進攻; null when there is
-   * nothing to say, or not yet
-   */
-  describeComputer?(state: S, player: number, level: AnyLevel): string | null;
+  /** Whether the hard computer and the master are animals here, each with ways of its own */
+  hasAnimals?: boolean;
   /** Gets only `viewFor(state, player)`, so a computer cannot peek. */
   chooseAction(view: S, player: number, level: AnyLevel, options: ThinkingOptions): A;
 

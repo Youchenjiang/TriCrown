@@ -7,6 +7,7 @@
  */
 
 import {
+  animals,
   boards,
   common,
   games,
@@ -45,6 +46,7 @@ export const zhHant = {
   common,
   sides,
   levels,
+  animals,
   players,
   games,
   pieces,

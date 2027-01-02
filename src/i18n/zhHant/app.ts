@@ -47,6 +47,13 @@ export const sides = {
 };
 
 export const levels = { easy: '簡單', normal: '普通', hard: '困難', master: '大師' };
+/** The strong computers of some games are animals. In two characters, which stand in for the level */
+export const animals = {
+  tiger: { hard: '老虎', master: '虎王' },
+  fox: { hard: '狐狸', master: '狐仙' },
+  croc: { hard: '鱷魚', master: '鱷霸' },
+  turtle: { hard: '烏龜', master: '龜爺' },
+};
 
 export const players = {
   you: '你',

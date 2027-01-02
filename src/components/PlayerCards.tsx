@@ -7,13 +7,15 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import type { FactionColor } from '../core/types';
+import type { Animal } from '../games/types';
+import { isAnimalLevel } from '../store/animals';
 import { Player, isComputer } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
 import { useIsVeryLow } from '../ui/gameLayout';
 import { describeTally, factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_FONT_SCALE, ONE_LINE } from '../ui/theme';
+import { ComputerIcon } from './ComputerIcon';
 import { Icon } from './IconButton';
-import { BOT_ICONS } from './SeatView';
 
 export interface PlayerCardItem {
   /** Null while the side is not decided */
@@ -23,8 +25,8 @@ export interface PlayerCardItem {
   text: string;
   /** The same for screen readers, when there is more to say */
   spoken?: string;
-  /** What a computer is like, in three characters */
-  habit?: string;
+  /** Who a strong computer is */
+  animal?: Animal;
   isTurn: boolean;
   isOut: boolean;
   /** Games won and lost before this one, from the second in a row on */
@@ -44,7 +46,7 @@ const LOW_NAME_ROW = 22;
 const LOW_COUNT_ROW = 18;
 /** Below this width the picture of a computer stands for the word too */
 const NARROW_SCREEN = 375;
-/** What a number, what a computer is like and the games won need next to each other */
+/** What a number, the name of an animal and the games won need next to each other */
 const FULL_ROW = 114;
 /** Beside the cards of a strip, and between two of them */
 const MARGINS = 20;
@@ -65,7 +67,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
   const scale = Math.min(screen.fontScale, MAX_FONT_SCALE);
   const share = (screen.width - MARGINS - GAP * (players.length - 1)) / players.length;
   // Where not all of it fits, nobody's games won: they are shown before and after every game
-  const hasTallies = isColumn || share >= FULL_ROW * scale || !players.some(({ habit }) => habit);
+  const hasTallies = isColumn || share >= FULL_ROW * scale || !players.some(({ animal }) => animal);
   const isSmall = useIsVeryLow() && isColumn;
   const nameRow = Math.round((isSmall ? LOW_NAME_ROW : NAME_ROW) * scale);
   const countRow = Math.round((isSmall ? LOW_COUNT_ROW : COUNT_ROW) * scale);
@@ -73,9 +75,10 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
   return (
     <View style={[styles.strip, isColumn && styles.column]}>
       {players.map((player, index) => {
-        const { color, name, text, spoken, habit, isTurn, isOut, tally, leads, hint, onPress } =
+        const { color, name, text, spoken, animal, isTurn, isOut, tally, leads, hint, onPress } =
           player;
         const seat = seats[index];
+        const habit = animal && isAnimalLevel(seat) && t.animals[animal][seat];
         const ink = color ? FACTION_INK[color] : COLORS.textMuted;
         const side = color ? factionName(color) : t.sides.undecided;
         return (
@@ -87,7 +90,7 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
             accessibilityLabel={[
               side,
               name,
-              habit,
+              habit || '',
               isOut ? t.play.out : (spoken ?? text),
               tally && describeTally(tally),
             ]
@@ -115,7 +118,12 @@ export const PlayerCards: React.FC<PlayerCardsProps> = ({ players, seats, isColu
                 {side}
               </Text>
               {isComputer(seat) && (
-                <Icon name={BOT_ICONS[seat]} size={15} color={isTurn ? '#FFFFFF' : COLORS.accent} />
+                <ComputerIcon
+                  level={seat}
+                  animal={animal}
+                  size={15}
+                  color={isTurn ? '#FFFFFF' : COLORS.accent}
+                />
               )}
               <Text
                 maxFontSizeMultiplier={MAX_FONT_SCALE}

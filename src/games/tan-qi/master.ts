@@ -7,7 +7,7 @@
 import type { ThinkingOptions } from '../types';
 import { State, engine, isAllowed, playerCountOf } from './engine';
 import { foresee } from './mind';
-import { Personality, isLate, likingOf } from './personalities';
+import { Way, isLate, likingAfterwards, likingOf } from './personalities';
 import type { Shot } from './physics';
 import { Aims, findIdeas, findWays, shaken } from './shots';
 
@@ -51,10 +51,11 @@ export function thinkAsMaster(
   state: State,
   player: number,
   hand: number,
-  personality: Personality | null,
+  way: Way | null,
   { random, isPastDeadline }: Options
 ): Shot | null {
-  /** How likely it still wins once everybody has answered as they like best */
+  const own = isLate(state) ? null : way;
+  /** How good it still is for it once everybody has answered as they like best */
   const thinkOn = (after: State): number => {
     let now = after;
     let chances = foresee(after);
@@ -73,10 +74,10 @@ export function thinkAsMaster(
       now = best.after;
       chances = best.chances;
     }
-    return BELIEF * chances[player] + (1 - BELIEF) * plain;
+    const liking = own ? LIKING * likingAfterwards(own, state, now) : 0;
+    return BELIEF * chances[player] + (1 - BELIEF) * plain + liking;
   };
 
-  const own = isLate(state) ? null : personality;
   const tried: Favourite[] = [];
   const shots = [...findIdeas(state, player, OWN_AIMS, TRIES, true), ...findWays(state, player)];
   for (const shot of shots) {

@@ -6,17 +6,19 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { FactionColor } from '../core/types';
+import type { Animal } from '../games/types';
 import { Player, isComputer } from '../store/seats';
 import { Tally, countGames } from '../store/scoreStore';
 import { describeShortTally, describeTally, factionName } from '../ui/labels';
 import { COLORS, FACTION_INK, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
-import { Icon } from './IconButton';
-import { BOT_ICONS } from './SeatView';
+import { ComputerIcon } from './ComputerIcon';
 
 export interface ResultRow {
   color?: FactionColor | null;
   name: string;
   seat: Player;
+  /** Who a strong computer was */
+  animal?: Animal;
   /** Such as 剩 8 */
   text: string;
 }
@@ -33,7 +35,7 @@ export const ResultRows: React.FC<ResultRowsProps> = ({ rows, tallies, isShort }
   const isScored = countGames(tallies) > 1;
   return (
     <>
-      {rows.map(({ color, name, seat, text }, player) => {
+      {rows.map(({ color, name, seat, animal, text }, player) => {
         const describe = isShort ? describeShortTally : describeTally;
         const score = isScored ? describe(tallies![player]) : '';
         const stat = (
@@ -55,7 +57,7 @@ export const ResultRows: React.FC<ResultRowsProps> = ({ rows, tallies, isShort }
             </Text>
             <View style={styles.who}>
               <View style={styles.named}>
-                {isComputer(seat) && <Icon name={BOT_ICONS[seat]} size={18} />}
+                {isComputer(seat) && <ComputerIcon level={seat} animal={animal} size={18} />}
                 <Text
                   maxFontSizeMultiplier={MAX_READING_SCALE}
                   numberOfLines={1}
