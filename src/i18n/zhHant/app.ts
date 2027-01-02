@@ -224,14 +224,11 @@ export const room = {
   retry: '再試一次',
   searching: '正在找房間…',
   sameWifi: '手機都連同一個 Wi-Fi 或熱點',
-  /** On a phone with neither: what to do about it */
-  noWifiHere: '沒有 Wi-Fi 也能玩',
-  useHotspot: '請其中一人開熱點，其他人連上去',
-  /** Of the game alone: other apps on these phones may well use some */
-  noData: '棋局只在手機之間傳，不用流量',
-  /** Under the picture that the camera of another phone reads */
-  scan: '連好後，用手機相機掃也能加入',
-  code: '加入房間的二維碼',
+  /** On a phone with neither. Only the game needs no data: other apps on it may well use some. */
+  useHotspot: '請其中一人開熱點，其他人連上去\n下棋不用流量',
+  /** The picture that the camera of another phone reads, and what stands above it */
+  code: '二維碼',
+  scan: '用手機相機掃',
   /** After such a picture was read */
   joinThis: '加入這個房間？',
   leavesThis: '會離開現在的房間',

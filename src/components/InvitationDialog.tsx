@@ -57,19 +57,17 @@ export const InvitationDialog: React.FC<InvitationDialogProps> = ({
       >
         {numbers}
       </Text>
-      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
-        {invitation.join('\n')}
-      </Text>
-      <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
-        {isInRoom ? t.room.leavesThis : t.room.sameWifi}
-      </Text>
+      {isInRoom && (
+        <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
+          {t.room.leavesThis}
+        </Text>
+      )}
     </Dialog>
   );
 };
 
 const styles = StyleSheet.create({
   number: { fontSize: 64, fontWeight: 'bold', textAlign: 'center', color: COLORS.accent },
-  address: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
   note: {
     marginTop: 12,
     fontSize: 16,

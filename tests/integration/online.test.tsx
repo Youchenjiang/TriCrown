@@ -137,11 +137,10 @@ describe('Opening a room', () => {
     noWifiOnce();
     await openRoom();
     await see('先連上 Wi-Fi 或打開熱點');
-    expect(screen.getByText('請其中一人開熱點，其他人連上去')).toBeTruthy();
-    expect(screen.getByText('棋局只在手機之間傳，不用流量')).toBeTruthy();
+    expect(screen.getByText(/^請其中一人開熱點/)).toBeTruthy();
     fireEvent.press(screen.getByText('再試一次'));
     await see('還沒來');
-    expect(screen.queryByText('請其中一人開熱點，其他人連上去')).toBeNull();
+    expect(screen.queryByText(/^請其中一人開熱點/)).toBeNull();
   });
 
   it('should be found at the address of the hotspot on the phone that shares it', async () => {
@@ -182,15 +181,17 @@ describe('Opening a room', () => {
     connected('wlan0 192.168.1.7 joined\nap0 192.168.210.77 shared\n');
     await openRoom();
     await see('還沒來');
-    expect(screen.getByLabelText('加入房間的二維碼')).toBeTruthy();
-    expect(screen.getByText('連好後，用手機相機掃也能加入')).toBeTruthy();
+    expect(screen.queryByLabelText('二維碼')).toBeNull();
+    fireEvent.press(screen.getByText('二維碼'));
+    expect(screen.getByLabelText('二維碼')).toBeTruthy();
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByLabelText('二維碼')).toBeNull();
   });
 
   it('should show no code for an address that no phone would take from one', async () => {
     await openRoom(); // At 127.0.0.1
     await see('還沒來');
-    expect(screen.queryByLabelText('加入房間的二維碼')).toBeNull();
-    expect(screen.queryByText('連好後，用手機相機掃也能加入')).toBeNull();
+    expect(screen.queryByText('二維碼')).toBeNull();
   });
 
   it('should tell what the system said when it cannot be opened', async () => {
@@ -307,7 +308,6 @@ describe('Coming from a QR code', () => {
     await openApp();
     await see('加入這個房間？');
     expect(screen.getByLabelText('房號 23')).toBeTruthy();
-    expect(screen.getByText('192.168.1.23')).toBeTruthy();
     expect(join).not.toHaveBeenCalled();
     fireEvent.press(screen.getAllByText('加入').pop()!);
     expect(join).toHaveBeenCalledWith(['192.168.1.23']);
@@ -407,13 +407,13 @@ describe('Going into a room', () => {
     getIpAddressAsync.mockImplementation(() => Promise.resolve('0.0.0.0'));
     await openApp();
     fireEvent.press(screen.getByText('加入'));
-    await see('請其中一人開熱點，其他人連上去');
+    await waitFor(() => expect(screen.getByText(/^請其中一人開熱點/)).toBeTruthy());
     expect(screen.queryByText('手機都連同一個 Wi-Fi 或熱點')).toBeNull();
     getIpAddressAsync.mockImplementation(() => Promise.resolve('127.0.0.1'));
     await waitFor(() => expect(screen.getByText('手機都連同一個 Wi-Fi 或熱點')).toBeTruthy(), {
       timeout: 5000,
     });
-    expect(screen.queryByText('請其中一人開熱點，其他人連上去')).toBeNull();
+    expect(screen.queryByText(/^請其中一人開熱點/)).toBeNull();
   });
 
   it('should ask the other phone, and show what it says', async () => {

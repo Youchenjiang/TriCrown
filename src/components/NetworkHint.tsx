@@ -3,7 +3,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { t } from '../i18n';
 import { phoneNetwork } from '../net/phoneNetwork';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
@@ -31,30 +31,11 @@ export function useHasNetwork(): boolean {
 }
 
 export const NetworkHint: React.FC = () => (
-  <View style={styles.hint}>
-    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.title}>
-      {t.room.noWifiHere}
-    </Text>
-    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-      {t.room.useHotspot}
-    </Text>
-    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.text}>
-      {t.room.noData}
-    </Text>
-  </View>
+  <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.hint}>
+    {t.room.useHotspot}
+  </Text>
 );
 
 const styles = StyleSheet.create({
-  hint: {
-    paddingVertical: 14,
-    // The longest line still fits on a phone that is 320 dp wide
-    paddingHorizontal: 10,
-    gap: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    backgroundColor: COLORS.surface,
-  },
-  title: { fontSize: 18, fontWeight: 'bold', textAlign: 'center', color: COLORS.text },
-  text: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: COLORS.text },
+  hint: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: COLORS.textMuted },
 });
