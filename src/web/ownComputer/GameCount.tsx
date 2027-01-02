@@ -4,6 +4,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../../i18n';
 import { MOST_GAMES } from '../../store/ownComputer';
 import { COLORS } from '../../ui/theme';
 import { LIST } from './Select';
@@ -17,11 +18,11 @@ export const GameCount: React.FC<{ value: number; onChange: (value: number) => v
   useEffect(() => setText(String(value)), [value]);
   return (
     <View style={styles.row}>
-      <Text style={styles.label}>打幾局</Text>
+      <Text style={styles.label}>{t.ownComputer.games}</Text>
       <input
         type="number"
         inputMode="numeric"
-        aria-label="打幾局"
+        aria-label={t.ownComputer.games}
         min={1}
         max={MOST_GAMES}
         value={text}
@@ -38,7 +39,7 @@ export const GameCount: React.FC<{ value: number; onChange: (value: number) => v
         }}
         style={FIELD}
       />
-      <Text style={styles.note}>{`最多 ${MOST_GAMES}`}</Text>
+      <Text style={styles.note}>{t.ownComputer.mostGames(MOST_GAMES)}</Text>
     </View>
   );
 };

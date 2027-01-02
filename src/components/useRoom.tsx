@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
+import { t } from '../i18n';
 import { useOnlineStore } from '../store/onlineStore';
 import type { Player } from '../store/seats';
 import { KeepAwake } from './KeepAwake';
@@ -56,16 +57,16 @@ export function useRoom({ players, isApart, isEnded, onHome }: RoomOptions): Roo
 
   // With two others, which of them; whoever goes on without the host has nobody left
   const names = usePlayerNames(players, isInRoom).filter((_, i) => seats[i] !== 'here');
-  const missing = names.length === 1 && !isOver ? names[0] : '對手';
+  const missing = names.length === 1 && !isOver ? names[0] : t.players.rival;
   const heldUp =
     !isInRoom || isEnded
       ? null
       : isLeft
-        ? `${missing}離開了`
+        ? t.room.left(missing)
         : isCut
-          ? '斷線了，正在連回'
+          ? t.room.reconnecting
           : seats.includes('away')
-            ? `${missing}斷線，等對方回來`
+            ? t.room.waitingFor(missing)
             : null;
 
   const leaveRoom = useCallback(() => {

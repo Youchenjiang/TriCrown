@@ -6,6 +6,7 @@
 - [專案結構](#專案結構)
 - [規則和畫面分開](#規則和畫面分開)
 - [加一種新棋](#加一種新棋)
+- [畫面上的字](#畫面上的字)
 - [測試](#測試)
 - [網頁版](#網頁版)
 - [版本和發布](#版本和發布)
@@ -37,17 +38,19 @@ src/
 │   ├── three-reversi/    # 黑白棋
 │   └── tan-qi/           # 彈棋
 ├── bots/          # 讓外面的程式和 AI 下棋：共用格式、沙盒、MCP
-├── net/           # 同一個 Wi-Fi 的房間和連線
+├── i18n/          # 畫面上所有的字，一種語言一個資料夾
+├── net/           # 同一個 Wi-Fi 或熱點的房間和連線
 ├── store/         # Zustand：對局、座位、連線、悔棋、存檔、戰績
 ├── screens/       # 首頁、座位、對局、等人、加入、歷史對局、設定
 ├── components/    # 共用的元件
-├── ui/            # 顏色、文字、音效、暗棋的玩法圖卡
+├── ui/            # 顏色、句子怎麼組、音效、暗棋的玩法圖卡
 └── web/           # 只有網頁版用的鍵盤、上一頁和自訂電腦
 
 tests/
 ├── unit/          # 暗棋規則、狀態、連線房間、腳本
 ├── games/         # 其他五種棋的規則、電腦和棋盤
 ├── bots/          # 外面的程式和 AI 看到什麼、能做什麼
+├── i18n/          # 有沒有漏翻或寫死的中文
 ├── integration/   # 從畫面操作整個 App
 ├── lan/           # 模擬兩三支手機連線下棋
 └── native/        # Android 連線套件的修補
@@ -64,11 +67,17 @@ scripts/           # 升版本號、修補連線套件
 
 多支手機一起玩時，手機直接互連，不經過伺服器。開房的手機保管整個局面，別人只收到自己看得到的部分，所以對局結束前，藏起來的棋子不會離開開房的手機。
 
+開熱點的手機在 `expo-network` 裡沒有位址，所以 `scripts/patch-tcp-socket.js` 替連線套件加了 `getAddresses`，`src/net/ownAddresses.ts` 再從裡面挑出 Wi-Fi 和熱點的位址。熱點的位址每支手機、每次都可能不同，不要寫死。
+
 改規則時，程式、測試、App 裡的玩法圖卡和 [RULES.md](RULES.md) 要一起改。
 
 ## 加一種新棋
 
 照 `src/games/types.ts` 做一個資料夾，再加進 `src/games/index.ts`。要讓外面的程式和 AI 也能下，再照 `src/bots/openGame.ts` 加一個檔。選單、座位、電腦停頓、悔棋、存檔、歷史對局和連線都由 App 處理。
+
+## 畫面上的字
+
+看得到、讀得出來的字都放在 `src/i18n/zhHant/`，用 `t` 讀，寫死在別處測試會不過。加一種語言和寫新功能要注意的事在 [TRANSLATING.md](TRANSLATING.md)。
 
 ## 測試
 
@@ -91,7 +100,7 @@ npm run build:web   # 產生 dist/
 - 只有網頁才用的部分在 `App.web.tsx`、`src/web/`、`src/ui/sounds.web.ts` 和 `public/`。
 - 「自訂電腦」只有網頁版有（`src/screens/OwnComputerScreen.web.tsx`）。玩家貼上的程式在 `public/sandbox.html` 裡跑，那一頁沒有網路，也碰不到存檔。它由 `scripts/build-sandbox.js` 產生，`npm run web` 和 `npm run build:web` 會先做好，不用放進 git。「我來下」走的是聯機那條路：自訂電腦坐在別支手機的位子，只看得到那支手機看得到的。
 - 滑桿是 `ThinkingOptions.style`，每種棋的 `computer.ts` 自己決定怎麼用；全部是 1 時，走法必須跟原本一樣（`tests/bots/character.test.ts`）。
-- 大師學到的資料很大（`src/games/*/learned.ts`）。手機 App 直接裝在裡面；網頁版走到那種棋才抓（`learned.web.ts`、`src/games/learning.ts`），還沒抓到時先由「困難」代打，首頁才不會變慢。新的棋資料超過 50 KB 也這樣做。象棋和彈棋的比較小，跟著首頁一起載入。
+- 大師學到的資料很大（`src/games/*/learned.ts`）。手機 App 直接裝在裡面；網頁版走到那種棋才抓（`learned.web.ts`、`src/games/learning.ts`），還沒抓到時先由「困難」代打，首頁才不會變慢。新的棋資料超過 50 KB 也這樣做。象棋和彈棋的比較小，跟著首頁一起載入。自訂電腦的 `sandbox.html` 不能連網路，由網頁把抓到的資料交給它；`tests/bots/sandboxPlays.test.ts` 會真的用打包好的那一頁，讓每種棋、每種程度都下過。
 - 手機橫放時，`public/index.html` 會蓋上「把手機轉直」，只有可以橫放的棋（`GameDefinition.turns`）在畫面上時不蓋。`FreeToTurn.web.tsx` 負責做記號，也在第一次碰棋盤時請瀏覽器進全螢幕。瀏覽器的網址列還在時，高度只剩 270 dp 左右，改橫放的版面要連這個高度一起看。
 - 對局和戰績存在瀏覽器裡，頁面不會把資料送到別的地方。
 - 方向鍵可以在棋盤上移動，Enter 選棋和走棋，Esc 關閉對話框。

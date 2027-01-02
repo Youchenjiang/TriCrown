@@ -35,10 +35,11 @@ const plain = {
   'android/net/LinkProperties': `public class LinkProperties {
     public java.util.List<LinkAddress> getLinkAddresses() { return java.util.List.of(new LinkAddress()); }
     public java.net.Inet4Address getDhcpServerAddress() { return null; }
+    public String getInterfaceName() { return ConnectivityManager.ONLY.name; }
   }`,
   'android/net/NetworkCapabilities': `public class NetworkCapabilities {
-    public static final int TRANSPORT_CELLULAR = 0, TRANSPORT_WIFI = 1, TRANSPORT_ETHERNET = 3;
-    public boolean hasTransport(int type) { return type == TRANSPORT_WIFI; }
+    public static final int TRANSPORT_CELLULAR = 0, TRANSPORT_WIFI = 1, TRANSPORT_ETHERNET = 3, TRANSPORT_VPN = 4;
+    public boolean hasTransport(int type) { return type == ConnectivityManager.ONLY.transport; }
   }`,
   'android/net/NetworkRequest': `public class NetworkRequest {
     public static class Builder {
@@ -51,6 +52,15 @@ const plain = {
     /** What the whole app was tied to */
     public volatile Network bound = null;
     private final Network wifi = new Network();
+    /** The connection it is on, and by what means */
+    public String name = "nothing";
+    public int transport = NetworkCapabilities.TRANSPORT_WIFI;
+    public void joinWith(int transport) throws java.net.SocketException {
+      this.transport = transport;
+      for (java.net.NetworkInterface one : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
+        if (one.isUp() && !one.isLoopback() && one.inetAddresses().anyMatch(address -> address instanceof java.net.Inet4Address))
+          name = one.getName();
+    }
     public static class NetworkCallback {
       public void onAvailable(Network network) {}
       public void onUnavailable() {}

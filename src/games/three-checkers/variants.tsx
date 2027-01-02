@@ -3,15 +3,18 @@
  */
 
 import React from 'react';
+import { t } from '../../i18n';
 import type { GameVariant } from '../types';
 import { SizePicture } from './SizePicture';
-import { SIZES, Size, getStar } from './star';
-
-const NAMES: Record<Size, string> = { small: '小', six: '小', standard: '標準', large: '大' };
+import { SIZES, getStar } from './star';
 
 export const variants: GameVariant[] = SIZES.map(board => ({
   id: board,
-  name: NAMES[board],
-  note: `${getStar(board).piecesPerPlayer} 顆`,
+  get name() {
+    return t.checkers.sizes[board];
+  },
+  get note() {
+    return t.checkers.pieces(getStar(board).piecesPerPlayer);
+  },
   Picture: ({ size }) => <SizePicture board={board} size={size} />,
 }));

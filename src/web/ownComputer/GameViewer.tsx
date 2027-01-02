@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import type { DarkState } from '../../bots/games/darkChess';
 import { seatOf } from '../../bots/series';
 import { IconButton } from '../../components/IconButton';
@@ -106,20 +107,23 @@ export const GameViewer: React.FC<GameViewerProps> = ({ width, course, sitters, 
   const isAtEnd = step >= last;
   const ending =
     typeof outcome === 'number'
-      ? `${nameSitters(sitters)[outcome]}贏：${course.reason}`
+      ? t.ownComputer.wonBecause(nameSitters(sitters)[outcome], course.reason)
       : outcome === 'draw'
-        ? `和局：${course.reason}`
+        ? t.ownComputer.drawBecause(course.reason)
         : outcome === 'foul'
-          ? '程式出錯'
-          : '沒打完';
+          ? t.ownComputer.programFailed
+          : t.ownComputer.stopped;
   const said =
     isAtEnd && isOver
       ? ending
       : matches
         ? describeLastAction(matches[matches.length - 1], names)
         : latest && game
-          ? `${names[latest.player]}${game.describeAction(latest.before, latest.player, latest.action).text}`
-          : '開局';
+          ? t.players.did(
+              names[latest.player],
+              game.describeAction(latest.before, latest.player, latest.action).text
+            )
+          : t.play.opening;
   const dark = matches?.[matches.length - 1];
 
   return (
@@ -140,14 +144,14 @@ export const GameViewer: React.FC<GameViewerProps> = ({ width, course, sitters, 
           )}
         />
       )}
-      <StatusLine lead={`${step}／${last} 步`} text={said} />
+      <StatusLine lead={t.replay.step(step, last)} text={said} />
       <PlaybackSpeedContext.Provider value={speed}>
         <Board width={width} play={play} matches={matches} viewer={viewer} />
       </PlaybackSpeedContext.Provider>
       <View style={styles.controls}>
         <IconButton
           icon={isPlaying && !(isAtEnd && isOver) ? 'pause' : 'play'}
-          label={isPlaying && !(isAtEnd && isOver) ? '暫停' : '播放'}
+          label={isPlaying && !(isAtEnd && isOver) ? t.common.pause : t.common.play}
           onPress={() => {
             const isAgain = isAtEnd && isOver;
             if (isAgain) setStep(0);
@@ -156,7 +160,7 @@ export const GameViewer: React.FC<GameViewerProps> = ({ width, course, sitters, 
         />
         <input
           type="range"
-          aria-label="第幾步"
+          aria-label={t.ownComputer.whichStep}
           min={0}
           max={last}
           value={step}

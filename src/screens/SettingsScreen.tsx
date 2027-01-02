@@ -4,14 +4,16 @@
 
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LANGUAGES, t } from '../i18n';
 import { version } from '../../version.json';
 import { Button } from '../components/Button';
-import { ChoiceRow, SWITCH } from '../components/ChoiceRow';
+import { ChoiceRow, onOrOff } from '../components/ChoiceRow';
 import { NewsDialog } from '../components/NewsDialog';
 import { PrivacyDialog } from '../components/PrivacyDialog';
 import { ProjectLinks } from '../components/ProjectLinks';
 import { Stone } from '../games/three-reversi/Stone';
 import { useGameStore } from '../store/gameStore';
+import { DEVICE, hasLanguages, useLanguage } from '../store/language';
 import { playSound } from '../ui/sounds';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 
@@ -20,6 +22,7 @@ const SIDES = ['green', 'red', 'black'] as const;
 export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => {
   const { sounds, setSounds, vibrates, setVibrates, pace, setPace } = useGameStore();
   const { marksSides, setMarksSides } = useGameStore();
+  const { choice, choose } = useLanguage();
   const [showNews, setShowNews] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
 
@@ -30,58 +33,65 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
         accessibilityRole="header"
         style={styles.title}
       >
-        設定
+        {t.settings.title}
       </Text>
       <ChoiceRow
-        label="音效"
+        label={t.settings.sounds}
         value={sounds ? 'on' : 'off'}
         onChange={value => {
           setSounds(value === 'on');
           if (value === 'on') playSound('move'); // Lets people check how loud it is
         }}
-        choices={SWITCH}
+        choices={onOrOff()}
       />
       <ChoiceRow
-        label="震動"
+        label={t.settings.vibration}
         value={vibrates ? 'on' : 'off'}
         onChange={value => setVibrates(value === 'on')}
-        choices={SWITCH}
+        choices={onOrOff()}
       />
       <ChoiceRow
-        label="電腦速度"
+        label={t.settings.pace}
         value={pace}
         onChange={setPace}
         choices={[
-          { value: 'slow', label: '慢' },
-          { value: 'normal', label: '普通' },
-          { value: 'fast', label: '快' },
+          { value: 'slow', label: t.settings.slow },
+          { value: 'normal', label: t.settings.normal },
+          { value: 'fast', label: t.settings.fast },
         ]}
       />
       <ChoiceRow
-        label="棋子記號"
+        label={t.settings.sideMarks}
         value={marksSides ? 'on' : 'off'}
         onChange={value => setMarksSides(value === 'on')}
-        choices={SWITCH}
+        choices={onOrOff()}
       />
-      <View
-        accessible
-        accessibilityLabel="給不容易分辨顏色的人：每一方的棋子多一個記號"
-        style={styles.sample}
-      >
+      <View accessible accessibilityLabel={t.settings.sideMarksSpoken} style={styles.sample}>
         {SIDES.map(color => (
           <Stone key={color} color={color} size={34} />
         ))}
       </View>
-      <Button kind="primary" label="完成" onPress={onHome} style={styles.back} />
+      {hasLanguages() && (
+        <ChoiceRow
+          label={t.settings.language}
+          value={choice}
+          onChange={choose}
+          choices={[
+            { value: DEVICE, label: t.settings.deviceLanguage },
+            ...Object.entries(LANGUAGES).map(([value, { name }]) => ({ value, label: name })),
+          ]}
+        />
+      )}
+      <Button kind="primary" label={t.common.done} onPress={onHome} style={styles.back} />
       <View style={styles.about}>
         <Pressable
           accessibilityRole="button"
-          accessibilityHint="看這版更新了什麼"
+          accessibilityHint={t.settings.seeNews}
           onPress={() => setShowNews(true)}
           style={({ pressed }) => [styles.small, pressed && styles.pressed]}
         >
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.smallText}>
-            {`三人成棋 ${version}`}
+            {t.settings.version(version)}
           </Text>
         </Pressable>
         <Pressable
@@ -90,7 +100,7 @@ export const SettingsScreen: React.FC<{ onHome: () => void }> = ({ onHome }) => 
           style={({ pressed }) => [styles.small, pressed && styles.pressed]}
         >
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.smallText}>
-            隱私權政策
+            {t.privacy.title}
           </Text>
         </Pressable>
       </View>

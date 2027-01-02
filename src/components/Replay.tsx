@@ -3,6 +3,7 @@
  */
 
 import React, { useState } from 'react';
+import { t } from '../i18n';
 import type { Action } from '../core/types';
 import type { ReplayGame } from '../store/pastGames';
 import { adviseDarkChess } from '../store/gameStore';
@@ -45,10 +46,10 @@ export const Replay: React.FC<PlaybackProps & { game: ReplayGame }> = ({ game, .
               onShow={setShownSideId}
             />
             <StatusLine
-              lead={`${step}／${last} 步`}
+              lead={t.replay.step(step, last)}
               text={
                 advice?.step === step
-                  ? `大師會這樣：${describeSuggestion(shown, advice.action)}`
+                  ? t.replay.masterWould(describeSuggestion(shown, advice.action))
                   : describeLastAction(shown, playerNames)
               }
             />

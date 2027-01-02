@@ -5,9 +5,9 @@
 import net from 'net';
 import { Network, createNetwork, toErrorCode } from '../../../src/net/network';
 import { HostedRoom, JoinedRoom, SeatState, hostRoom, joinRoom } from '../../../src/net/room';
-import { toAddress, toRoomNumber } from '../../../src/net/roomNumber';
+import { toAddress, toAddresses, toRoomNumber } from '../../../src/net/roomNumber';
 
-const network = createNetwork(net as never, async () => '127.0.0.1');
+const network = createNetwork(net as never, async () => []);
 const PORTS = [28700, 28701];
 const open: (() => void)[] = [];
 afterEach(() => open.splice(0).forEach(close => close()));
@@ -195,5 +195,14 @@ describe('Room numbers', () => {
       expect(toAddress(typed, '192.168.1.7')).toBeNull()
     );
     expect(toAddress('23', null)).toBeNull();
+  });
+
+  it('should be looked for on every network of a phone that is on two', () => {
+    const own = ['192.168.1.7', '192.168.43.1'];
+    expect(toAddresses('23', own)).toEqual(['192.168.1.23', '192.168.43.23']);
+    expect(toAddresses('10.0.0.5', own)).toEqual(['10.0.0.5']);
+    expect(toAddresses('10.0.0.5', [])).toEqual(['10.0.0.5']);
+    expect(toAddresses('23', [])).toEqual([]);
+    expect(toAddresses('256', own)).toEqual([]);
   });
 });

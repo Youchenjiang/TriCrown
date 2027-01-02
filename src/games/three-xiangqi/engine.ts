@@ -6,6 +6,8 @@
  * their own turn is out, and their pieces join the side that gave check.
  */
 
+import { t } from '../../i18n';
+import { readEnd } from '../storedReason';
 import type { GameEngine, GameResult } from '../types';
 import { FILES, Geometry, ROWS, getGeometry, toIndex } from './geometry';
 
@@ -31,6 +33,14 @@ export const ownerOf = (cell: number): number => Math.floor((cell - 1) / (KINDS 
 
 /** Turns without a capture after which nobody wins */
 export const QUIET_LIMIT = 120;
+
+/** Part of every decided game that is saved or sent, so these never change (../storedReason.ts) */
+const STORED = {
+  checkmate: '將死對手',
+  stalemate: '對手無路可走',
+  repeated: '同樣的局面出現三次',
+  quiet: '太久沒吃子',
+};
 /** A position that comes up this often ends the game */
 const MOST_REPEATS = 3;
 
@@ -280,7 +290,7 @@ function apply(state: XiangqiState, player: number, action: XiangqiAction): Xian
     next.seen = [];
     next.fallen.push({ side, heir });
     if (next.out.filter(isOut => !isOut).length === 1) {
-      next.result = { winner: next.turn, reason: isMate ? '將死對手' : '對手無路可走' };
+      next.result = { winner: next.turn, reason: isMate ? STORED.checkmate : STORED.stalemate };
       return next;
     }
   }
@@ -288,9 +298,9 @@ function apply(state: XiangqiState, player: number, action: XiangqiAction): Xian
   const print = fingerprint(next.board, next.turn);
   next.seen.push(print);
   if (countSeen(next.seen, print) >= MOST_REPEATS) {
-    next.result = { winner: null, reason: '同樣的局面出現三次' };
+    next.result = { winner: null, reason: STORED.repeated };
   } else if (next.quiet >= QUIET_LIMIT) {
-    next.result = { winner: null, reason: '太久沒吃子' };
+    next.result = { winner: null, reason: STORED.quiet };
   }
   return next;
 }
@@ -312,7 +322,7 @@ export const engine: GameEngine<XiangqiState, XiangqiAction> = {
   playersToAct: state => (state.result ? [] : [state.turn]),
   legalActions,
   apply,
-  result: state => state.result,
+  result: state => readEnd(state.result, STORED, t.xiangqi.endReasons),
   isOut: (state, player) => state.out[player],
   viewFor: state => state,
   revealed: () => false,

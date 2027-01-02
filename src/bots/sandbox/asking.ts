@@ -2,6 +2,7 @@
  * Asks a pasted program for its answers over its channel, and does not wait for ever
  */
 
+import { t } from '../../i18n';
 import type { FromProgram, ToProgram } from './messages';
 
 const LONGEST_MESSAGE = 300;
@@ -39,7 +40,7 @@ export function createAsker(port: MessagePort): Asker {
           reject(failure);
         };
         const timer = setTimeout(
-          () => fail?.({ message: `想太久，超過 ${limitMs / 1000} 秒`, line: null }),
+          () => fail?.({ message: t.programs.tooLong(limitMs / 1000), line: null }),
           limitMs
         );
         port.onmessage = ({ data }: MessageEvent<FromProgram>) => {

@@ -4,6 +4,7 @@
 
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
+import { t } from '../i18n';
 import type { AnyGame } from '../games';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
@@ -46,7 +47,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
   const record = isSolo(seats)
     ? describeRecord(records[playRecordKey(game.id, others)] ?? NO_RECORD)
     : undefined;
-  const cornerText = variant ? '更多' : record ? '戰績' : null;
+  const cornerText = variant ? t.common.more : record ? t.record.title : null;
   const closeCorner = () => setShowCorner(false);
 
   return (
@@ -69,7 +70,7 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
       >
         {needsRoom(others) ? (
           // A game with other phones leaves the unfinished one alone
-          <Button kind="primary" label="開始" onPress={onWait} />
+          <Button kind="primary" label={t.common.start} onPress={onWait} />
         ) : (
           <StartButtons
             isUnfinished={isPlayUnfinished(play)}
@@ -94,9 +95,9 @@ export const PlayTableScreen: React.FC<PlayTableScreenProps> = ({
       )}
       {showCorner && !variant && (
         <Dialog
-          title="戰績"
+          title={t.record.title}
           onClose={closeCorner}
-          footer={<Button kind="primary" label="知道了" onPress={closeCorner} />}
+          footer={<Button kind="primary" label={t.common.ok} onPress={closeCorner} />}
         >
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.record}>
             {record}

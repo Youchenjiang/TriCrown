@@ -8,8 +8,10 @@ import type { WrittenNet } from '../sight';
 export let LEARNED_THREE: WrittenNet;
 export let LEARNED_TWO: WrittenNet;
 
-fetchLater('three-luzhanqi', async () => {
+fetchLater(
+  'three-luzhanqi',
   // With its ending, or it would mean this file
   // @ts-expect-error TypeScript only allows the ending with a setting the app does not need
-  ({ LEARNED_THREE, LEARNED_TWO } = await import('./learned.ts'));
-});
+  () => import('./learned.ts'),
+  all => ({ LEARNED_THREE, LEARNED_TWO } = all)
+);

@@ -5,6 +5,12 @@
 Moved to Expo 54 and React Native 0.81, which Google Play needs for Android 16. The app now needs
 Android 7 or newer. The settings have a privacy policy.
 
+- 只有手機熱點也能一起玩，開熱點的那支也能開房間和加入
+
+## 1.9.4 - 2026-12-30
+
+- 網頁版的自訂電腦修好了，對打不會停住，也能選「大師」
+
 ## 1.9.3 - 2026-12-30
 
 - 六種棋都有「大師」電腦了，回顧時能看它會怎麼下

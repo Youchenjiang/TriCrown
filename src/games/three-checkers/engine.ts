@@ -3,6 +3,7 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../../i18n';
 import type { GameEngine, GameResult } from '../types';
 import { PlayerCount, SIZES, Side, Size, Star, getStar } from './star';
 
@@ -24,12 +25,6 @@ export interface Move {
 }
 
 export type Position = Pick<State, 'playerCount' | 'size' | 'pieces'>;
-
-const END_REASONS = {
-  home: '全部到家',
-  counted: '步數用完，走得最遠的贏',
-  level: '步數用完，沒有人領先',
-};
 
 /** The board of a position. The only one there was at first is the standard one. */
 export const starOf = ({ size = 'standard' }: Pick<State, 'size'>): Star => getStar(size);
@@ -141,10 +136,11 @@ function findFurthest(position: Position): number | null {
 
 function result(state: State): GameResult | null {
   const home = playersOf(state).find(player => isHome(state, player));
-  if (home !== undefined) return { winner: home, reason: END_REASONS.home };
+  if (home !== undefined) return { winner: home, reason: t.checkers.endReasons.home };
   if (state.movesLeft > 0) return null;
   const winner = findFurthest(state);
-  return { winner, reason: winner === null ? END_REASONS.level : END_REASONS.counted };
+  const { level, counted } = t.checkers.endReasons;
+  return { winner, reason: winner === null ? level : counted };
 }
 
 /** The next player who can move; nobody being able to counts as running out of moves */

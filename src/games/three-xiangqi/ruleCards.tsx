@@ -4,10 +4,12 @@
 
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { Move, MoveScene } from '../../components/MoveScene';
 import { ReachPicture } from '../../components/ReachPicture';
 import { Actor, Spot, Stage } from '../../components/Stage';
 import { Out, WinnerPicture } from '../../components/WinnerPicture';
+import { pieceMove, ruleCard } from '../../ui/ruleCard';
 import { COLORS } from '../../ui/theme';
 import type { GameRules, RuleCard } from '../types';
 import { Disc } from './Disc';
@@ -33,10 +35,14 @@ const HORSE_MOVES: Move['moves'] = [
   [4, 3],
 ];
 
+type PieceWords = keyof typeof t.xiangqi.rules.pieces;
+/** How a kind of piece goes; what that is called is read when it is shown */
+const move = (kind: PieceWords, how: Omit<Move, 'name' | 'spoken'>): Move =>
+  pieceMove(() => t.xiangqi.rules.pieces[kind], how);
+
 const MOVES: Move[] = [
-  { name: '帥將王', glyph: '帥', color: 'red', moves: STEPS, spoken: '在九宮裡直走一步' },
-  {
-    name: '仕士',
+  move('general', { glyph: '帥', color: 'red', moves: STEPS }),
+  move('guard', {
     glyph: '仕',
     color: 'red',
     moves: [
@@ -45,10 +51,8 @@ const MOVES: Move[] = [
       [1, 3],
       [3, 3],
     ],
-    spoken: '在九宮裡斜走一步',
-  },
-  {
-    name: '相象',
+  }),
+  move('elephant', {
     glyph: '相',
     color: 'red',
     moves: [
@@ -57,32 +61,28 @@ const MOVES: Move[] = [
       [0, 4],
       [4, 4],
     ],
-    spoken: '斜走兩步，不能過河',
-  },
-  { name: '俥車', glyph: '俥', color: 'red', moves: LINES, spoken: '直線走多遠都行' },
-  { name: '傌馬', glyph: '傌', color: 'red', moves: HORSE_MOVES, spoken: '走日字' },
-  {
-    name: '炮包',
+  }),
+  move('chariot', { glyph: '俥', color: 'red', moves: LINES }),
+  move('horse', { glyph: '傌', color: 'red', moves: HORSE_MOVES }),
+  move('cannon', {
     glyph: '炮',
     color: 'red',
     moves: LINES.filter(([file]) => file < 3),
     screen: [3, 2],
     between: { glyph: '卒', color: 'black' },
     target: [4, 2],
-    spoken: '直線走多遠都行，吃子要剛好隔一顆棋',
-  },
-  { name: '兵卒', glyph: '兵', color: 'red', moves: [[2, 1]], spoken: '往前走一步' },
+  }),
+  move('soldier', { glyph: '兵', color: 'red', moves: [[2, 1]] }),
 ];
 
-const reach: RuleCard = {
-  line: '點棋子，看怎麼走',
-  Picture: size => <ReachPicture moves={MOVES} {...size} />,
-};
+const reach = ruleCard(
+  () => t.xiangqi.rules.reach,
+  size => <ReachPicture moves={MOVES} {...size} />
+);
 
-const blocked: RuleCard = {
-  line: '馬腳、象眼會被擋住',
-  spoken: '馬直走的那一步有棋，就跳不過去；象斜走的中間有棋也一樣',
-  Picture: ({ height, isPlaying }) => (
+const blocked = ruleCard(
+  () => t.xiangqi.rules.blocked,
+  ({ height, isPlaying }) => (
     <MoveScene
       cell={Math.floor(height / 5)}
       isPlaying={isPlaying}
@@ -98,14 +98,13 @@ const blocked: RuleCard = {
         spoken: '',
       }}
     />
-  ),
-};
+  )
+);
 
 /** A chariot on the middle file, which runs on into both rivals' boards */
-const middleFile: RuleCard = {
-  line: '中間那條線通往兩家',
-  spoken: '中間那條線通往兩家，走到中央可以選一邊',
-  Picture: ({ width, height, isPlaying }) => {
+const middleFile = ruleCard(
+  () => t.xiangqi.rules.middleFile,
+  ({ width, height, isPlaying }) => {
     const placing = placePoints(3, 0, width, height);
     const from = toIndex(0, 2, 4);
     const board = new Array<number>(placing.spots.length).fill(0);
@@ -150,14 +149,13 @@ const middleFile: RuleCard = {
         </Stage>
       </View>
     );
-  },
-};
+  }
+);
 
 /** Two pieces turn over and are the winner's from then on */
-const inherit: RuleCard = {
-  line: '將死誰，誰的棋就歸你',
-  spoken: '將死黑方，黑方的車和馬就變成你的',
-  Picture: ({ width, height, isPlaying }) => {
+const inherit = ruleCard(
+  () => t.xiangqi.rules.inherit,
+  ({ width, height, isPlaying }) => {
     const size = Math.floor(height * 0.36);
     const middle = width / 2;
     return (
@@ -180,14 +178,14 @@ const inherit: RuleCard = {
         })}
       </Stage>
     );
-  },
-};
+  }
+);
 
 const drawGeneral = (side: number) => {
   const draw = (size: number) => <Disc cell={toCell(side, side, GENERAL)} size={size} />;
   return draw;
 };
-const wins = (line: string, others: number[]): RuleCard => ({
+const wins = ({ line }: { line: string }, others: number[]): RuleCard => ({
   line,
   spoken: line,
   Picture: size => (
@@ -195,32 +193,20 @@ const wins = (line: string, others: number[]): RuleCard => ({
   ),
 });
 
-const PLACES = ['帥將王和仕士不出九宮', '相象不過河', '兵卒過河後能往左右走'];
-const LIMITS = [
-  '帥將王不能隔空對望',
-  '一直將軍，不能重複同樣局面',
-  `${QUIET_LIMIT} 步沒人吃子就和棋`,
-  '同樣的局面出現三次也和棋',
-];
-
-export const rules = (playerCount: number): GameRules =>
-  playerCount === 3
-    ? {
-        cards: [reach, blocked, middleFile, inherit, wins('留到最後的人贏', [1, 2])],
-        details: [
-          ...PLACES,
-          '收來的兵卒照原方向走',
-          '不能直接吃帥將王',
-          '輪到你還擋不住將軍就出局',
-          '沒棋可走也出局',
-          '兩家一起將軍，棋歸下一家',
-          ...LIMITS,
-        ],
-      }
-    : {
-        cards: [reach, blocked, wins('將死對手就贏', [1])],
-        details: [...PLACES, '對手沒棋可走，也算你贏', ...LIMITS],
-      };
+export const rules = (playerCount: number): GameRules => {
+  const words = t.xiangqi.rules;
+  const isForThree = playerCount === 3;
+  return {
+    cards: isForThree
+      ? [reach, blocked, middleFile, inherit, wins(words.lastOneWins, [1, 2])]
+      : [reach, blocked, wins(words.checkmateWins, [1])],
+    details: [
+      ...words.places,
+      ...(isForThree ? words.forThree : words.forTwo),
+      ...words.limits(QUIET_LIMIT),
+    ],
+  };
+};
 
 const styles = StyleSheet.create({
   board: { borderRadius: 6, overflow: 'hidden', backgroundColor: COLORS.board },

@@ -7,8 +7,10 @@ import type { LearnedNet } from '../net';
 
 export let LEARNED: Record<number, LearnedNet>;
 
-fetchLater('three-reversi', async () => {
+fetchLater(
+  'three-reversi',
   // With its ending, or it would mean this file
   // @ts-expect-error TypeScript only allows the ending with a setting the app does not need
-  ({ LEARNED } = await import('./learned.ts'));
-});
+  () => import('./learned.ts'),
+  all => ({ LEARNED } = all)
+);

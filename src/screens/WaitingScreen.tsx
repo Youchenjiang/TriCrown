@@ -4,13 +4,13 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { KeepAwake } from '../components/KeepAwake';
 import { RoomSeats } from '../components/RoomSeats';
 import { toRoomNumber } from '../net/roomNumber';
 import { useOnlineStore } from '../store/onlineStore';
-import { ONLINE_PROBLEMS } from '../ui/labels';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE, ONE_LINE } from '../ui/theme';
 
 interface WaitingScreenProps {
@@ -19,26 +19,57 @@ interface WaitingScreenProps {
 }
 
 export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry }) => {
-  const { address, problem, problemCode, metOtherVersion } = useOnlineStore();
+  const { addresses, problem, problemCode, metOtherVersion } = useOnlineStore();
+  const isOpen = addresses.length > 0;
+  // One number does for everybody when it happens to be the same
+  const numbers = new Set(addresses.map(({ address }) => toRoomNumber(address)));
+  const rooms = numbers.size > 1 ? addresses : addresses.slice(0, 1);
   return (
     <View style={styles.screen}>
       <KeepAwake />
       <View style={styles.header}>
-        <IconButton icon="previous" label="取消" onPress={onBack} />
+        <IconButton icon="previous" label={t.room.cancel} onPress={onBack} />
       </View>
       <View style={styles.content}>
-        {address && (
-          <View accessible accessibilityLabel={`房號 ${toRoomNumber(address)}`}>
+        {isOpen && (
+          <View>
             <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.title}>
-              房號
+              {t.room.number}
             </Text>
-            <Text {...ONE_LINE} maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.number}>
-              {toRoomNumber(address)}
-            </Text>
-            {/* For the rare Wi-Fi where the last part is not enough */}
-            <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
-              {address}
-            </Text>
+            <View style={styles.rooms}>
+              {rooms.map(({ address, isHotspot }) => {
+                const number = toRoomNumber(address);
+                const whom = isHotspot ? t.room.forHotspot : t.room.forWifi;
+                const isOne = rooms.length === 1;
+                return (
+                  <View
+                    key={address}
+                    accessible
+                    accessibilityLabel={
+                      isOne ? t.room.spoken(number) : whom + t.marks.colon + t.room.spoken(number)
+                    }
+                    style={!isOne && styles.half}
+                  >
+                    <Text
+                      {...ONE_LINE}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                      style={[styles.number, !isOne && styles.smaller]}
+                    >
+                      {number}
+                    </Text>
+                    {!isOne && (
+                      <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.whom}>
+                        {whom}
+                      </Text>
+                    )}
+                    {/* For the rare network where the last part is not enough */}
+                    <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.address}>
+                      {isOne ? addresses.map(own => own.address).join('\n') : address}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
           </View>
         )}
         {problem && (
@@ -47,7 +78,7 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
             accessibilityLiveRegion="polite"
             style={styles.problem}
           >
-            {ONLINE_PROBLEMS[problem]}
+            {t.room.problems[problem]}
           </Text>
         )}
         {problemCode && (
@@ -55,11 +86,11 @@ export const WaitingScreen: React.FC<WaitingScreenProps> = ({ onBack, onRetry })
             {problemCode}
           </Text>
         )}
-        {problem && <Button kind="primary" label="再試一次" onPress={onRetry} />}
-        {address && <RoomSeats />}
-        {address && metOtherVersion && (
+        {problem && <Button kind="primary" label={t.room.retry} onPress={onRetry} />}
+        {isOpen && <RoomSeats />}
+        {isOpen && metOtherVersion && (
           <Text maxFontSizeMultiplier={MAX_READING_SCALE} style={styles.note}>
-            {ONLINE_PROBLEMS.version}
+            {t.room.problems.version}
           </Text>
         )}
       </View>
@@ -80,6 +111,10 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 24, fontWeight: 'bold', textAlign: 'center', color: COLORS.text },
   number: { fontSize: 96, fontWeight: 'bold', textAlign: 'center', color: COLORS.accent },
+  rooms: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
+  half: { flex: 1 },
+  smaller: { fontSize: 64 },
+  whom: { fontSize: 16, textAlign: 'center', color: COLORS.text },
   address: { fontSize: 15, textAlign: 'center', color: COLORS.textMuted },
   note: { fontSize: 18, textAlign: 'center', color: COLORS.text },
   problem: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: COLORS.warning },

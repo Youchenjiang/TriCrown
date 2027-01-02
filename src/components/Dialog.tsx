@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { COLORS, MAX_READING_SCALE } from '../ui/theme';
 import { useIsLow, useIsVeryLow } from '../ui/gameLayout';
 import { IconButton } from './IconButton';
@@ -48,7 +49,7 @@ export const Dialog: React.FC<DialogProps> = ({
           >
             <View style={[styles.main, isLow && styles.lowMain]}>
               <View style={(!!onBack || !!aside) && styles.top}>
-                {onBack && <IconButton icon="previous" label="上一頁" onPress={onBack} />}
+                {onBack && <IconButton icon="previous" label={t.common.back} onPress={onBack} />}
                 <Text
                   maxFontSizeMultiplier={MAX_READING_SCALE}
                   accessibilityRole="header"

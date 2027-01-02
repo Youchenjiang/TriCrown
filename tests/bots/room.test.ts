@@ -34,7 +34,7 @@ import { choose } from './choose';
 
 jest.setTimeout(60_000);
 
-const network = createNetwork(net, async () => null);
+const network = createNetwork(net, async () => []);
 const servers: McpServer[] = [];
 afterEach(() => {
   servers.splice(0).forEach(server => server.close());

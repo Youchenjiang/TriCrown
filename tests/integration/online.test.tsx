@@ -6,7 +6,7 @@
 import React from 'react';
 import net from 'net';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, NativeModules } from 'react-native';
 import App from '../../App';
 import { createArrangedMatch } from '../../src/core/BoardGenerator';
 import { executeAction } from '../../src/core/GameEngine';
@@ -21,12 +21,16 @@ import { gameToText } from '../../src/store/pastGames';
 import { useScores } from '../../src/store/scoreStore';
 import { lastCapture } from '../helpers/lastCapture';
 
-const network = createNetwork(net as never, async () => '127.0.0.1');
+const network = createNetwork(net as never, async () => []);
 const game = () => useGameStore.getState();
 const noWifiOnce = () =>
   jest
     .requireMock('expo-network')
     .getIpAddressAsync.mockImplementationOnce(() => Promise.resolve('0.0.0.0'));
+/** What the phone says of its connections, besides the Wi-Fi */
+const connected = (listed: string) => {
+  NativeModules.TcpSockets = { getAddresses: () => Promise.resolve(listed) };
+};
 const see = (text: string) => waitFor(() => expect(screen.getByText(text)).toBeTruthy());
 
 let guest: JoinedRoom | null = null;
@@ -60,6 +64,7 @@ afterEach(async () => {
   guest?.leave();
   host?.close();
   guest = host = null;
+  delete NativeModules.TcpSockets;
   act(() => useOnlineStore.getState().leave());
   shown?.unmount();
   await new Promise(resolve => setTimeout(resolve, 30));
@@ -131,9 +136,42 @@ describe('Opening a room', () => {
   it('should say what is missing, and try again', async () => {
     noWifiOnce();
     await openRoom();
-    await see('先連上 Wi-Fi');
+    await see('先連上 Wi-Fi 或打開熱點');
     fireEvent.press(screen.getByText('再試一次'));
     await see('還沒來');
+  });
+
+  it('should be found at the address of the hotspot on the phone that shares it', async () => {
+    noWifiOnce();
+    connected('rmnet_data0 10.61.7.2 far\nwlan0 192.168.43.1 shared\n');
+    await openRoom();
+    await see('還沒來');
+    expect(screen.getByLabelText('房號 1')).toBeTruthy();
+    expect(screen.getByText('192.168.43.1')).toBeTruthy();
+    expect(screen.queryByText('連熱點的手機')).toBeNull();
+  });
+
+  it('should say which number is for whom when it is on a Wi-Fi as well', async () => {
+    connected('wlan0 127.0.0.1 joined\nap0 192.168.210.77 shared\n');
+    await openRoom();
+    await see('還沒來');
+    expect(screen.getByLabelText('連 Wi-Fi 的手機：房號 1')).toBeTruthy();
+    expect(screen.getByLabelText('連熱點的手機：房號 77')).toBeTruthy();
+  });
+
+  it('should show one number when it is the same for everybody', async () => {
+    connected('wlan0 127.0.0.1 joined\nap0 192.168.210.1 shared\n');
+    await openRoom();
+    await see('還沒來');
+    expect(screen.getByLabelText('房號 1')).toBeTruthy();
+    expect(screen.getByText('127.0.0.1\n192.168.210.1')).toBeTruthy();
+  });
+
+  it('should open as before when the phone cannot tell its connections', async () => {
+    NativeModules.TcpSockets = { getAddresses: () => Promise.reject(new Error('No')) };
+    await openRoom();
+    await see('還沒來');
+    expect(screen.getByLabelText('房號 1')).toBeTruthy();
   });
 
   it('should tell what the system said when it cannot be opened', async () => {
@@ -290,14 +328,14 @@ describe('Going into a room', () => {
     await openApp();
     fireEvent.press(screen.getByText('加入'));
     fireEvent.press(screen.getByText('加入')); // Nothing typed, nothing tried
-    expect(screen.getByText('手機都連同一個 Wi-Fi')).toBeTruthy();
+    expect(screen.getByText('手機都連同一個 Wi-Fi 或熱點')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('房號'), '1');
     fireEvent.press(screen.getByText('加入'));
     await see('找不到房間');
 
     noWifiOnce();
     fireEvent.press(screen.getByText('加入'));
-    await see('先連上 Wi-Fi');
+    await see('先連上 Wi-Fi 或打開熱點');
     fireEvent.press(screen.getByLabelText('選單'));
     expect(screen.getByText('暗棋')).toBeTruthy();
   });

@@ -3,8 +3,9 @@
  * Pure TypeScript - NO React dependencies
  */
 
+import { t } from '../../i18n';
 import type { SideColor } from '../../games/types';
-import { chooseAction } from '../../games/three-luzhanqi/computer';
+import { chooseAction } from '../../games/three-luzhanqi/levels';
 import {
   ArmyAction,
   ArmyState,
@@ -29,12 +30,12 @@ import {
 import {
   KINDS,
   KIND_COUNTS,
-  KIND_NAMES,
   UNKNOWN,
   isLayoutLegal,
+  nameKind,
 } from '../../games/three-luzhanqi/pieces';
 import type { OpenMap, OpenPiece } from '../format';
-import { COLOR_NAMES, OpenGame } from '../openGame';
+import { OpenGame, nameColor } from '../openGame';
 
 /** The same as on the board; that file draws, so it cannot be used here */
 const SIDE_COLORS: SideColor[] = ['green', 'red', 'black'];
@@ -94,14 +95,16 @@ const show = (view: ArmyState, piece: number): OpenPiece => ({
 
 const write = (view: ArmyState, piece: number) => {
   const kind = kindOf(view, piece);
-  return `${COLOR_NAMES[SIDE_COLORS[sideOf(piece)]]}${KIND_NAMES[kind] ?? '？'}`;
+  return nameColor(SIDE_COLORS[sideOf(piece)]) + (nameKind(kind) ?? '？');
 };
 
-const LEFT_WORDS = { attacker: '攻方留下', defender: '守方留下', none: '同歸於盡' };
+const words = () => t.programs.armyChess;
 
 export const armyChess: OpenGame<ArmyState, ArmyAction> = {
   id: 'three-luzhanqi',
-  name: '軍棋',
+  get name() {
+    return t.games.armyChess;
+  },
   playerCounts: [3, 2],
   stateVersion: 1,
   roomVersions: [2, 3],
@@ -135,24 +138,31 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
   }),
 
   describeMove(view, _player, action) {
-    if (action.type === 'setup') return { text: `擺成 ${action.layout}`, layout: action.layout };
+    if (action.type === 'setup')
+      return { text: words().setup(action.layout), layout: action.layout };
     const { from, to } = action;
-    const text = `${write(view, view.board[from])} ${nameAt(from)} 到 ${nameAt(to)}`;
+    const text = t.programs.goes(write(view, view.board[from]), nameAt(from), nameAt(to));
     const target = view.board[to];
     if (target === NOBODY) return { text, from, to };
-    return { text: `${text}，打${write(view, target)}`, from, to, takes: show(view, target) };
+    return {
+      text: words().attacks(text, write(view, target)),
+      from,
+      to,
+      takes: show(view, target),
+    };
   },
 
   describeEvent(before, after, player, action) {
     // How somebody set up is nobody else's business
-    if (action.type === 'setup') return { text: '擺好了' };
+    if (action.type === 'setup') return { text: words().ready };
     const { met, fell } = after.last!;
     const event = {
       ...armyChess.describeMove(before, player, action),
       ...(fell.length > 0 && { out: fell }),
     };
     if (!met) return event;
-    return { ...event, text: `${event.text}，${LEFT_WORDS[met.outcome]}`, left: met.outcome };
+    const left = words().left[met.outcome];
+    return { ...event, text: event.text + t.marks.comma + left, left: met.outcome };
   },
 
   readAnswer: ({ layout }) =>
@@ -163,7 +173,7 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
       const piece = view.board[cell];
       if (piece !== NOBODY) {
         const kind = kindOf(view, piece);
-        return `${COLOR_NAMES[SIDE_COLORS[sideOf(piece)]]}${kind === UNKNOWN ? '?' : kind}`;
+        return nameColor(SIDE_COLORS[sideOf(piece)]) + (kind === UNKNOWN ? '?' : kind);
       }
       return isCamp(cell) ? '()' : isBase(cell) ? '[]' : ' .';
     };
@@ -178,41 +188,29 @@ export const armyChess: OpenGame<ArmyState, ArmyAction> = {
           ),
         ].join(' ')
       );
-      const whose = side === player ? '你' : `玩家 ${side}`;
-      const state = view.out[side] ? '，已出局' : '';
+      const whose = side === player ? t.programs.you : t.programs.player(side);
+      const state = view.out[side] ? t.programs.isOut : '';
       return [
-        `${whose}（${COLOR_NAMES[SIDE_COLORS[side]]}${state}），第 1 排在前線，格名開頭是 ${side}`,
+        words().ground(whose, nameColor(SIDE_COLORS[side]), state, side),
         '   a   b   c   d   e',
         ...rows,
       ].join('\n');
     });
     if (sides === 2) return grounds.join('\n');
     const centre = Array.from({ length: sides }, (_, i) => `m${i}:${mark(CENTRE + i).trim()}`);
-    return [...grounds, `中間三個路口 ${centre.join('  ')}`].join('\n');
+    return [...grounds, words().centre(centre.join('  '))].join('\n');
   },
 
-  fields: [
-    `每方 ${GROUND} 格，編號 = 玩家 * ${GROUND} + 排 * ${COLS} + 欄，排 0 在前線。三個人玩時，${CENTRE} 到 ${CENTRE + 2} 是中間的路口。`,
-    'map.cells[i] 有 near（走一步能到的格子）、rails（鐵路的每個方向，由近到遠）、isCamp、isBase。',
-    'kind 是棋子代號，別人的棋是 ?；home 是它一開始擺的格子，整局不變，可以用來記住它。',
-    '走法有 from、to；打人時 takes 是被打的棋。開局的走法是 layout。',
-    'attacks 是每一次交戰：attacker、defender（用 home 認棋）和 left（attacker、defender 或 none，誰留下）。',
-    'sides[i].score 是吃了幾顆，pieces 是還剩幾顆。',
-  ],
+  get fields() {
+    return words().fields({ ground: GROUND, cols: COLS, centre: CENTRE });
+  },
 
-  rules: players => [
-    players === 3
-      ? '三方各 25 顆棋，你看不到別人的棋是什麼（kind 是 ?）。奪下別人的軍旗，那一方就出局，最後留下的贏。'
-      : '兩方各 25 顆棋，你看不到對手的棋是什麼（kind 是 ?）。奪下對手的軍旗就贏。',
-    `代號從大到小：${[...KINDS].map((kind, i) => `${kind}=${KIND_NAMES[kind]}x${KIND_COUNTS[i]}`).join('、')}。`,
-    '1 到 9 是大吃小，一樣大就同歸於盡。B 炸彈碰到誰都同歸於盡。M 地雷和 F 軍旗不會動。',
-    '只有 9 工兵能挖掉地雷，別的棋撞上地雷就沒了（炸彈會同歸於盡）。',
-    '每一步走一顆：走 near 的一格，或沿著鐵路 rails 直走不限步，不能越過棋子。工兵在鐵路上可以轉彎。',
-    '行營 isCamp：在裡面的棋不能被打。大本營 isBase：進去就不能再走，那一方出局後才能進出。',
-    '打完只看得到誰留下，看不到是什麼棋。attacks 記著每一次交戰，用棋子一開始擺的格子 home 來認。',
-    '司令陣亡後，那一方的軍旗會亮出來。',
-    '開局先擺棋：從 moves 選一種，或回答 {"layout":"25 個代號"} 自己擺，順序見 map.sides[你].layout。',
-    '擺棋限制：軍旗在大本營，地雷在最後兩排，炸彈不能在第一排。',
-    `連續 ${QUIET_LIMIT} 步沒人交戰就結束，吃最多的贏，一樣多和棋。沒有棋能走也出局。`,
-  ],
+  rules(players) {
+    const kinds = [...KINDS].map((letter, i) => ({
+      letter,
+      name: nameKind(letter),
+      count: KIND_COUNTS[i],
+    }));
+    return words().rules(players, kinds, QUIET_LIMIT);
+  },
 };
