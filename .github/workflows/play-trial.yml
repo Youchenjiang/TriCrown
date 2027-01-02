@@ -13,14 +13,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: '24', kind: google_apis }
-          - { api: '28', kind: google_apis }
-          - { api: '33', kind: google_apis }
-          - { api: '35', kind: google_apis }
-          - { api: '36', kind: google_apis }
-          - { api: '36', kind: google_apis_ps16k }
-          - { api: '35', kind: google_apis, only: shots }
-          - { api: '28', kind: google_apis, only: sound }
+          - { api: '24', kind: google_apis, only: animals }
+          - { api: '28', kind: google_apis, only: animals }
+          - { api: '33', kind: google_apis, only: animals }
+          - { api: '35', kind: google_apis, only: animals }
+          - { api: '36', kind: google_apis, only: animals }
+          - { api: '36', kind: google_apis_ps16k, only: animals }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages

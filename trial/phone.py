@@ -170,7 +170,7 @@ def who():
 def animals():
     """彈棋: strong computers are animals, the same ones for as long as somebody stays at the table"""
     start(); tap('彈棋'); tap('左邊：', exact=False); tap('大師', exact=False); tap('右邊：', exact=False); tap('困難', exact=False)
-    seats = who(); picture('animals-seats'); tap('開始'); tap('開始玩', tries=4, need=False); time.sleep(3); first = who(); picture('animals-teams')
+    seats = who(); picture('animals-seats'); tap('新的一局', tries=2, need=False) or tap('開始'); tap('重新開始', tries=2, need=False); tap('開始玩', tries=4, need=False); time.sleep(3); first = who(); picture('animals-teams')
     tap('開戰'); time.sleep(12); picture('animals-play'); stop(); start(); tap('繼續彈棋', exact=False); time.sleep(4); again = who(); picture('animals-after-restart')
     note(f'animals: {seats} at the table, in the game {first}, after a restart {again}'); note(f'animals stay: {len(seats) == 2 and seats == first == again}'); note(f'crashes {crashes()}'); stop()
 
@@ -199,10 +199,10 @@ def shots():
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in {'sound': (sound,), 'shots': (shots,)}[only[0]] if only else ((fresh, animals) if int(api) < 28 else (fresh, animals, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, animals, rooms, hotspot)):
+for part in {'sound': (sound,), 'shots': (shots,), 'animals': (lambda: note(install('new.apk')), animals)}[only[0]] if only else ((fresh, animals) if int(api) < 28 else (fresh, animals, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, animals, rooms, hotspot)):
     try: part()
     except Exception as e:
-        ok = False; note(f'{part.__name__} STOPPED: {e}'); traceback.print_exc()
+        ok = False; note(f'{getattr(part, "__name__", part)} STOPPED: {e}'); traceback.print_exc()
         try: picture(f'{part.__name__}-stopped')
         except Exception: pass
         print(adb('logcat -d -s AndroidRuntime:E ReactNativeJS:* DEBUG:F', 60)[-3000:]); stop()
