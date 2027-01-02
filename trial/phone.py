@@ -58,7 +58,10 @@ def picture(name):
     print(f'PICTURE {api}-{kind}-{name}'); print(base64.b64encode(png).decode()); print('ENDPICTURE', flush=True)
 def start(): adb(f'shell monkey -p {APP} -c android.intent.category.LAUNCHER 1'); time.sleep(12)
 def stop(): adb(f'shell am force-stop {APP}'); time.sleep(1)
-def crashes(): return len(re.findall(r'FATAL EXCEPTION|Fatal signal', adb('logcat -d', 90)))
+def crashes():
+    log = adb('logcat -d', 90).split('\n'); hits = [i for i, l in enumerate(log) if re.search(r'FATAL EXCEPTION|Fatal signal', l)]
+    for i in hits: print('CRASH', *[l[:240] for l in log[i:i + 14]], sep='\n')
+    return len(hits)
 def pieces():
     print([d or t for t, d, r, b in words() if r.startswith('cell-')]); return [d or t for t, d, r, b in words() if r.startswith('cell-')]
 def install(f, extra=''):
@@ -199,7 +202,7 @@ def shots():
     stop(); start(); picture('shot-home'); stop()
 
 ok = True
-for part in {'sound': (sound,), 'shots': (shots,), 'animals': (lambda: note(install('new.apk')), animals)}[only[0]] if only else ((fresh, animals) if int(api) < 28 else (fresh, animals, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, animals, rooms, hotspot)):
+for part in {'sound': (sound,), 'shots': (shots,), 'animals': (lambda: note(install('new.apk')), lambda: note(f'before the app: {crashes()}'), animals, animals, animals)}[only[0]] if only else ((fresh, animals) if int(api) < 28 else (fresh, animals, rooms, hotspot) if 'ps16k' in kind or int(api) < 35 else (upgrade, fresh, animals, rooms, hotspot)):
     try: part()
     except Exception as e:
         ok = False; note(f'{getattr(part, "__name__", part)} STOPPED: {e}'); traceback.print_exc()
