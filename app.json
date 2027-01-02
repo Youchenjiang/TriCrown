@@ -37,6 +37,8 @@
         }
       ],
       "./plugins/withGameCategory",
+      "./plugins/withAskedProcessors",
+      "./plugins/withLessPackaged",
       [
         "expo-av",
         {
