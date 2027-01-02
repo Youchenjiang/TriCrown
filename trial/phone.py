@@ -31,6 +31,11 @@ def tree():
     return None
 def words():
     t = tree()
+    # The emulator's own system can be slow right after it began, and says so over everything
+    wait = None if t is None else next((n for n in t.iter('node') if n.get('resource-id') == 'android:id/aerr_wait'), None)
+    if wait is not None:
+        print('SYSTEM SLOW', [n.get('text') for n in t.iter('node') if n.get('text')]); b = [*map(int, re.findall(r'\d+', wait.get('bounds')))]
+        adb(f'shell input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(4); t = tree()
     return [] if t is None else [(n.get('text') or '', n.get('content-desc') or '', n.get('resource-id') or '', [*map(int, re.findall(r'\d+', n.get('bounds')))]) for n in t.iter('node')]
 def find(what, exact=True):
     for text, desc, rid, b in words():

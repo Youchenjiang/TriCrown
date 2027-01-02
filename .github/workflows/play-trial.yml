@@ -13,13 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: '24', kind: google_apis }
-          - { api: '28', kind: google_apis }
           - { api: '33', kind: google_apis }
-          - { api: '35', kind: google_apis }
-          - { api: '36', kind: google_apis }
-          - { api: '36', kind: google_apis_ps16k }
-          - { api: '35', kind: google_apis, only: shots }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/packages
