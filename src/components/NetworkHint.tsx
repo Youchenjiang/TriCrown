@@ -47,7 +47,8 @@ export const NetworkHint: React.FC = () => (
 const styles = StyleSheet.create({
   hint: {
     paddingVertical: 14,
-    paddingHorizontal: 18,
+    // The longest line still fits on a phone that is 320 dp wide
+    paddingHorizontal: 10,
     gap: 6,
     borderRadius: 14,
     borderWidth: 1,

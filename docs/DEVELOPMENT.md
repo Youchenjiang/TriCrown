@@ -71,6 +71,34 @@ scripts/           # 升版本號、修補連線套件
 
 改規則時，程式、測試、App 裡的玩法圖卡和 [RULES.md](RULES.md) 要一起改。
 
+### 掃二維碼進房
+
+等人的畫面會把 Wi-Fi 和熱點的位址放進一個二維碼，別人用手機內建的相機掃，App 不需要相機權限。
+
+- `src/net/roomLink.ts` 做出和讀取連結：`https://youchenjiang.github.io/TriCrown/join#位址`，最多兩個位址。掃到的東西誰都能做，所以格式要完全符合，也只收區網位址。`#` 後面的字不會傳到網站。
+- `src/ui/qrCode.ts` 自己畫二維碼，沒有用套件。
+- `app.json` 的 `intentFilters` 讓 Android 用 App 打開這個連結。`src/ui/useInvitation.ts` 接到後先問，按了才加入。
+- 沒有直接打開 App 時（沒裝、版本太舊、在 LINE 裡掃），會看到 `public/join.html`，上面的按鈕用 `tricrown://join/位址` 打開 App。那一頁改了程式碼，`script-src` 的雜湊也要跟著改，測試會檢查。
+
+Android 12 以後，網站要說「這個 App 是我的」，連結才會直接打開 App。這個檔案要放在網站最上層，也就是 `youchenjiang.github.io` 那個專案的 `public/.well-known/assetlinks.json`，不是這裡。它的 `upload-pages-artifact` 預設會漏掉點開頭的資料夾，要加 `include-hidden-files: true`。手機在安裝 App 時檢查，所以檔案要比安裝檔先公開：
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.youchenjiang.tricrown",
+      "sha256_cert_fingerprints": [
+        "47:4D:6C:3C:EE:E5:DF:C8:21:A5:DD:DA:52:D9:A0:14:AD:99:34:07:49:AD:5B:B7:4F:A2:EA:BC:4F:5F:6C:16"
+      ]
+    }
+  }
+]
+```
+
+指紋就是 `android-build/signing-key.sha256`，換金鑰時兩邊要一起改。
+
 ## 加一種新棋
 
 照 `src/games/types.ts` 做一個資料夾，再加進 `src/games/index.ts`。要讓外面的程式和 AI 也能下，再照 `src/bots/openGame.ts` 加一個檔。選單、座位、電腦停頓、悔棋、存檔、歷史對局和連線都由 App 處理。
