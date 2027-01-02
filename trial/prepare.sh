@@ -53,3 +53,4 @@ for i in z.infolist():
     print('ELF',i.filename,'stored' if i.compress_type==0 else 'COMPRESSED','load',bad or 'ok','relro end off' if r else 'relro ok',r)
 P
 python3 elf.py
+ls -l play.aab new.apk; python3 -I trial/size.py play.aab; python3 -I trial/size.py new.apk

@@ -176,5 +176,7 @@ for part in (shots,) if only else ((fresh,) if int(api) < 28 else (fresh, rooms,
         try: picture(f'{part.__name__}-stopped')
         except Exception: pass
         print(adb('logcat -d -s AndroidRuntime:E ReactNativeJS:* DEBUG:F', 60)[-3000:]); stop()
+lost = [l[-220:] for l in adb('logcat -d', 90).split('\n') if re.search(r'ClassNotFound|NoClassDefFound|NoSuchMethod|NoSuchField|Cannot find native module|ReactNativeJS.*([Ee]rror|[Ww]arn)|UnsatisfiedLink', l) and ('tricrown' in l.lower() or 'ReactNative' in l or 'expo' in l)]
+print('LOST', len(lost)); print('\n'.join(lost[:40])); note(f'missing code in the log: {len(lost)}')
 print(f'::notice title=Android {api} {kind}::' + ' | '.join(notes).replace('\n', ' '))
 sys.exit(0 if ok else 1)
