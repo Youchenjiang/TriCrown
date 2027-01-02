@@ -1,0 +1,34 @@
+# For now only: tries the signed 1.9.7 on emulated phones. Publishes nothing.
+name: Check of 1.9.7
+on: { push: { branches: [claude/check-197] } }
+permissions: { contents: read, actions: read }
+jobs:
+  file:
+    name: The file itself
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash trial/file.sh
+  phone:
+    name: Android ${{ matrix.api }} ${{ matrix.parts }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', ARM: "${{ matrix.abi || 'arm64-v8a' }}" }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: '36', parts: upgrade }
+          - { api: '35', parts: upgrade }
+          - { api: '34', parts: upgrade }
+          - { api: '35', parts: animals }
+          - { api: '36', parts: animals }
+          - { api: '35', parts: fresh rooms }
+          - { api: '30', abi: armeabi-v7a, parts: fresh animals }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/packages
+      - run: bash trial/prepare.sh
+      - run: python3 trial/phone.py ${{ matrix.api }} google_apis signed-arm ${{ matrix.parts }}
