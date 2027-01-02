@@ -5,6 +5,8 @@
 Moved to Expo 54 and React Native 0.81, which Google Play needs for Android 16. The app now needs
 Android 7 or newer. The settings have a privacy policy.
 
+## 1.9.5 - 2026-12-30
+
 - 只有手機熱點也能一起玩，開熱點的那支也能開房間和加入
 
 ## 1.9.4 - 2026-12-30
