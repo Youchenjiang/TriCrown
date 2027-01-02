@@ -15,7 +15,7 @@ const NOT_A_HOTSPOT =
 /** A cable or Bluetooth can share the connection too, but the hotspot is what people mean */
 const LIKELY_NOT_WIFI = /^(rndis|usb|ncm|bt|eth)/;
 /** The ones a phone gives out. It differs by phone and version, and can change every time. */
-const PRIVATE = /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./;
+export const PRIVATE = /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./;
 
 /**
  * The address on the Wi-Fi first, then the one on the hotspot; none when there is neither.

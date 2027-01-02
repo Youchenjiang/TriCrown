@@ -12,7 +12,7 @@ import { toErrorCode } from '../net/network';
 import type { OwnAddress } from '../net/ownAddresses';
 import { phoneNetwork } from '../net/phoneNetwork';
 import { HostedRoom, JoinedRoom, RoomEnd, SeatState, hostRoom, joinRoom } from '../net/room';
-import { toAddresses } from '../net/roomNumber';
+import { nearestFirst, toAddresses } from '../net/roomNumber';
 import { RoomGame, findRoomGame } from './roomGames';
 import { Tally, addOutcomes, readTallies, useScores } from './scoreStore';
 import { Player, isComputer, readPlayers } from './seats';
@@ -91,8 +91,8 @@ interface OnlineState {
 
   /** Open a room for a game between these players, 'you' first */
   open: (gameId: string, table: Player[]) => Promise<void>;
-  /** Take part in a room, given its number or its whole address */
-  join: (typed: string) => Promise<void>;
+  /** Take part in a room, given its number, its whole address, or all addresses in its QR code */
+  join: (where: string | string[]) => Promise<void>;
   /** Another game in the same room, once everybody who is still there wants it */
   again: () => void;
   /**
@@ -359,13 +359,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       set({ stage: 'waiting', addresses });
     },
 
-    join: async typed => {
+    join: async where => {
       const now = goTo({ stage: 'joining' });
-      const own = (await phoneNetwork?.ownAddresses()) ?? [];
-      const [first, ...others] = toAddresses(
-        typed,
-        own.map(({ address }) => address)
-      );
+      const own = ((await phoneNetwork?.ownAddresses()) ?? []).map(({ address }) => address);
+      const [first, ...others] =
+        typeof where === 'string' ? toAddresses(where, own) : nearestFirst(where, own);
       const last = await AsyncStorage.getItem(TICKET_KEY).catch(() => null);
       if (now !== visit) return;
       const network = phoneNetwork;
@@ -454,7 +452,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
             if (next) room = enter(next);
             else if (get().stage === 'playing')
               set({ isOver: true, isCut: false, wantsAgain: false });
-            else goTo({ problem: reason });
+            else goTo({ problem: reason === 'not-found' && own.length === 0 ? 'no-wifi' : reason });
           },
         });
       room = enter(first);

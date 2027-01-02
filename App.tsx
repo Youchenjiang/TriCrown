@@ -15,6 +15,7 @@ import { useOnlineStore } from './src/store/onlineStore';
 import { useScores } from './src/store/scoreStore';
 import { playersAt } from './src/store/seats';
 import { FreeToTurn } from './src/components/FreeToTurn';
+import { InvitationDialog } from './src/components/InvitationDialog';
 import { Replay } from './src/components/Replay';
 import { PlayReplay } from './src/components/PlayReplay';
 import type { ReplayGame } from './src/store/pastGames';
@@ -34,6 +35,7 @@ import { t } from './src/i18n';
 import { SideMarksContext } from './src/ui/sideMarks';
 import { DARK_CHESS } from './src/ui/games';
 import { useIsLow } from './src/ui/gameLayout';
+import { useInvitation } from './src/ui/useInvitation';
 import { COLORS } from './src/ui/theme';
 
 type Screen =
@@ -144,6 +146,16 @@ export default function App() {
     setScreen(to);
   };
 
+  /** The room of a QR code: asked about first, then gone into */
+  const [invitation, closeInvitation] = useInvitation();
+  const [accepted, setAccepted] = useState<string[]>();
+  const acceptInvitation = (addresses: string[]) => {
+    closeInvitation();
+    setAccepted(addresses);
+    leaveRoom('join');
+    useOnlineStore.getState().join(addresses);
+  };
+
   // Android back button: go back one screen first, then leave the app
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -181,7 +193,11 @@ export default function App() {
         ) : screen === 'waiting' ? (
           <WaitingScreen onBack={() => leaveRoom('table')} onRetry={openRoom} />
         ) : screen === 'join' ? (
-          <JoinScreen onBack={() => leaveRoom('home')} />
+          <JoinScreen
+            key={accepted?.join()}
+            invitation={accepted}
+            onBack={() => leaveRoom('home')}
+          />
         ) : screen === 'past-games' ? (
           <PastGamesScreen onHome={goHome} onOpen={openReplay} onOpenPlay={openReplay} />
         ) : screen === 'replay' && replayed ? (
@@ -201,10 +217,20 @@ export default function App() {
               setGameId(id);
               setScreen('table');
             }}
-            onJoin={() => setScreen('join')}
+            onJoin={() => {
+              setAccepted(undefined);
+              setScreen('join');
+            }}
             onPastGames={() => setScreen('past-games')}
             onSettings={() => setScreen('settings')}
             onOwnComputer={OwnComputerScreen ? () => setScreen('own-computer') : undefined}
+          />
+        )}
+        {isReady && invitation && (
+          <InvitationDialog
+            invitation={invitation}
+            onJoin={acceptInvitation}
+            onClose={closeInvitation}
           />
         )}
       </SafeAreaView>

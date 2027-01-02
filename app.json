@@ -20,6 +20,21 @@
         "monochromeImage": "./assets/monochrome-icon.png",
         "backgroundColor": "#8A4B1F"
       },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            { "scheme": "https", "host": "youchenjiang.github.io", "path": "/TriCrown/join" }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [{ "scheme": "tricrown", "host": "join" }]
+        }
+      ],
       "permissions": ["VIBRATE"],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",

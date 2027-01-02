@@ -3,6 +3,7 @@
  * Android says of its connections is made up here; the rooms and the games are real.
  */
 
+import { readRoomLink, toRoomLink } from '../../src/net/roomLink';
 import { Phone, freePort, hangUp, hasEnded, letPlay, until } from './phones';
 
 jest.setTimeout(60_000);
@@ -61,6 +62,40 @@ describe.each(Object.entries(SHARING))('A phone that shares its connection %s', 
 
   it('should go into the room of a phone that uses it', () =>
     playTogether(other, sharing.env, other.WIFI));
+});
+
+describe('The QR code of a phone that is on a Wi-Fi and shares a hotspot', () => {
+  const { env, address } = SHARING['while on a Wi-Fi'];
+  const open = async (port: string) => {
+    const host = new Phone({ ...env, LISTEN_PORT: port, SEED: '1' });
+    await host.tell({ do: 'open', gameId: 'dark-chess', table: ['you', 'guest'] });
+    await until(() => host.last?.online.stage === 'waiting');
+    const link = toRoomLink(host.last!.online.addresses.map(own => own.address))!;
+    return readRoomLink(link)!;
+  };
+
+  it.each([
+    ['its Wi-Fi', '192.168.1.44', '192.168.1.7'],
+    ['its hotspot', '192.168.90.144', address],
+  ])('should bring in a phone on %s', async (_, own, roomAt) => {
+    const port = `${await freePort()}`;
+    const typed = await open(port);
+    const guest = new Phone({
+      WIFI: own,
+      CONNECTIONS: `wlan0 ${own} joined\n`,
+      CONNECT_PORT: port,
+      ROOM_AT: roomAt,
+    });
+    await guest.tell({ do: 'join', typed });
+    await until(() => guest.isPlaying);
+  });
+
+  it('should tell a phone with mobile data alone to connect first', async () => {
+    const typed = await open(`${await freePort()}`);
+    const guest = new Phone({ WIFI: '0.0.0.0', CONNECTIONS: MOBILE_DATA, ROOM_AT: 'nowhere' });
+    await guest.tell({ do: 'join', typed });
+    await until(() => guest.last?.online.problem === 'no-wifi');
+  });
 });
 
 describe('A phone without a network', () => {

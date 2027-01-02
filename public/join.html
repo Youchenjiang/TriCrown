@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  What the QR code of a room leads to (src/net/roomLink.ts) when Android does not open the app by
+  itself. Where the room is stands behind the # of the address, which never reaches this site.
+-->
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-PaU+E06OAKvnEu+Vj90ZSkIwK7YnuPY6OZc5kH7v1ME='; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>加入房間｜三人成棋</title>
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <style>
+      body {
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 2rem 1.5rem 3rem;
+        background: #f3e7d3;
+        color: #3b2a1a;
+        font:
+          1.0625rem/1.7 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      img {
+        width: 84px;
+        border-radius: 20px;
+      }
+      h1 {
+        margin: 0.75rem 0 0;
+        font-size: 1.5rem;
+      }
+      .number {
+        margin: 0;
+        font-size: 4rem;
+        font-weight: bold;
+        line-height: 1.3;
+        color: #8a4b1f;
+      }
+      .open {
+        display: block;
+        margin: 1rem 0;
+        padding: 0.8rem;
+        border-radius: 14px;
+        background: #8a4b1f;
+        color: #fff6e6;
+        font-size: 1.2rem;
+        font-weight: bold;
+        text-decoration: none;
+      }
+      section {
+        margin-top: 1.5rem;
+        padding: 0.5rem 1.25rem 1rem;
+        border: 1px solid #d9c6a5;
+        border-radius: 14px;
+        background: #fffaf1;
+        text-align: left;
+      }
+      h2 {
+        margin: 0.5rem 0;
+        font-size: 1.1rem;
+      }
+      ol {
+        margin: 0;
+        padding-left: 1.4rem;
+      }
+      a {
+        color: #8a4b1f;
+      }
+      .small {
+        font-size: 0.95rem;
+        color: #7b664d;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="icon-192.png" alt="" />
+    <h1>加入三人成棋的房間</h1>
+    <div id="room" hidden>
+      <p class="number" id="number"></p>
+      <a class="open" id="open">打開 App 加入</a>
+      <p id="line" hidden><a id="outside">在 LINE 裡打不開？改用瀏覽器</a></p>
+    </div>
+    <section>
+      <h2>沒有打開 App？</h2>
+      <ol>
+        <li>
+          先裝好
+          <a href="https://github.com/Youchenjiang/TriCrown/releases">Android 版</a>，已經裝了就更新
+        </li>
+        <li>和朋友連上同一個 Wi-Fi 或熱點</li>
+        <li>再掃一次，或在 App 裡按「加入」，打朋友手機上的房號</li>
+      </ol>
+    </section>
+    <p class="small">iPhone 還沒有 App，可以先<a href="./">自己玩網頁版</a>。</p>
+    <script>
+      const PART = '(25[0-5]|2[0-4]\\d|1?\\d?\\d)';
+      const NEARBY = new RegExp(
+        `^(10\\.${PART}|192\\.168|172\\.(1[6-9]|2\\d|3[01]))\\.${PART}\\.${PART}$`
+      );
+      const find = id => document.getElementById(id);
+      const addresses = location.hash.slice(1).split(',');
+      if (addresses.length <= 2 && addresses.every(address => NEARBY.test(address))) {
+        const numbers = addresses.map(address => address.slice(address.lastIndexOf('.') + 1));
+        const page = location.origin + location.pathname;
+        find('number').textContent = [...new Set(numbers)].join('、');
+        find('open').href =
+          `intent://join/${addresses.join()}#Intent;scheme=tricrown;` +
+          `package=com.youchenjiang.tricrown;S.browser_fallback_url=` +
+          `${encodeURIComponent(`${page}?none#${addresses.join()}`)};end`;
+        find('outside').href = `${page}?openExternalBrowser=1#${addresses.join()}`;
+        find('line').hidden = !/\bLine\//.test(navigator.userAgent);
+        find('room').hidden = false;
+      }
+    </script>
+  </body>
+</html>

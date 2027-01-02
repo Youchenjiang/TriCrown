@@ -6,7 +6,7 @@
 import React from 'react';
 import net from 'net';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler, NativeModules } from 'react-native';
+import { BackHandler, Linking, NativeModules } from 'react-native';
 import App from '../../App';
 import { createArrangedMatch } from '../../src/core/BoardGenerator';
 import { executeAction } from '../../src/core/GameEngine';
@@ -137,8 +137,11 @@ describe('Opening a room', () => {
     noWifiOnce();
     await openRoom();
     await see('先連上 Wi-Fi 或打開熱點');
+    expect(screen.getByText('請其中一人開熱點，其他人連上去')).toBeTruthy();
+    expect(screen.getByText('棋局只在手機之間傳，不用流量')).toBeTruthy();
     fireEvent.press(screen.getByText('再試一次'));
     await see('還沒來');
+    expect(screen.queryByText('請其中一人開熱點，其他人連上去')).toBeNull();
   });
 
   it('should be found at the address of the hotspot on the phone that shares it', async () => {
@@ -172,6 +175,22 @@ describe('Opening a room', () => {
     await openRoom();
     await see('還沒來');
     expect(screen.getByLabelText('房號 1')).toBeTruthy();
+  });
+
+  it('should show one code for the cameras of the others, whichever network they are on', async () => {
+    noWifiOnce();
+    connected('wlan0 192.168.1.7 joined\nap0 192.168.210.77 shared\n');
+    await openRoom();
+    await see('還沒來');
+    expect(screen.getByLabelText('加入房間的二維碼')).toBeTruthy();
+    expect(screen.getByText('連好後，用手機相機掃也能加入')).toBeTruthy();
+  });
+
+  it('should show no code for an address that no phone would take from one', async () => {
+    await openRoom(); // At 127.0.0.1
+    await see('還沒來');
+    expect(screen.queryByLabelText('加入房間的二維碼')).toBeNull();
+    expect(screen.queryByText('連好後，用手機相機掃也能加入')).toBeNull();
   });
 
   it('should tell what the system said when it cannot be opened', async () => {
@@ -260,6 +279,90 @@ describe('Opening a room', () => {
   });
 });
 
+describe('Coming from a QR code', () => {
+  const LINK = 'https://youchenjiang.github.io/TriCrown/join#192.168.1.23';
+  let scan: (url: string) => void;
+  const join = jest.fn(() => Promise.resolve());
+  const realJoin = useOnlineStore.getState().join;
+
+  /** The app is opened by a link, or as usual */
+  const openedBy = (url: string | null) =>
+    jest.spyOn(Linking, 'getInitialURL').mockResolvedValue(url);
+  beforeEach(() => {
+    join.mockClear();
+    useOnlineStore.setState({ join });
+    openedBy(null);
+    jest.spyOn(Linking, 'addEventListener').mockImplementation((_, listener) => {
+      scan = url => act(() => listener({ url }));
+      return { remove: jest.fn() } as never;
+    });
+  });
+  afterEach(() => {
+    useOnlineStore.setState({ join: realJoin });
+    openedBy(null);
+  });
+
+  it('should ask first, and then go in', async () => {
+    openedBy(LINK);
+    await openApp();
+    await see('加入這個房間？');
+    expect(screen.getByLabelText('房號 23')).toBeTruthy();
+    expect(screen.getByText('192.168.1.23')).toBeTruthy();
+    expect(join).not.toHaveBeenCalled();
+    fireEvent.press(screen.getAllByText('加入').pop()!);
+    expect(join).toHaveBeenCalledWith(['192.168.1.23']);
+    expect(screen.queryByText('加入這個房間？')).toBeNull();
+    expect(screen.getByLabelText('房號').props.value).toBe('192.168.1.23');
+  });
+
+  it('should try every address again, unless something else is typed', async () => {
+    await openApp();
+    scan('tricrown://join/192.168.1.23,10.1.2.77');
+    expect(screen.getByLabelText('房號 23、77')).toBeTruthy();
+    fireEvent.press(screen.getAllByText('加入').pop()!);
+    fireEvent.press(screen.getByText('加入'));
+    expect(join).toHaveBeenLastCalledWith(['192.168.1.23', '10.1.2.77']);
+    fireEvent.changeText(screen.getByLabelText('房號'), '5');
+    fireEvent.press(screen.getByText('加入'));
+    expect(join).toHaveBeenLastCalledWith('5');
+  });
+
+  it('should stay where it is when nobody wants to go in', async () => {
+    await openApp();
+    fireEvent.press(screen.getByText('暗棋'));
+    scan(LINK);
+    fireEvent.press(screen.getByText('取消'));
+    expect(screen.queryByText('加入這個房間？')).toBeNull();
+    expect(screen.getByLabelText('左邊：別支手機')).toBeTruthy();
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('should go nowhere with a code that is not ours', async () => {
+    await openApp();
+    scan('https://youchenjiang.github.io/TriCrown/join#8.8.8.8');
+    expect(screen.getByText('這個二維碼不能用')).toBeTruthy();
+    expect(screen.queryByText('8.8.8.8')).toBeNull();
+    fireEvent.press(screen.getByText('知道了'));
+    expect(screen.queryByText('這個二維碼不能用')).toBeNull();
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it('should say that it leaves the room it is in, and not ask again in there', async () => {
+    await openRoom();
+    await see('還沒來');
+    scan(LINK);
+    expect(screen.getByText('會離開現在的房間')).toBeTruthy();
+    fireEvent.press(screen.getAllByText('取消').pop()!);
+    await see('還沒來');
+    // Android draws the app anew and tells the link once more
+    openedBy(LINK);
+    shown!.unmount();
+    await openApp();
+    await see('還沒來');
+    expect(screen.queryByText('加入這個房間？')).toBeNull();
+  });
+});
+
 describe('Going into a room', () => {
   const positions: Match[] = [];
   const show = (isWhole: boolean, number = 1) => {
@@ -298,6 +401,20 @@ describe('Going into a room', () => {
     fireEvent.press(screen.getByText('加入'));
     await waitFor(() => expect(screen.getByTestId('cell-31')).toBeTruthy());
   }
+
+  it('should tell about the hotspot while there is no network, before anything is typed', async () => {
+    const { getIpAddressAsync } = jest.requireMock('expo-network');
+    getIpAddressAsync.mockImplementation(() => Promise.resolve('0.0.0.0'));
+    await openApp();
+    fireEvent.press(screen.getByText('加入'));
+    await see('請其中一人開熱點，其他人連上去');
+    expect(screen.queryByText('手機都連同一個 Wi-Fi 或熱點')).toBeNull();
+    getIpAddressAsync.mockImplementation(() => Promise.resolve('127.0.0.1'));
+    await waitFor(() => expect(screen.getByText('手機都連同一個 Wi-Fi 或熱點')).toBeTruthy(), {
+      timeout: 5000,
+    });
+    expect(screen.queryByText('請其中一人開熱點，其他人連上去')).toBeNull();
+  });
 
   it('should ask the other phone, and show what it says', async () => {
     await goIn();

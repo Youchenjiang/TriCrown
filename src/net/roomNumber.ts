@@ -5,7 +5,7 @@
  */
 
 const PART = '(25[0-5]|2[0-4]\\d|1?\\d?\\d)';
-const ADDRESS = new RegExp(`^${PART}(\\.${PART}){3}$`);
+export const ADDRESS = new RegExp(`^${PART}(\\.${PART}){3}$`);
 
 /** 「23」 for 192.168.1.23 */
 export const toRoomNumber = (address: string): string =>
@@ -27,4 +27,12 @@ export function toAddress(typed: string, ownAddress: string | null): string | nu
 export const toAddresses = (typed: string, own: string[]): string[] => {
   const meant = (own.length > 0 ? own : [null]).map(address => toAddress(typed, address));
   return [...new Set(meant)].filter((address): address is string => address !== null);
+};
+
+/** The ones on a network this phone is on first, so that nobody waits for the other to fail */
+export const nearestFirst = (addresses: string[], own: string[]): string[] => {
+  const networkOf = (address: string) => address.slice(0, address.lastIndexOf('.'));
+  const near = new Set(own.map(networkOf));
+  const isFar = (address: string) => Number(!near.has(networkOf(address)));
+  return [...addresses].sort((a, b) => isFar(a) - isFar(b));
 };

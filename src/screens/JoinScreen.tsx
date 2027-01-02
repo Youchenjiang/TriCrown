@@ -1,5 +1,6 @@
 /**
- * JoinScreen - Type the number shown on the other phone, and wait there for everybody else
+ * JoinScreen - Type the number shown on the other phone, or come from its QR code, and wait there
+ * for everybody else
  */
 
 import React, { useState } from 'react';
@@ -8,20 +9,29 @@ import { t } from '../i18n';
 import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { KeepAwake } from '../components/KeepAwake';
+import { NetworkHint, useHasNetwork } from '../components/NetworkHint';
 import { RoomSeats } from '../components/RoomSeats';
 import { useOnlineStore } from '../store/onlineStore';
 import { GAMES } from '../ui/games';
 import { COLORS, MAX_FONT_SCALE, MAX_READING_SCALE } from '../ui/theme';
 
-export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+interface JoinScreenProps {
+  onBack: () => void;
+  /** Where the room is, when it was not typed but read from a QR code */
+  invitation?: string[];
+}
+
+export const JoinScreen: React.FC<JoinScreenProps> = ({ onBack, invitation }) => {
   const { stage, gameId, problem, join } = useOnlineStore();
-  const [typed, setTyped] = useState('');
+  const read = invitation?.[0] ?? '';
+  const [typed, setTyped] = useState(read);
+  const hasNetwork = useHasNetwork();
   const isBusy = stage !== 'lobby';
 
   const enter = () => {
     if (typed === '' || isBusy) return;
     Keyboard.dismiss();
-    join(typed);
+    join(invitation && typed === read ? invitation : typed);
   };
 
   const header = (
@@ -63,7 +73,7 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         </Text>
         <TextInput
           accessibilityLabel={t.room.number}
-          autoFocus
+          autoFocus={!invitation}
           // Digits, and the dots of a whole address
           keyboardType="decimal-pad"
           maxLength={15}
@@ -85,8 +95,9 @@ export const JoinScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           accessibilityLiveRegion="polite"
           style={[styles.note, problem && styles.problem]}
         >
-          {problem ? t.room.problems[problem] : t.room.sameWifi}
+          {problem ? t.room.problems[problem] : hasNetwork && t.room.sameWifi}
         </Text>
+        {!hasNetwork && <NetworkHint />}
       </ScrollView>
     </View>
   );
