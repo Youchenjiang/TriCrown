@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import type { AnyGame } from '../games';
+import type { Play } from '../store/play';
 import type { Player } from '../store/seats';
 import type { Tally } from '../store/scoreStore';
 import type { Ending } from '../ui/endings';
@@ -23,6 +24,7 @@ interface PlayResultDialogProps {
   /** Act it out first; not for a game that was over before */
   playsScene: boolean;
   seats: Player[];
+  characters?: Play['characters'];
   playerNames: string[];
   /** Games won and lost so far, this one included */
   tallies: Tally[] | null;
@@ -40,6 +42,7 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
   ending,
   playsScene,
   seats,
+  characters = [],
   playerNames,
   tallies,
   onRematch,
@@ -77,6 +80,7 @@ export const PlayResultDialog: React.FC<PlayResultDialogProps> = ({
             color,
             name,
             seat: seats[player],
+            animal: characters[player]?.animal,
             text: game.engine.isOut(state, player) ? t.play.out : text,
           };
         })}

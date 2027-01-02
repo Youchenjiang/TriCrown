@@ -36,6 +36,8 @@ const press = (text: string) => fireEvent.press(screen.getByText(text));
 const pressIcon = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
 const does = (action: object) => fireEvent.press(screen.getByTestId(JSON.stringify(action)));
 const numbers = () => screen.getByTestId('numbers').props.children;
+/** What the strong computers are called in the games that have animals */
+const ANIMAL = /老虎|狐狸|鱷魚|烏龜|虎王|狐仙|鱷霸|龜爺/;
 const secrets = () => useBoardGames.getState().plays.secrets;
 
 beforeEach(() => {
@@ -48,6 +50,7 @@ beforeEach(() => {
   useBoardGames.setState({
     others: {},
     variants: {},
+    animals: {},
     records: {},
     pastPlays: [],
     plays: {},
@@ -302,7 +305,7 @@ describe('The master', () => {
     await openTable(name, ['normal', 'normal']);
     fireEvent.press(screen.getByLabelText('左邊：電腦普通'));
     fireEvent.press(screen.getByText('大師'));
-    expect(screen.getByLabelText('左邊：電腦大師')).toBeTruthy();
+    expect(screen.getByLabelText(/^左邊：電腦大師/)).toBeTruthy();
     expect(useBoardGames.getState().others[id]).toEqual(['master', 'normal']);
   });
 
@@ -312,25 +315,61 @@ describe('The master', () => {
     expect(screen.queryByText('大師')).toBeNull();
   });
 
-  it('should have what it is like on its card, and nobody else', () => {
+  it('should have its animal on its card, and nobody else', () => {
     const game = findGame('tan-qi')!;
-    let state = game.engine.start(3, () => 0);
-    [0, 1, 2].forEach(player => {
-      const options = { random: () => 0.3, isPastDeadline: () => false, recent: [] };
-      const action = game.chooseAction(state, player, 'master', options);
-      state = game.engine.apply(state, player, action);
-    });
     const play: Play = {
       id: 1,
       gameId: 'tan-qi',
-      seats: ['you', 'master', 'normal'],
-      state,
+      seats: ['you', 'master', 'hard'],
+      state: game.engine.start(3, () => 0),
       steps: [],
+      characters: [null, { animal: 'fox', mood: 0 }, { animal: 'croc', mood: 0 }],
     };
-    render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
-    const habit = /愛進攻|躲中間|穩重派|愛飛車|撿便宜/;
-    expect(screen.getAllByText(habit)).toHaveLength(1);
-    expect(screen.getByTestId('player-1').props.accessibilityLabel).toMatch(habit);
+    const { unmount } = render(<PlayReplay game={game} play={play} firstStep={0} buttons={[]} />);
+    const spoken = (player: number) =>
+      screen.getByTestId(`player-${player}`).props.accessibilityLabel;
+    expect(spoken(0)).not.toMatch(ANIMAL);
+    expect(spoken(1)).toMatch('狐仙');
+    expect(spoken(2)).toMatch('鱷魚');
+    expect(screen.getByTestId('animal-fox-master')).toBeTruthy();
+    unmount();
+    // A game from before there were any
+    render(
+      <PlayReplay
+        game={game}
+        play={{ ...play, characters: undefined }}
+        firstStep={0}
+        buttons={[]}
+      />
+    );
+    expect(spoken(1)).not.toMatch(ANIMAL);
+    expect(screen.queryByTestId(/^animal-/)).toBeNull();
+  });
+
+  it('should be drawn at the table, and stay there game after game', async () => {
+    render(<App />);
+    await act(async () => {});
+    act(() => useBoardGames.setState({ others: { 'tan-qi': ['master', 'hard'] } }));
+    press('彈棋');
+    const seat = (side: string) => screen.getByLabelText(new RegExp(`^${side}：`));
+    const nameAt = (side: string) =>
+      (seat(side).props.accessibilityLabel as string).match(ANIMAL)![0];
+    const [left, right] = ['左邊', '右邊'].map(nameAt);
+    expect(left).toMatch(/虎王|狐仙|鱷霸|龜爺/);
+    expect(right).toMatch(/老虎|狐狸|鱷魚|烏龜/);
+    // They change sides together with their seats
+    pressIcon('左右對調');
+    expect(['左邊', '右邊'].map(nameAt)).toEqual([right, left]);
+    press('開始');
+    const cards = () =>
+      [1, 2].map(p => screen.getByTestId(`player-${p}`).props.accessibilityLabel as string);
+    const check = () => {
+      expect(cards()[0]).toMatch(right);
+      expect(cards()[1]).toMatch(left);
+    };
+    check();
+    act(() => useBoardGames.getState().rematch('tan-qi'));
+    check();
   });
 
   it('should tell in the review of 軍棋 too, from a button beside the others', () => {
@@ -373,7 +412,7 @@ describe('The master', () => {
     };
     const cards = [0, 1, 2].map(wins => ({
       ...player,
-      habit: '愛進攻',
+      animal: 'croc' as const,
       tally: { wins, losses: 0, draws: 0 },
     }));
     const seats: Play['seats'] = ['master', 'master', 'master'];
@@ -385,7 +424,7 @@ describe('The master', () => {
     expect(screen.getByTestId('player-2').props.accessibilityLabel).toMatch('2 勝');
     // Without a word for what they are like there is room
     rerender(
-      <PlayerCards players={cards.map(card => ({ ...card, habit: undefined }))} seats={seats} />
+      <PlayerCards players={cards.map(card => ({ ...card, animal: undefined }))} seats={seats} />
     );
     expect(screen.getByText('2')).toBeTruthy();
     use(before);

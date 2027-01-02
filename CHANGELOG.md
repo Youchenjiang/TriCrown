@@ -5,6 +5,13 @@
 Moved to Expo 54 and React Native 0.81, which Google Play needs for Android 16. The app now needs
 Android 7 or newer. The settings have a privacy policy.
 
+## 1.9.7 - 2027-01-02
+
+- 彈棋的困難和大師電腦變成老虎、狐狸、鱷魚、烏龜
+- 動物隨機抽，同一桌不換，每一局會換打法
+- 彈棋的五種打法差別更大，強度更平均
+- 彈棋的大師變強了
+
 ## 1.9.6 - 2026-12-31
 
 - Android 安裝檔從 67 MB 變成 15 MB

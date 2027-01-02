@@ -6,7 +6,6 @@ import latest from '../../version.json';
 import { findOpenGame } from '../../src/bots/games';
 import { EXAMPLES, findExample } from '../../src/bots/examples';
 import { findGame } from '../../src/games';
-import { PERSONALITIES } from '../../src/games/tan-qi/personalities';
 import { UNITS } from '../../src/games/tan-qi/units';
 import {
   FIRST_LANGUAGE,
@@ -143,8 +142,5 @@ describe('What is saved and sent', () => {
 });
 
 it('should keep the names in the lists of 彈棋 and on the screen together', () => {
-  expect(PERSONALITIES.map(({ word }) => word)).toEqual(
-    PERSONALITIES.map(({ id }) => zhHant.tanQi.personalities[id])
-  );
   expect(UNITS.map(({ word }) => word)).toEqual(zhHant.tanQi.units.map(({ word }) => word));
 });

@@ -81,7 +81,8 @@ export const PlayReplay: React.FC<PlaybackProps & { game: AnyGame; play: Play }>
                 names,
                 play.seats,
                 game.engine.playersToAct(state),
-                setShownPlayer
+                setShownPlayer,
+                play.characters
               )}
             />
             <StatusLine

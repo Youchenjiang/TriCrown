@@ -5,7 +5,9 @@
 import React from 'react';
 import { t } from '../i18n';
 import type { AnyGame } from '../games';
-import { Player, isComputer } from '../store/seats';
+import type { Play } from '../store/play';
+import { isAnimalLevel } from '../store/animals';
+import type { Player } from '../store/seats';
 import { factionName } from '../ui/labels';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -33,9 +35,6 @@ export const PlayDetail: React.FC<PlayDetailProps> = ({ game, state, player, nam
   );
 };
 
-const describeSeat = (game: AnyGame, state: unknown, player: number, seat: Player) =>
-  (isComputer(seat) && game.describeComputer?.(state, player, seat)) || undefined;
-
 /** Everybody's card above the board */
 export const cardsOf = (
   game: AnyGame,
@@ -43,12 +42,13 @@ export const cardsOf = (
   names: string[],
   seats: Player[],
   acting: number[],
-  onShow: (player: number) => void
+  onShow: (player: number) => void,
+  characters: Play['characters'] = []
 ) =>
   names.map((name, player) => ({
     ...game.describePlayer(state, player),
     name,
-    habit: describeSeat(game, state, player, seats[player]),
+    animal: isAnimalLevel(seats[player]) ? characters[player]?.animal : undefined,
     isTurn: acting.includes(player),
     isOut: game.engine.isOut(state, player),
     hint: t.common.seeMore,

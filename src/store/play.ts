@@ -3,7 +3,8 @@
  */
 
 import type { AnyGame } from '../games';
-import type { SideColor } from '../games/types';
+import type { Character, SideColor } from '../games/types';
+import { readCharacters } from './animals';
 import { Outcome, outcomesOf } from './scoreStore';
 import { Change, applyChanges, findChanges } from './jsonChanges';
 import {
@@ -34,6 +35,8 @@ export interface Play {
   state: unknown;
   /** Oldest first */
   steps: Step[];
+  /** Who the strong computers are, in games that have animals; null for everybody else */
+  characters?: (Character | null)[];
 }
 
 /** A decided game in the list of past games */
@@ -225,6 +228,8 @@ interface SavedPlay {
   gameId: string;
   gameVersion: number;
   seats: Player[];
+  /** Left out in games without, and in those from before there were any */
+  characters?: unknown;
   start: unknown;
   steps: { player: number; action: unknown; changes: Change[] }[];
 }
@@ -233,13 +238,14 @@ interface SavedPlay {
  * A game as its first position and what every action changed. Reading it back never asks the
  * rules, so a game keeps its course when they change later.
  */
-export function playToText(game: AnyGame, { seats, state, steps }: Play): string {
+export function playToText(game: AnyGame, { seats, state, steps, characters }: Play): string {
   const after = (i: number) => (i + 1 < steps.length ? steps[i + 1].before : state);
   const saved: SavedPlay = {
     version: VERSION,
     gameId: game.id,
     gameVersion: game.version,
     seats,
+    ...(characters && { characters }),
     start: steps.length > 0 ? steps[0].before : state,
     steps: steps.map(({ player, action, before }, i) => ({
       player,
@@ -268,7 +274,8 @@ export function textToPlay(game: AnyGame, text: string | null, id: number): Play
     // Whether the game can make anything of it
     seats.forEach((_, player) => game.describePlayer(state, player));
     game.engine.playersToAct(state);
-    return { id, gameId: game.id, seats, state, steps };
+    const characters = readCharacters(saved.characters, seats.length);
+    return { id, gameId: game.id, seats, state, steps, ...(characters && { characters }) };
   } catch {
     return null;
   }

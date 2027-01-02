@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
-import type { AnyLevel } from '../games/types';
+import type { Animal, AnyLevel } from '../games/types';
 import { canPlayOnline } from '../store/onlineStore';
 import { ALL_LEVELS, LEVELS, OwnSeat, Seat, needsRoom } from '../store/seats';
 import { COLORS, MAX_FONT_SCALE, SHORT_SCREEN, WIDE_SCREEN } from '../ui/theme';
@@ -32,6 +32,8 @@ interface SeatsLayoutProps {
   onOwnChange: (own: OwnSeat) => void;
   /** The seats to the left and right of the person */
   others: Seat[];
+  /** Who sits there when it is a strong computer: the near seat and the two others */
+  animals?: Animal[];
   /** Whether two can play it */
   canBeEmpty: boolean;
   /** Whether there is a computer above the hard one */
@@ -50,6 +52,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
   own,
   onOwnChange,
   others,
+  animals = [],
   canBeEmpty,
   hasMaster = false,
   onChange,
@@ -106,6 +109,7 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
             >
               <SeatView
                 seat={seat}
+                animal={animals[index + 1]}
                 place={index === 0 ? t.seats.left : t.seats.right}
                 onPress={() => setOpenSeat(index)}
               />
@@ -117,7 +121,12 @@ export const SeatsLayout: React.FC<SeatsLayoutProps> = ({
             </View>
           )}
           <View testID="seat-own" style={styles.near}>
-            <SeatView seat={own} place={t.seats.own} onPress={() => setOpenSeat('own')} />
+            <SeatView
+              seat={own}
+              animal={animals[0]}
+              place={t.seats.own}
+              onPress={() => setOpenSeat('own')}
+            />
           </View>
         </View>
         <View style={styles.buttons}>{children}</View>

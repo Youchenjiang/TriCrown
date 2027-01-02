@@ -1,9 +1,29 @@
 import game from '../../../src/games/tan-qi';
 import { State, engine } from '../../../src/games/tan-qi/engine';
 import { foresee } from '../../../src/games/tan-qi/mind';
-import { PERSONALITIES, likingOf, personalityOf } from '../../../src/games/tan-qi/personalities';
+import {
+  Liking,
+  PERSONALITIES,
+  WAYS,
+  likingAfterwards,
+  likingOf,
+  personalityOf,
+} from '../../../src/games/tan-qi/personalities';
 import type { Spot } from '../../../src/games/tan-qi/physics';
 import { isTeam, mirror } from '../../../src/games/tan-qi/places';
+import { ANIMALS } from '../../../src/store/animals';
+
+const NOTHING: Liking = {
+  greed: 0,
+  care: 0,
+  home: 0,
+  fling: 0,
+  lead: 0,
+  peace: 0,
+  heft: 0,
+  gap: 0,
+  haste: 0,
+};
 
 /** Two players, whose pieces are 0 to 4 and 5 to 9, one of each kind */
 function position(places: Record<number, Spot>, turn: number, changes: Partial<State> = {}): State {
@@ -65,15 +85,18 @@ describe('What the master foresees', () => {
 
 describe('Personalities', () => {
   it('should bring teams that are allowed, their favourite first', () => {
-    PERSONALITIES.forEach(({ favourite, teams, masterTeams }) =>
-      [2, 3].forEach(playerCount => {
-        expect(teams[playerCount].length).toBeGreaterThan(3);
-        [...teams[playerCount], ...(masterTeams?.[playerCount] ?? [])].forEach(team => {
-          expect(isTeam(team)).toBe(true);
-          expect(isTeam(mirror(team))).toBe(true);
-          expect(team[0][1]).toBe(favourite);
-        });
-      })
+    PERSONALITIES.forEach(({ favourite, hard, master }) =>
+      [hard, master].forEach(ways =>
+        [2, 3].forEach(playerCount => {
+          const { teams } = ways[playerCount];
+          expect(teams.length).toBeGreaterThan(3);
+          teams.forEach(team => {
+            expect(isTeam(team)).toBe(true);
+            expect(isTeam(mirror(team))).toBe(true);
+            expect(team[0][1]).toBe(favourite);
+          });
+        })
+      )
     );
   });
 
@@ -85,47 +108,78 @@ describe('Personalities', () => {
       return word;
     });
     expect(new Set(words).size).toBe(5);
-    words.forEach(word => expect(word).toHaveLength(3));
     expect(personalityOf({ ...state, soldier: undefined }, 0)).toBeNull();
   });
 
-  it('should be on the card of a strong computer once everybody has lined up', () => {
-    const state = position({ 0: [0, 0], 5: [100, 0] }, 0);
-    const wordFor = game.describeComputer!;
-    expect(wordFor(state, 0, 'master')).toBe('躲中間');
-    expect(wordFor(state, 0, 'hard')).toBe('躲中間');
-    expect(wordFor(state, 0, 'normal')).toBeNull();
-    expect(wordFor({ ...state, ready: [true, false] }, 0, 'master')).toBeNull();
+  it('should go with the animal, one for each mood, and never change with it', () => {
+    const options = { random: Math.random, isPastDeadline: () => false, recent: [] };
+    ANIMALS.forEach(animal => {
+      expect(WAYS[animal].length).toBeGreaterThan(1);
+      (['hard', 'master'] as const).forEach(level =>
+        WAYS[animal].forEach(({ id }, i) =>
+          Array.from({ length: 5 }).forEach(() => {
+            const character = { animal, mood: (i + 0.5) / WAYS[animal].length };
+            const state = engine.start(2, () => 0);
+            const ready = game.chooseAction(state, 1, level, { ...options, character });
+            const then = engine.apply(state, 1, ready);
+            expect(personalityOf(then, 1)!.id).toBe(id);
+          })
+        )
+      );
+    });
   });
 
   it('should like different things', () => {
-    const [bold, central, steady, distant, patient] = PERSONALITIES;
     const before = position({ 0: [0, 500], 1: [0, 300], 5: [0, -900] }, 0);
+    const like = (liking: Partial<Liking>, after: State, from = before) =>
+      likingOf({ ...NOTHING, ...liking }, from, after, 0);
+    const gain = (liking: Partial<Liking>, after: State) =>
+      like(liking, after) - like(liking, before);
     const knocked = position({ 0: [0, 500], 1: [0, 300] }, 1);
     const lost = position({ 0: [0, 500], 5: [0, -900] }, 1);
     const back = position({ 0: [0, 100], 1: [0, 300], 5: [0, -900] }, 1);
-    const gain = (who: typeof bold, after: State) =>
-      likingOf(who, before, after, 0) - likingOf(who, before, before, 0);
-    expect(gain(bold, knocked)).toBeGreaterThan(0);
-    expect(gain(steady, knocked)).toBe(0);
-    expect(gain(steady, lost)).toBeLessThan(0);
-    expect(gain(central, back)).toBeGreaterThan(0);
-    expect(gain(bold, back)).toBe(0);
+    expect(gain({ greed: 1 }, knocked)).toBe(1);
+    expect(gain({ care: 1 }, knocked)).toBe(0);
+    expect(gain({ care: 1 }, lost)).toBe(-1);
+    expect(gain({ home: 4 }, back)).toBeGreaterThan(0);
+    expect(gain({ greed: 1 }, back)).toBe(0);
+    // Near the others, or away from them
+    const near = position({ 0: [0, -600], 1: [0, 300], 5: [0, -900] }, 1);
+    expect(gain({ gap: -10 }, near)).toBeGreaterThan(0);
+    expect(gain({ gap: 5 }, near)).toBeLessThan(0);
     // Pushed about, but still there; and who did it
     const pushed = position({ 0: [0, 500], 1: [0, 300], 5: [50, -950] }, 1);
-    expect(gain(patient, pushed)).toBeLessThan(0);
-    expect(gain(patient, knocked)).toBe(0);
-    const by = (piece: number): State => ({
-      ...pushed,
+    expect(gain({ peace: 1 }, pushed)).toBe(-1);
+    expect(gain({ peace: 1 }, knocked)).toBe(0);
+    const by = (piece: number, state = pushed): State => ({
+      ...state,
       last: { piece, dx: 0, dy: -100, radius: 1000, isFenced: false, spots: before.spots },
     });
-    expect(gain(distant, by(3))).toBeGreaterThan(gain(distant, by(1)));
-    expect(gain(steady, by(2))).toBeGreaterThan(gain(steady, by(1)));
-    expect(gain(bold, by(2))).toBe(gain(bold, by(1)));
+    expect(gain({ fling: 1 }, by(3))).toBe(1);
+    expect(gain({ fling: 1 }, by(1))).toBe(0);
+    expect(gain({ heft: 1 }, by(2))).toBe(1);
+    expect(gain({ heft: 1 }, by(1))).toBe(0);
+  });
+
+  it('should like to fly most while somebody has more pieces', () => {
+    const flying = (places: Record<number, Spot>) => {
+      const from = position(places, 0);
+      const last = { piece: 3, dx: 0, dy: -9, radius: 1000, isFenced: false, spots: from.spots };
+      return likingOf({ ...NOTHING, fling: 1, lead: 2 }, from, { ...from, last }, 0);
+    };
+    expect(flying({ 3: [0, 500], 5: [0, -900] })).toBe(1);
+    expect(flying({ 3: [0, 500], 5: [0, -900], 6: [100, -900] })).toBe(3);
+  });
+
+  it('should like it to be over soon when it is in a hurry, whoever goes', () => {
+    const before = position({ 0: [0, 500], 1: [0, 300], 5: [0, -900] }, 0);
+    const traded = position({ 0: [0, 500] }, 0);
+    expect(likingAfterwards({ ...NOTHING, haste: 2 }, before, traded)).toBe(4);
+    expect(likingAfterwards(NOTHING, before, traded)).toBe(0);
   });
 
   it('should have a 象 stand in the way when it likes weight', () => {
-    const steady = PERSONALITIES.find(({ id }) => id === 'steady')!;
+    const steady = { ...NOTHING, heft: 1 };
     const edge = position({ 1: [0, 300], 2: [0, 700], 5: [0, -900] }, 0);
     const middle = position({ 1: [0, 300], 2: [0, 100], 5: [0, -900] }, 0);
     const gain = likingOf(steady, edge, middle, 0) - likingOf(steady, edge, edge, 0);
@@ -133,9 +187,5 @@ describe('Personalities', () => {
     // Only that one: where the others stand is all the same to it
     const other = position({ 1: [0, 100], 2: [0, 700], 5: [0, -900] }, 0);
     expect(likingOf(steady, edge, other, 0)).toBe(likingOf(steady, edge, edge, 0));
-    // The hard computer gives in to it less
-    const part = likingOf(steady, edge, middle, 0, 0.2) - likingOf(steady, edge, edge, 0, 0.2);
-    expect(part).toBeGreaterThan(0);
-    expect(part).toBeLessThan(gain);
   });
 });

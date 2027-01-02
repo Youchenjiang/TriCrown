@@ -9,7 +9,7 @@ import { thinkAhead } from './ahead';
 import { Action, State, engine, groundOf, isAllowed, isPreparing, playerCountOf } from './engine';
 import { judge } from './judge';
 import { thinkAsMaster } from './master';
-import { PERSONALITIES, personalityOf } from './personalities';
+import { PERSONALITIES, WAYS, personalityOf } from './personalities';
 import { FLIGHT_LENGTH, FRICTION, FULL_PULL, Shot, simulate } from './physics';
 import { CIRCLES, TEAMS, Team, countKind, mirror } from './places';
 import { shaken, toShot } from './shots';
@@ -93,12 +93,16 @@ function anyTeam(random: () => number): Team {
  * The easy one takes what comes, the normal one knows what goes well together, and the others
  * bring what goes with a personality, which they have from then on
  */
-function chooseTeam(level: AnyLevel, playerCount: number, random: () => number): Team {
+function chooseTeam(
+  level: AnyLevel,
+  playerCount: number,
+  { random, character }: Pick<ThinkingOptions, 'random' | 'character'>
+): Team {
   if (level === 'easy') return anyTeam(random);
-  const one = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)];
+  const one = <T>(list: readonly T[], part = random()): T => list[Math.floor(part * list.length)];
   if (level === 'normal') return one(TEAMS).map(([circle, kind]) => [circle, kind]);
-  const { teams, masterTeams } = one(PERSONALITIES);
-  const team = one((level === 'master' && masterTeams?.[playerCount]) || teams[playerCount]);
+  const personality = character ? one(WAYS[character.animal], character.mood) : one(PERSONALITIES);
+  const team = one(personality[level][playerCount].teams);
   return random() < 0.5 ? mirror(team) : team.map(([circle, kind]) => [circle, kind]);
 }
 
@@ -134,13 +138,17 @@ export function chooseAction(
 ): Action {
   const { random } = options;
   if (isPreparing(view)) {
-    return { team: chooseTeam(level, playerCountOf(view), random) };
+    return { team: chooseTeam(level, playerCountOf(view), options) };
   }
   const { tries, hand } = SKILLS[level];
-  const think = level === 'master' ? thinkAsMaster : level === 'hard' ? thinkAhead : null;
-  const personality = options.style ? null : personalityOf(view, player);
-  const best =
-    think?.(view, player, hand, personality, options) ?? chooseShot(view, player, tries, options);
+  let best: Shot | null = null;
+  if (level === 'hard' || level === 'master') {
+    const think = level === 'master' ? thinkAsMaster : thinkAhead;
+    const way =
+      (!options.style && personalityOf(view, player)?.[level][playerCountOf(view)]) || null;
+    best = think(view, player, hand, way, options);
+  }
+  best ??= chooseShot(view, player, tries, options);
   const taken = shaken(best, hand, random);
   return isAllowed(view, player, taken) ? taken : best;
 }

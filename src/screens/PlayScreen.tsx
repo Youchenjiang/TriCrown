@@ -132,7 +132,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
   const shown = isShowing
     ? { ...play, state: lastStep.before, steps: play.steps.slice(0, -1) }
     : play;
-  const { seats, state, steps } = shown;
+  const { seats, state, steps, characters } = shown;
   const isLow = useIsLow();
   const isVeryLow = useIsVeryLow();
   const isSideways = isLow && !!game.turns;
@@ -404,7 +404,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
             <PlayerCards
               isColumn={isSideways}
               seats={seats}
-              players={cardsOf(game, view, names, seats, acting, setShownPlayer).map(
+              players={cardsOf(game, view, names, seats, acting, setShownPlayer, characters).map(
                 (card, player) => ({
                   ...card,
                   tally: knownTallies.current?.[player],
@@ -448,7 +448,13 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
       )}
 
       {startTallies && !isIntroUp && !isCovered && (
-        <RoundBanner names={names} seats={seats} tallies={startTallies} onDone={onTold} />
+        <RoundBanner
+          names={names}
+          seats={seats}
+          characters={characters}
+          tallies={startTallies}
+          onDone={onTold}
+        />
       )}
       {notice && !isOutNews && !isEnded && <Toast message={notice} onDismiss={dismissNotice} />}
       {isOutNews && (
@@ -500,6 +506,7 @@ const Table: React.FC<PlayScreenProps & { play: Play }> = ({ game, play, onHome 
           )}
           playsScene={!wasOver}
           seats={seats}
+          characters={characters}
           playerNames={names}
           tallies={tallies}
           onRematch={next}
